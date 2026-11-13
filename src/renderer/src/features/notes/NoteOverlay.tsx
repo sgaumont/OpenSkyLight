@@ -22,14 +22,12 @@ const CONTEXT = 2
 /**
  * New phone messages in the family conversation, centred over everything — every screen and the
  * screensaver (but under the sleep screen) — until the tablet answers (quick reply or typed) or
- * someone taps ✓ Seen twice. Dings every 10 seconds while a 🔔 Ring message waits (Quiet ones just show; quiet during sleep hours).
+ * someone taps ✓ Seen (one tap since v0.8.184; it used to need two). Dings every 10 seconds while a 🔔 Ring message waits (Quiet ones just show; quiet during sleep hours).
  */
 export function NoteOverlay() {
   const { data: messages = [] } = useChat()
   const { data: people = [] } = usePeople()
   const { send, seen } = useChatMutations()
-  // two taps, so a passing kid can't clear "Grandma's picking you up"
-  const [confirming, setConfirming] = useState(false)
   const [writing, setWriting] = useState(false)
   const [draft, setDraft] = useState('')
   const unseen = messages.filter((m) => m.unseen)
@@ -42,10 +40,7 @@ export function NoteOverlay() {
     return () => stopNoteChime()
   }, [ringing])
   useEffect(() => {
-    if (unseen.length === 0) {
-      setConfirming(false)
-      setWriting(false)
-    }
+    if (unseen.length === 0) setWriting(false)
   }, [unseen.length])
   if (unseen.length === 0) return null
   const firstNew = messages.findIndex((m) => m.unseen)
@@ -135,16 +130,10 @@ export function NoteOverlay() {
         <div className="flex justify-end">
           <button
             type="button"
-            onClick={() => {
-              if (!confirming) return setConfirming(true)
-              setConfirming(false)
-              seen.mutate(undefined)
-            }}
-            className={`pressable min-h-16 shrink-0 rounded-2xl px-8 text-2xl font-extrabold shadow-card ${
-              confirming ? 'bg-ember text-white' : 'bg-card text-ink'
-            }`}
+            onClick={() => seen.mutate(undefined)}
+            className="pressable min-h-16 shrink-0 rounded-2xl bg-card px-8 text-2xl font-extrabold text-ink shadow-card"
           >
-            {confirming ? 'Tap again' : '✓ Seen'}
+            ✓ Seen
           </button>
         </div>
       </div>

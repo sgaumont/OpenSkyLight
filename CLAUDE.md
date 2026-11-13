@@ -806,6 +806,7 @@ Add unit tests where sensible.
   `next.ignored.json`. Log: userData/`deploy.log`. Trust = write access to that Windows share (no network listener;
   phones can't reach it). The first 0.8.183+ exe goes on the tablet by hand. Rehearsed on this PC (swap 45 s; forced
   bad version rolled back after 120 s). This PC must be signed in to the share (`cmdkey /add:<ip> /user:<tablet user> /pass`).
+- v0.8.184: tablet chat pop-up's ✓ Seen closes it with **one** tap (user: "one click is enough"); the two-tap "Tap again" confirm is gone (NoteOverlay.tsx).
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",
