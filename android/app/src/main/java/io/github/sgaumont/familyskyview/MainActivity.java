@@ -5,6 +5,7 @@ import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
 
 import io.github.sgaumont.familyskyview.push.FamilySkyviewPushPlugin;
+import io.github.sgaumont.familyskyview.share.FamilySkyviewSharePlugin;
 import io.github.sgaumont.familyskyview.update.FamilySkyviewUpdatePlugin;
 
 public class MainActivity extends BridgeActivity {
@@ -13,6 +14,7 @@ public class MainActivity extends BridgeActivity {
         // app-local Capacitor plugins must be registered before the bridge starts
         registerPlugin(FamilySkyviewPushPlugin.class);
         registerPlugin(FamilySkyviewUpdatePlugin.class);
+        registerPlugin(FamilySkyviewSharePlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

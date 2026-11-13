@@ -807,6 +807,15 @@ Add unit tests where sensible.
   phones can't reach it). The first 0.8.183+ exe goes on the tablet by hand. Rehearsed on this PC (swap 45 s; forced
   bad version rolled back after 120 s). This PC must be signed in to the share (`cmdkey /add:<ip> /user:<tablet user> /pass`).
 - v0.8.184: tablet chat pop-up's ✓ Seen closes it with **one** tap (user: "one click is enough"); the two-tap "Tap again" confirm is gone (NoteOverlay.tsx).
+- v0.8.185: **share photos to the slideshow** from the phone's Gallery (Share → Family Skyview; Android app only).
+  Manifest: SEND + SEND_MULTIPLE `image/*` intent-filters on MainActivity. NEW `share/FamilySkyviewSharePlugin.java`
+  (registered in MainActivity): cold start in `load()`, warm in `handleOnNewIntent` (singleTask), copies the content://
+  photos into `cache/shared` on a background thread (max 50), marks the intent handled (`setAction(MAIN)`) so a
+  re-created activity doesn't resend, and fires a retained `shared` event; `take()` hands them over once, `remove()`
+  deletes the copies. NEW companion `api/share.ts` `startShareReceiver` (reads them via `Capacitor.convertFileSrc` as
+  Files) → App.tsx (only once paired) switches to Photos and passes `incoming` to PhotosPage, which sends them with the
+  same shrink + upload as "+ Add photos" (location stripped). The PWA isn't a share target. `adb am start -a SEND`
+  can't test this (shell can't grant media URIs) — scratchpad `share-185-ui.mjs` drives the real Files app share sheet.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

@@ -1,11 +1,22 @@
 import { useEffect, useState } from 'react'
+import { Capacitor } from '@capacitor/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Card, EmptyNote } from '../components/ui'
 import { useBackHandler } from '../lib/backButton'
 import { deletePhoto, listPhotos, shrinkPhoto, thumbUrl, uploadPhoto, type PhonePhoto } from '../api/photos'
 
-/** Photos sent from phones to the kiosk's screensaver: add from the camera roll, or remove. */
-export function PhotosPage() {
+/** How many photos one Gallery share sends (the picker's own limit is 20). */
+const MAX_SHARED = 50
+
+/**
+ * Photos sent from phones to the kiosk's screensaver: add from the camera roll, or remove.
+ * `incoming` = photos shared to the Android app from the Gallery (Share → Family Skyview): sent
+ * straight away, the same way as "+ Add photos".
+ */
+export function PhotosPage({
+  incoming = null,
+  onIncomingTaken
+}: { incoming?: { id: number; files: File[] } | null; onIncomingTaken?: () => void } = {}) {
   const queryClient = useQueryClient()
   const { data: photos = [], isLoading } = useQuery({
     queryKey: ['phonePhotos'],
@@ -41,6 +52,14 @@ export function PhotosPage() {
         .join(' ')
     )
   }
+
+  // a Gallery share: send it once nothing else is sending
+  useEffect(() => {
+    if (!incoming || progress) return
+    onIncomingTaken?.()
+    void send(incoming.files.slice(0, MAX_SHARED))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incoming?.id, progress === null])
 
   // Android back leaves select mode first
   useBackHandler(selecting, stopSelecting)
@@ -106,7 +125,8 @@ export function PhotosPage() {
           />
         </label>
         <p className="mt-2 text-sm font-semibold text-ink-faint">
-          Up to 20 at a time. Photos are made screen-sized and their location is removed before sending.
+          Up to 20 at a time{Capacitor.isNativePlatform() ? ' — or in the Gallery, pick photos, tap Share, then Family Skyview' : ''}.
+          Photos are made screen-sized and their location is removed before sending.
         </p>
         {result && <p className="mt-2 text-sm font-bold text-ink-soft">{result}</p>}
       </Card>

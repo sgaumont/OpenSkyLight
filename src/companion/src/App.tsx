@@ -17,6 +17,7 @@ import { NotesPage } from './pages/NotesPage'
 import { PairScreen } from './pages/PairScreen'
 import { NotificationsSheet } from './pages/NotificationsSheet'
 import { forgetNativePush, startNativePush } from './api/push'
+import { startShareReceiver } from './api/share'
 import { UpdateBanner } from './components/UpdateBanner'
 
 // no Agenda tab (pages/AgendaPage.tsx is kept, unused, in case it comes back)
@@ -44,6 +45,8 @@ export default function App() {
   const [paired, setPaired] = useState(() => getToken() !== null)
   const [tab, setTab] = useState<TabId>(() => tabFromUrl() ?? 'chores')
   const [notifications, setNotifications] = useState(false)
+  // photos shared from the Gallery (Share → Family Skyview), on their way to the Photos tab's upload
+  const [shared, setShared] = useState<{ id: number; files: File[] } | null>(null)
   // which way the last change went, so the new tab slides in from that side (taps just rise)
   const [slide, setSlide] = useState<'from-right' | 'from-left' | null>(null)
   const mainRef = useRef<HTMLElement>(null)
@@ -118,6 +121,16 @@ export default function App() {
     []
   )
 
+  // Android app: photos shared to it from the Gallery go to the Photos tab, which sends them to the
+  // tablet's slideshow. Only once paired (until then they wait on the native side).
+  useEffect(() => {
+    if (!paired) return
+    return startShareReceiver((files) => {
+      setShared({ id: Date.now(), files })
+      pick('photos')
+    })
+  }, [paired])
+
   // a notification tapped while the app is already open: its service worker says which tab
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return
@@ -173,7 +186,7 @@ export default function App() {
           {tab === 'lists' && <ListsPage />}
           {tab === 'meals' && <MealsPage />}
           {tab === 'chores' && <ChoresPage />}
-          {tab === 'photos' && <PhotosPage />}
+          {tab === 'photos' && <PhotosPage incoming={shared} onIncomingTaken={() => setShared(null)} />}
           {tab === 'notes' && <NotesPage />}
         </div>
       </main>
