@@ -1,8 +1,10 @@
-type Sortable = { mode: 'anyone' | 'each' | 'videogames'; title: string }
+type Sortable = { title: string }
 
-/** How the day's plain chores are listed: multi-person ("Everyone") first, then A–Z within each kind. */
+/**
+ * How the day's chores are listed on the tablet (home tile, Chores screen) and the phone: A–Z by name
+ * (v0.8.188; was "Everyone" chores first, then A–Z). Ignores case; "Chore 2" before "Chore 10".
+ * Checklist steps aren't sorted here — they keep the order their parent set.
+ */
 export function sortDayChores<T extends Sortable>(chores: T[]): T[] {
-  return [...chores].sort(
-    (a, b) => Number(b.mode !== 'anyone') - Number(a.mode !== 'anyone') || a.title.localeCompare(b.title)
-  )
+  return [...chores].sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true }))
 }

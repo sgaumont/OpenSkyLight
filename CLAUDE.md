@@ -824,6 +824,9 @@ Add unit tests where sensible.
   stars. Phone TimerSheet: once Up!, +1 / +5 / +10 and Put away. The "⏳ X's … is up" push now has a **+5 min** button
   (`stars:adjustTimer` {id, minutes: 5}; replaces v0.8.168's "timers have no buttons"). The push key includes endsAt, so a
   restarted timer alerts again when it ends; the tablet's time-is-up card clears by itself.
+- v0.8.188: **chores are listed A–Z** (`sortDayChores`, shared/choreOrder.ts: case-insensitive, numeric) — the home
+  "Today's chores" tile (no more "Everyone" chores first), the Chores screen within each Morning / Anytime / Evening
+  group (was creation order), and the phone's Today list (same function). Checklist steps keep their parent-set order.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

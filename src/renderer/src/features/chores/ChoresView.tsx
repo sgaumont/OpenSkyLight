@@ -1,4 +1,5 @@
 import { DateTime } from 'luxon'
+import { sortDayChores } from '@shared/choreOrder'
 import type { DayChecklistDto, DayChoreDto, PersonDto, UnlockState } from '@shared/types'
 import { useBalances, useChecklistsDay, useChoresDay, usePeople } from '../../api/hooks'
 import { useUi, ZONE } from '../../stores/uiStore'
@@ -258,9 +259,10 @@ export function ChoresView() {
   const visiblePeople = people.filter((p) => !hiddenPeople.includes(p.id))
 
   const groups: { key: string; label: string | null; Icon: typeof SunIcon | null; items: DayChoreDto[] }[] = [
-    { key: 'morning', label: 'Morning', Icon: SunIcon, items: chores.filter((c) => c.routine === 'morning') },
-    { key: 'anytime', label: null, Icon: null, items: chores.filter((c) => c.routine === null) },
-    { key: 'evening', label: 'Evening', Icon: MoonIcon, items: chores.filter((c) => c.routine === 'evening') }
+    // A–Z within each group (v0.8.188)
+    { key: 'morning', label: 'Morning', Icon: SunIcon, items: sortDayChores(chores.filter((c) => c.routine === 'morning')) },
+    { key: 'anytime', label: null, Icon: null, items: sortDayChores(chores.filter((c) => c.routine === null)) },
+    { key: 'evening', label: 'Evening', Icon: MoonIcon, items: sortDayChores(chores.filter((c) => c.routine === 'evening')) }
   ].filter((g) => g.items.length > 0)
   const doneCount = chores.filter((c) => c.completed).length
 
