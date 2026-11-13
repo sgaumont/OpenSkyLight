@@ -816,6 +816,9 @@ Add unit tests where sensible.
   Files) → App.tsx (only once paired) switches to Photos and passes `incoming` to PhotosPage, which sends them with the
   same shrink + upload as "+ Add photos" (location stripped). The PWA isn't a share target. `adb am start -a SEND`
   can't test this (shell can't grant media URIs) — scratchpad `share-185-ui.mjs` drives the real Files app share sheet.
+- v0.8.186: phone **Meals = a week strip** (cleanup item #5): seven day buttons (Today + 6, `data-meal-day`; a dot =
+  that day has a meal) and only the picked day's card below (Today / Tomorrow / weekday title, same tap-to-edit rows).
+  Was seven stacked day cards (~1,800 px). MealsPage.tsx only; switching day closes an open edit.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",
