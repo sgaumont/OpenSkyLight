@@ -70,7 +70,20 @@ export function createRewardsService(db: AppDb, choresService: ChoresService) {
     if (!timer) throw notFound('Timer')
     const now = DateTime.utc()
     const ends = DateTime.fromISO(timer.endsAt)
-    if (ends <= now) throw invalid('That timer has already finished')
+    if (ends <= now) {
+      // time's up: a parent can still give more (v0.8.187) — it starts again from now. That time is a
+      // gift, so the stars are all used up: stopping it early refunds nothing (points 0)
+      if (minutes <= 0) throw invalid('That timer has already finished')
+      const endsAt = now.plus({ minutes })
+      const restarted: GameTimerDto = {
+        ...timer,
+        endsAt: isoUtc(endsAt),
+        points: 0,
+        minutes: Math.max(0, Math.round(endsAt.diff(DateTime.fromISO(timer.startedAt), 'minutes').minutes))
+      }
+      putSetting(KEY_TIMERS, JSON.stringify(list.map((t) => (t.id === id ? restarted : t))))
+      return restarted
+    }
     const moved = ends.plus({ minutes })
     const endsAt = moved <= now ? now : moved
     const next: GameTimerDto = {

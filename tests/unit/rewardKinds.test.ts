@@ -176,8 +176,23 @@ describe('changing a running timer from the phone (OPE-22)', () => {
     const ended = rewards.adjustTimer(t.id, -60)
     expect(Date.parse(ended.endsAt)).toBeGreaterThanOrEqual(before - 1000)
     expect(Date.parse(ended.endsAt)).toBeLessThanOrEqual(Date.now())
-    expect(() => rewards.adjustTimer(t.id, 5)).toThrow(/already finished/)
+    expect(() => rewards.adjustTimer(t.id, -5)).toThrow(/already finished/)
     expect(() => rewards.adjustTimer('nope', 5)).toThrow()
+  })
+
+  it('a finished timer can be given more time (v0.8.187): it restarts from now, and stopping it refunds nothing', () => {
+    rewards.adjust('emma', 10)
+    const t = rewards.useTime('emma', 10).timer!
+    rewards.adjustTimer(t.id, -60) // time's up
+    expect(chores.balanceOf('emma')).toBe(0)
+    const before = Date.now()
+    const more = rewards.adjustTimer(t.id, 5)
+    expect(Date.parse(more.endsAt) - before).toBeGreaterThanOrEqual(5 * 60_000 - 1000)
+    expect(Date.parse(more.endsAt) - Date.now()).toBeLessThanOrEqual(5 * 60_000)
+    expect(rewards.timers()[0].endsAt).toBe(more.endsAt)
+    // the gifted minutes can't be cashed in as stars
+    expect(rewards.stopTimer(t.id)).toEqual({ refunded: 0 })
+    expect(chores.balanceOf('emma')).toBe(0)
   })
 })
 

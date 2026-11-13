@@ -819,6 +819,11 @@ Add unit tests where sensible.
 - v0.8.186: phone **Meals = a week strip** (cleanup item #5): seven day buttons (Today + 6, `data-meal-day`; a dot =
   that day has a meal) and only the picked day's card below (Today / Tomorrow / weekday title, same tap-to-edit rows).
   Was seven stacked day cards (~1,800 px). MealsPage.tsx only; switching day closes an open edit.
+- v0.8.187: **more time after a timer is up**, from the phone. `rewards.adjustTimer` on a finished timer with +N now
+  restarts it at now + N (−N still refused) and sets `points: 0`, so the gifted minutes can't be stopped and refunded as
+  stars. Phone TimerSheet: once Up!, +1 / +5 / +10 and Put away. The "⏳ X's … is up" push now has a **+5 min** button
+  (`stars:adjustTimer` {id, minutes: 5}; replaces v0.8.168's "timers have no buttons"). The push key includes endsAt, so a
+  restarted timer alerts again when it ends; the tablet's time-is-up card clears by itself.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

@@ -7,6 +7,8 @@ import { BottomSheet, PersonAvatar } from '../components/ui'
 
 /** −5 / −1 / +1 / +5 minutes. */
 const STEPS = [-5, -1, 1, 5] as const
+/** Once time is up, a parent can still give more: it starts again from now (v0.8.187). */
+const MORE = [1, 5, 10] as const
 
 /** Seconds left on a timer at `now` (0 = up). */
 function secondsLeft(t: GameTimerDto, now: number): number {
@@ -68,7 +70,7 @@ export function TimersStrip() {
   )
 }
 
-/** One timer's controls: −5 / −1 / +1 / +5 and a two-tap Stop (Put away once it's up). */
+/** One timer's controls: −5 / −1 / +1 / +5 and a two-tap Stop; once it's up, +1 / +5 / +10 (restarts it) or Put away. */
 function TimerSheet({
   timer,
   person,
@@ -96,9 +98,9 @@ function TimerSheet({
         </span>
         <span className="font-display text-4xl tabular-nums">{up ? 'Up!' : formatDuration(secs)}</span>
       </div>
+      {up && <p className="mt-3 text-sm font-bold text-ink-soft">Time's up. Give a little more?</p>}
       <div className="mt-4 flex items-center gap-2">
-        {!up &&
-          STEPS.map((m) => (
+        {(up ? MORE : STEPS).map((m) => (
             <button
               key={m}
               type="button"

@@ -149,7 +149,16 @@ export function dueAlerts(s: PushState): PushAlert[] {
   }
   for (const t of s.timers) {
     if (!recent(t.endsAt)) continue
-    out.push({ key: `timer:${t.id}:${t.endsAt}`, kind: 'timers', channel: 'timers', title: `⏳ ${name(t.personId)}'s ${timerTitle(t)} is up`, body: t.title && t.title !== 'Video Game Time' ? 'Time to stop' : 'Time to put the controller down', tab: 'chores' })
+    out.push({
+      key: `timer:${t.id}:${t.endsAt}`,
+      kind: 'timers',
+      channel: 'timers',
+      title: `⏳ ${name(t.personId)}'s ${timerTitle(t)} is up`,
+      body: t.title && t.title !== 'Video Game Time' ? 'Time to stop' : 'Time to put the controller down',
+      tab: 'chores',
+      // a finished timer can be given more time (v0.8.187): restarts it with 5 min from now
+      actions: [{ id: 'plus5', label: '+5 min', rpc: 'stars:adjustTimer', req: { id: t.id, minutes: 5 } }]
+    })
   }
   for (const w of s.weather) {
     out.push({ key: `weather:${w.id}`, kind: 'weather', channel: 'weather', title: `⚠️ ${w.title}`, body: w.area, tab: 'notes' })

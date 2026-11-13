@@ -52,7 +52,7 @@ describe('Android alert channels and buttons', () => {
     ])
   })
 
-  it('timers, leave-by and weather have their own channels and no buttons; every data value is a string', () => {
+  it('timers, leave-by and weather have their own channels; only a finished timer has a button (+5 min); every data value is a string', () => {
     const alerts = dueAlerts(
       state({
         timers: [{ id: 't1', personId: 'ava', endsAt: at }],
@@ -62,14 +62,15 @@ describe('Android alert channels and buttons', () => {
     )
     expect(alerts.map((a) => [a.channel, a.actions])).toEqual([
       ['leave', undefined],
-      ['timers', undefined],
+      ['timers', [{ id: 'plus5', label: '+5 min', rpc: 'stars:adjustTimer', req: { id: 't1', minutes: 5 } }]],
       ['weather', undefined]
     ])
     for (const a of alerts) {
       const d = fcmData(a)
       expect(Object.values(d).every((v) => typeof v === 'string')).toBe(true)
       expect(d.ring).toBe('1')
-      expect(d).not.toHaveProperty('actions')
+      if (a.channel === 'timers') expect(JSON.parse(d.actions)).toEqual(a.actions)
+      else expect(d).not.toHaveProperty('actions')
     }
   })
 })
