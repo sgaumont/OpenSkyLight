@@ -131,7 +131,11 @@ export const chores = sqliteTable('chores', {
   /** set = an item of that checklist (schedule and assignees come from the checklist) */
   checklistId: text('checklist_id').references(() => choreChecklists.id),
   /** times it can be done on each day it's due (per person for 'each'); 0 = no limit */
-  times: integer('times').notNull().default(1)
+  times: integer('times').notNull().default(1),
+  /** a one-off To do (v17): due every day from due_date until done, then gone */
+  untilDone: integer('until_done', { mode: 'boolean' }).notNull().default(false),
+  /** when a To do was ticked off (UTC ISO); null while it's still to do */
+  doneAt: text('done_at')
 })
 
 export const checklistUnlocks = sqliteTable('checklist_unlocks', {

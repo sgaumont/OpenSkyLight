@@ -827,6 +827,17 @@ Add unit tests where sensible.
 - v0.8.188: **chores are listed A–Z** (`sortDayChores`, shared/choreOrder.ts: case-insensitive, numeric) — the home
   "Today's chores" tile (no more "Everyone" chores first), the Chores screen within each Morning / Anytime / Evening
   group (was creation order), and the phone's Today list (same function). Checklist steps keep their parent-set order.
+- v0.8.189: **one-off "To do" items** (decorate the Christmas tree): a chore with `untilDone` (DB v17:
+  `chores.until_done`, `chores.done_at`; next migration v18). Always anyone / once / no repeat / no stars, optional
+  coins (create + update force it). Due every day from its start until done (`todoDueOn`); ticking sets `done_at`
+  (shown ticked that day only), un-ticking clears it; done ones leave `list()`. Screens hide a ticked one
+  `TODO_UNDO_MS` (10 min, shared/todo.ts `stillShown`) after `doneAt` — tap it again before then to undo. Tablet:
+  NEW home tile type **`todo`** (TodoTile in tiles.tsx; no navTarget, because its "Who did it?" pop-up sits inside
+  the tile), a "To do" group first on the Chores screen (features/chores/todos.ts `splitTodos`/`useNowTick`), the
+  Chores tile leaves them out, Settings → Chores "To do" list with remove; the regular chore lists leave them out.
+  Phone: NEW pages/TodoCard.tsx on the Chores tab (after checklists): quick add (name + 🪙 stepper), tick → claim
+  sheet, ⋯ edit/remove sheet. "One time" chores are unchanged (a single day). Also: the tablet never shows 🪙
+  (Windows 10 has no glyph — a box): the claim toast writes "3 coins" (amountLabel), Settings says "Coins".
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

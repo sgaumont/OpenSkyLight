@@ -591,6 +591,42 @@ function Stepper({ value, onChange, min = 0, max = 99 }: { value: number; onChan
   )
 }
 
+/**
+ * One-off To do items still to do (they're added from a phone's Chores tab): remove one that's no
+ * longer needed. Ticking one off happens on the To do tile or the Chores screen.
+ */
+function TodoSettings() {
+  const { data: chores = [] } = useChores()
+  const { remove } = useChoreMutations()
+  const [confirm, setConfirm] = useState<string | null>(null)
+  const todos = chores.filter((c) => c.untilDone).sort((a, b) => a.title.localeCompare(b.title))
+  return (
+    <div data-todo-settings>
+      <FieldLabel>To do</FieldLabel>
+      <div className="flex flex-col gap-2">
+        {todos.length === 0 && (
+          <p className="text-sm font-semibold text-ink-faint">Nothing to do. Add one-off jobs from a phone's Chores tab.</p>
+        )}
+        {todos.map((t) => (
+          <div key={t.id} className="flex items-center gap-3 rounded-2xl bg-paper-deep/50 p-3">
+            <span className="min-w-0 flex-1 truncate text-lg font-bold">{t.title}</span>
+            {t.coinsValue > 0 && <span className="text-base font-extrabold text-ink-soft"><CoinIcon /> {t.coinsValue}</span>}
+            {confirm === t.id ? (
+              <BigButton variant="danger" onClick={() => remove.mutate({ id: t.id }, { onSettled: () => setConfirm(null) })}>
+                Remove?
+              </BigButton>
+            ) : (
+              <BigButton variant="ghost" onClick={() => setConfirm(t.id)}>
+                ✕
+              </BigButton>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function ChoresTab() {
   const { data: people = [] } = usePeople()
   const { data: chores = [] } = useChores()
@@ -728,7 +764,7 @@ function ChoresTab() {
       <div>
         <FieldLabel>Chores & routines</FieldLabel>
         <div className="flex flex-col gap-2">
-          {chores.map((c) => (
+          {chores.filter((c) => !c.untilDone).map((c) => (
             <button
               key={c.id}
               type="button"
@@ -765,6 +801,8 @@ function ChoresTab() {
           </p>
         </div>
       </div>
+
+      <TodoSettings />
 
       <VideoGamesReward />
 
@@ -941,7 +979,7 @@ function ChoresTab() {
                   onChange={setRewardCurrency}
                   options={[
                     { value: 'stars', label: '⭐ Stars' },
-                    { value: 'coins', label: '🪙 Coins' }
+                    { value: 'coins', label: 'Coins' }
                   ]}
                 />
               </div>

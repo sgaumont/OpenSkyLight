@@ -1,5 +1,6 @@
 import { DateTime } from 'luxon'
 import { sortDayChores } from '@shared/choreOrder'
+import { splitTodos, useNowTick } from './todos'
 import type { DayChecklistDto, DayChoreDto, PersonDto, UnlockState } from '@shared/types'
 import { useBalances, useChecklistsDay, useChoresDay, usePeople } from '../../api/hooks'
 import { useUi, ZONE } from '../../stores/uiStore'
@@ -248,7 +249,11 @@ export function ChoresView() {
   const hiddenPeople = useUi((s) => s.hiddenPeople)
   const setSettingsOpen = useUi((s) => s.setSettingsOpen)
   const { data: people = [] } = usePeople()
-  const { data: chores = [] } = useChoresDay(focusedDate)
+  const { data: dayChores = [] } = useChoresDay(focusedDate)
+  // one-off To do items: their own group, gone 10 minutes after they're ticked
+  const now = useNowTick()
+  const { chores: regular, todos } = splitTodos(dayChores, now)
+  const chores = [...regular, ...todos]
   const { data: checklists = [] } = useChecklistsDay(focusedDate)
   const { tap, toggle, dialog } = useChoreClaim(focusedDate)
   const setView = useUi((s) => s.setView)
@@ -260,9 +265,10 @@ export function ChoresView() {
 
   const groups: { key: string; label: string | null; Icon: typeof SunIcon | null; items: DayChoreDto[] }[] = [
     // A–Z within each group (v0.8.188)
-    { key: 'morning', label: 'Morning', Icon: SunIcon, items: sortDayChores(chores.filter((c) => c.routine === 'morning')) },
-    { key: 'anytime', label: null, Icon: null, items: sortDayChores(chores.filter((c) => c.routine === null)) },
-    { key: 'evening', label: 'Evening', Icon: MoonIcon, items: sortDayChores(chores.filter((c) => c.routine === 'evening')) }
+    { key: 'todo', label: 'To do', Icon: null, items: todos },
+    { key: 'morning', label: 'Morning', Icon: SunIcon, items: sortDayChores(regular.filter((c) => c.routine === 'morning')) },
+    { key: 'anytime', label: regular.length > 0 && todos.length > 0 ? 'Anytime' : null, Icon: null, items: sortDayChores(regular.filter((c) => c.routine === null)) },
+    { key: 'evening', label: 'Evening', Icon: MoonIcon, items: sortDayChores(regular.filter((c) => c.routine === 'evening')) }
   ].filter((g) => g.items.length > 0)
   const doneCount = chores.filter((c) => c.completed).length
 

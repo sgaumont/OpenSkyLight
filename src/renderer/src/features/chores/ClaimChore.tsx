@@ -1,3 +1,4 @@
+import { amountLabel } from '@shared/currency'
 import { useState, type ReactNode } from 'react'
 import type { DayChoreDto, PersonDto } from '@shared/types'
 import { canAddMore, claimSummary, countLabel, countOf, isCounted } from '@shared/choreCount'
@@ -159,7 +160,7 @@ export function useChoreClaim(date: string): {
           if (res.unlocked) pushToast(`⭐ ${person.name} finished ${res.unlocked}! Ask a parent to sign off.`)
           else if (chore.starsValue > 0 || chore.coinsValue > 0)
             pushToast(
-              `${[chore.starsValue > 0 ? `⭐ ${chore.starsValue}` : '', chore.coinsValue > 0 ? `🪙 ${chore.coinsValue}` : ''].filter(Boolean).join(' + ')} for ${person.name}!`
+              `${[chore.starsValue > 0 ? `⭐ ${chore.starsValue}` : '', /* Windows 10 has no 🪙 emoji (it shows as a box), so coins are written out */ chore.coinsValue > 0 ? amountLabel(chore.coinsValue, 'coins') : ''].filter(Boolean).join(' + ')} for ${person.name}!`
             )
           else if (chore.mode === 'anyone') pushToast(`Thanks, ${person.name}!`)
         }

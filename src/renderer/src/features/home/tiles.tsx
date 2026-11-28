@@ -39,6 +39,7 @@ import { ZONE } from '../../stores/uiStore'
 import { formatTime, formatTimeFull, initials, textOn } from '../../lib/format'
 import { occurrenceColor } from '../../lib/colors'
 import { sortDayChores } from '@shared/choreOrder'
+import { splitTodos, useNowTick } from '../chores/todos'
 import { canAddMore, countLabel, countOf, isCounted } from '@shared/choreCount'
 
 export interface TileProps {
@@ -401,15 +402,85 @@ function anyoneSlots(c: DayChoreDto): (string | undefined)[] {
   return slots.length <= MAX_COUNT_CIRCLES ? slots : [c.claims.at(-1), ...open]
 }
 
+/**
+ * One-off To do items (added from a phone): tap one → "Who did it?" (and any coins). A ticked one
+ * stays ticked for 10 minutes — tap it again to undo — then it's gone for good.
+ */
+export function TodoTile() {
+  const todayKey = useTodayKey()
+  const { data: day = [] } = useChoresDay(todayKey)
+  const { data: people = [] } = usePeople()
+  const peopleById = new Map(people.map((p) => [p.id, p]))
+  const { tap, dialog } = useChoreClaim(todayKey)
+  const now = useNowTick()
+  const { todos } = splitTodos(day, now)
+  const open = todos.filter((t) => !t.completed).length
+  return (
+    <div className="flex h-full flex-col overflow-hidden" data-todo-tile>
+      <TileTitle>To do{open > 0 ? ` · ${open}` : ''}</TileTitle>
+      {todos.length === 0 ? (
+        <Placeholder>Nothing to do ✓</Placeholder>
+      ) : (
+        <TileScroll className="flex-1" innerClassName="flex flex-col gap-1.5">
+          {todos.map((t) => {
+            const who = t.completedBy ? peopleById.get(t.completedBy) : undefined
+            return (
+              <div
+                key={t.choreId}
+                role="button"
+                aria-label={`${t.completed ? 'Undo' : 'Done:'} ${t.title}`}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  tap(t)
+                }}
+                className="pressable -mx-1 flex items-center gap-2 rounded-lg px-1 py-0.5"
+                data-todo={t.completed ? 'done' : 'open'}
+              >
+                <span
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${who ? '' : 'border-line'}`}
+                  style={who ? { borderColor: who.color, backgroundColor: who.color } : undefined}
+                >
+                  {who && (
+                    <span className="text-[10px] leading-none font-extrabold" style={{ color: textOn(who.color) }}>
+                      {initials(who.name)}
+                    </span>
+                  )}
+                </span>
+                <span
+                  className={`min-w-0 flex-1 text-sm leading-tight font-bold break-words ${t.completed ? 'text-ink-faint line-through' : ''}`}
+                >
+                  {t.title}
+                </span>
+                {t.completed ? (
+                  <span className="shrink-0 text-xs font-extrabold text-ink-faint">tap to undo</span>
+                ) : (
+                  t.coinsValue > 0 && (
+                    <span className="shrink-0 text-xs font-extrabold text-ink-faint">
+                      <CoinIcon /> {t.coinsValue}
+                    </span>
+                  )
+                )}
+              </div>
+            )
+          })}
+        </TileScroll>
+      )}
+      {dialog}
+    </div>
+  )
+}
+
 export function ChoresProgressTile() {
   const reopenApprovals = useApprovals((s) => s.reopen)
   // a tile left up overnight must move on to the new day's chores
   const todayKey = useTodayKey()
-  const { data: chores = [] } = useChoresDay(todayKey)
+  const { data: day = [] } = useChoresDay(todayKey)
   const { data: checklists = [] } = useChecklistsDay(todayKey)
   const { data: people = [] } = usePeople()
   const peopleById = new Map(people.map((p) => [p.id, p]))
   const { tap, dialog } = useChoreClaim(todayKey)
+  // one-off To do items are in the To do tile, not here
+  const chores = day.filter((c) => !c.untilDone)
   const [historyOpen, setHistoryOpen] = useState(false)
   const all = [...checklists.flatMap((cl) => cl.items), ...chores]
   // every title starts at the same x: the circle column fits the most circles any row has (20px each, 2px gaps)

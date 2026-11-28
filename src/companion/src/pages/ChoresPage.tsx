@@ -23,6 +23,7 @@ import {
 } from '../api/hooks'
 import { Card, CheckCircle, CoinIcon, CurrencyIcon, EmptyNote, StarIcon, GhostButton, PersonAvatar, PrimaryButton, TextInput, textOn } from '../components/ui'
 import { sortDayChores } from '@shared/choreOrder'
+import { TodoCard } from './TodoCard'
 import { anchorOnSave, defaultAssignees, scheduleOf, toRecurrence, type ScheduleKind } from '@shared/choreSchedule'
 import { describeRecurrence } from '@shared/recurrence/build'
 import { canAddMore, claimSummary, countLabel, countOf, isCounted } from '@shared/choreCount'
@@ -520,7 +521,9 @@ const UNLOCK_TEXT = { pending: 'waiting for a parent', approved: 'unlocked!' } a
 
 export function ChoresPage() {
   const today = useToday()
-  const { data: dayChores = [], isPending } = useChoresDay(today)
+  const { data: allDay = [], isPending } = useChoresDay(today)
+  // one-off To do items have their own card (TodoCard); the Today card is the regular chores
+  const dayChores = allDay.filter((c) => !c.untilDone)
   const { data: checklists = [] } = useChecklistsDay(today)
   const { data: people = [] } = usePeople()
   const { data: balances = [] } = useBalances()
@@ -533,7 +536,7 @@ export function ChoresPage() {
   const [claimingId, setClaimingId] = useState<string | null>(null)
   // Video Games tasks and checklist items live in their set's card, not the plain chore list
   const claiming =
-    dayChores.find((c) => c.choreId === claimingId) ??
+    allDay.find((c) => c.choreId === claimingId) ??
     checklists.flatMap((cl) => cl.items).find((c) => c.choreId === claimingId) ??
     null
   const nameOf = (id: string): string | undefined => people.find((p) => p.id === id)?.name
@@ -576,6 +579,8 @@ export function ChoresPage() {
           ))}
         </Card>
       ))}
+
+      <TodoCard today={today} people={people} onClaim={setClaimingId} />
 
       {dayChores.length > 0 && (
         <Card>
@@ -1202,7 +1207,8 @@ function ManageChores({ people, onEditChore }: { people: PersonDto[]; onEditChor
       <Card>
         <h2 className="mb-1 font-display text-xl font-semibold">Chores</h2>
         {chores.length === 0 && <EmptyNote>No chores yet.</EmptyNote>}
-        {[...chores]
+        {/* one-off To do items are managed in their own card */}
+        {chores.filter((c) => !c.untilDone)
           .sort((a, b) => a.title.localeCompare(b.title))
           .map((c) => (
             <button

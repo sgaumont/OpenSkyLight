@@ -72,7 +72,8 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
       sortOrder: row.sortOrder,
       mode: row.mode,
       assignees: row.mode !== 'anyone' ? parseIds(row.assignees) : [],
-      times: timesOf(row)
+      times: timesOf(row),
+      untilDone: row.untilDone
     }
   }
 
@@ -89,11 +90,12 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
   }
 
   function list(): ChoreDto[] {
-    // checklist items are listed with their checklist, not as chores of their own
+    // checklist items are listed with their checklist, not as chores of their own; a To do that's
+    // been done is gone
     return db
       .select()
       .from(chores)
-      .where(and(isNull(chores.deletedAt), isNull(chores.checklistId)))
+      .where(and(isNull(chores.deletedAt), isNull(chores.checklistId), isNull(chores.doneAt)))
       .orderBy(asc(chores.sortOrder), asc(chores.createdAt))
       .all()
       .map(toDto)
@@ -102,7 +104,9 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
   function create(input: ChoreCreateInput): ChoreDto {
     const zone = deviceTz()
     const anchor = input.anchorDate ?? DateTime.now().setZone(zone).toISODate()!
-    const mode = input.mode ?? 'anyone'
+    const todo = input.untilDone === true
+    // a To do: anyone does it, once, no repeat, no stars (coins are optional)
+    const mode = todo ? 'anyone' : (input.mode ?? 'anyone')
     if (mode !== 'anyone' && !input.assignees?.length) throw invalid('Pick who has to do this chore')
     const id = uuidv7()
     db.insert(chores)
@@ -110,16 +114,17 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
         id,
         title: input.title,
         // Video Games tasks pay nothing alone: the set's reward is paid per finished round
-        starsValue: mode === 'videogames' ? 0 : input.starsValue,
+        starsValue: mode === 'videogames' || todo ? 0 : input.starsValue,
         coinsValue: mode === 'videogames' ? 0 : (input.coinsValue ?? 0),
-        scheduleRrule: input.recurrence ? buildRRuleString(input.recurrence, zone) : null,
+        scheduleRrule: input.recurrence && !todo ? buildRRuleString(input.recurrence, zone) : null,
         dueDate: anchor,
-        routine: input.routine ?? null,
+        routine: todo ? null : (input.routine ?? null),
         active: true,
         createdAt: isoUtc(DateTime.utc()),
         mode,
         assignees: mode !== 'anyone' ? JSON.stringify(input.assignees) : null,
-        times: input.times === undefined ? 1 : (input.times ?? 0)
+        times: todo ? 1 : input.times === undefined ? 1 : (input.times ?? 0),
+        untilDone: todo
       })
       .run()
     const [row] = db.select().from(chores).where(eq(chores.id, id)).all()
@@ -147,6 +152,16 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
     if (input.times !== undefined) patch.times = input.times ?? 0
     if ((input.mode === 'each' || input.mode === 'videogames') && !input.assignees?.length) {
       throw invalid('Pick who has to do this chore')
+    }
+    // a To do stays a To do: anyone, once, no repeat, no stars
+    const [current] = db.select().from(chores).where(and(eq(chores.id, input.id), isNull(chores.deletedAt))).all()
+    if (current?.untilDone) {
+      patch.mode = 'anyone'
+      patch.assignees = null
+      patch.starsValue = 0
+      patch.scheduleRrule = null
+      patch.routine = null
+      patch.times = 1
     }
     const result = db
       .update(chores)
@@ -192,6 +207,15 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
     return occurrences.some((o) => DateTime.fromISO(o.start, { zone: 'utc' }).setZone(zone).toISODate() === date)
   }
 
+  /**
+   * A To do is on every day from its start until it's done, and on the day it was done (shown
+   * ticked; the screens hide it once the undo window is over). After that, never again.
+   */
+  function todoDueOn(row: ChoreRow, date: string): boolean {
+    if (row.doneAt) return DateTime.fromISO(row.doneAt).setZone(deviceTz()).toISODate() === date
+    return date >= anchorOf(row)
+  }
+
   /** Who did what on a date: chore id → person ids, in completion order. */
   function completionsOn(date: string): Map<string, string[]> {
     const byChore = new Map<string, string[]>()
@@ -227,7 +251,9 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
         assignees: [],
         doneBy: [],
         times,
-        claims: done
+        claims: done,
+        untilDone: row.untilDone,
+        doneAt: row.doneAt
       }
     }
     const who = (assignees ?? parseIds(row.assignees)).filter((p) => live.has(p))
@@ -245,7 +271,9 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
       assignees: who,
       doneBy,
       times,
-      claims: done.filter((d) => who.includes(d))
+      claims: done.filter((d) => who.includes(d)),
+      untilDone: row.untilDone,
+      doneAt: row.doneAt
     }
   }
 
@@ -262,7 +290,7 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
     // person_id is legacy and ignored: 'anyone' chores belong to no one
     return rows
       // Video Games tasks show in their set's card (checklistsDay), not as chores of their own
-      .filter((row) => row.mode !== 'videogames' && isDueOn(row, date))
+      .filter((row) => row.mode !== 'videogames' && (row.untilDone ? todoDueOn(row, date) : isDueOn(row, date)))
       .map((row) => dayChore(row, done.get(row.id) ?? [], live))
       .filter((c) => c.mode === 'anyone' || c.assignees.length > 0)
       .sort((a, b) => routineOrder[String(a.routine)] - routineOrder[String(b.routine)])
@@ -328,6 +356,8 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
     if (!person) throw notFound('Person')
     const assignees = assigneesOf(chore)
     if (assignees && !assignees.includes(personId)) throw invalid(`${person.name} isn't on this chore`)
+    // a To do is done once, ever
+    if (chore.untilDone && chore.doneAt) return { balance: balanceOf(personId) }
 
     const existing = db
       .select()
@@ -348,6 +378,7 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
       tx.insert(choreCompletions)
         .values({ id: completionId, choreId, personId, dueDate: date, completedAt: now, starsAwarded: chore.starsValue })
         .run()
+      if (chore.untilDone) tx.update(chores).set({ doneAt: now }).where(eq(chores.id, choreId)).run()
       if (chore.starsValue > 0) {
         tx.insert(starLedger)
           .values({ id: uuidv7(), personId, delta: chore.starsValue, reason: 'chore', refId: completionId, createdAt: now, note: chore.title })
@@ -418,6 +449,8 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
       // the log keeps the gain and shows the take-back, rather than the gain vanishing
       reverse(tx, completion.id, completion.personId, `Un-ticked: ${chore.title}`)
       tx.delete(choreCompletions).where(eq(choreCompletions.id, completion.id)).run()
+      // a To do un-ticked is back on the list
+      if (chore.untilDone) tx.update(chores).set({ doneAt: null }).where(eq(chores.id, choreId)).run()
       if (chore.checklistId) {
         tx.delete(checklistUnlocks)
           .where(
@@ -739,7 +772,9 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
         assignees: who,
         doneBy,
         times: timesOf(t),
-        claims: (done.get(t.id) ?? []).filter((d) => who.includes(d))
+        claims: (done.get(t.id) ?? []).filter((d) => who.includes(d)),
+        untilDone: false,
+        doneAt: null
       }
     })
     return {

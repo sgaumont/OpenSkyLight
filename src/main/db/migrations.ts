@@ -373,6 +373,13 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE push_subscriptions ADD COLUMN kind TEXT NOT NULL DEFAULT 'webpush';
   ALTER TABLE push_subscriptions ADD COLUMN device_name TEXT;
+  `,
+  // v17: one-off "To do" items (decorate the Christmas tree): a chore that stays on every day
+  // until someone does it (until_done), then done_at hides it for good. Every chore so far is a
+  // normal one.
+  `
+  ALTER TABLE chores ADD COLUMN until_done INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE chores ADD COLUMN done_at TEXT;
   `
 ]
 

@@ -166,6 +166,8 @@ export type HomeTileType =
   | 'birdnet'
   | 'timer'
   | 'countdowns'
+  /** one-off To do items (v0.8.189) */
+  | 'todo'
 
 export interface HomeTileConfig {
   /** 'list' tiles: which list to show */
@@ -251,6 +253,8 @@ export interface ChoreDto {
   assignees: string[]
   /** how many times it can be done on each day it's due (per person for 'each'); null = no limit */
   times: number | null
+  /** a one-off To do: on every day from anchorDate until someone ticks it, then gone */
+  untilDone: boolean
 }
 
 export interface ChoreCreateInput {
@@ -264,6 +268,8 @@ export interface ChoreCreateInput {
   mode?: ChoreMode
   assignees?: string[]
   times?: number | null
+  /** a one-off To do (always 'anyone', once, no stars — coins optional) */
+  untilDone?: boolean
 }
 
 export interface ChoreUpdateInput {
@@ -300,6 +306,10 @@ export interface DayChoreDto {
   times: number | null
   /** who did it each time today, oldest first — a person appears once per time */
   claims: string[]
+  /** a one-off To do */
+  untilDone: boolean
+  /** when the To do was ticked (it shows ticked for TODO_UNDO_MS, then disappears) */
+  doneAt: string | null
 }
 
 /** A set of chores each assignee must finish on a day to unlock something (e.g. video game time). */

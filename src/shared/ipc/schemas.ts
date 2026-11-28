@@ -104,7 +104,8 @@ const homeTileSchema = z.object({
     'camera',
     'birdnet',
     'timer',
-    'countdowns'
+    'countdowns',
+    'todo'
   ]),
   x: z.number().int().min(0).max(HOME_COLS - 1),
   y: z.number().int().min(0).max(HOME_ROWS - 1),
@@ -213,7 +214,8 @@ export const choreCreateSchema = z.object({
   routine: routine.optional(),
   mode: choreMode.optional(),
   assignees: assignees.optional(),
-  times: choreTimes.optional()
+  times: choreTimes.optional(),
+  untilDone: z.boolean().optional()
 })
 
 export const choreUpdateSchema = z.object({

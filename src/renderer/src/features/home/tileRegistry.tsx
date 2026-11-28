@@ -6,6 +6,7 @@ import {
   TimerTile,
   ChoresProgressTile,
   ClockTile,
+  TodoTile,
   ListTile,
   MealsTile,
   NewsTile,
@@ -51,6 +52,13 @@ export const TILE_REGISTRY: Record<HomeTileType, TileMeta> = {
     description: "Today's chores, and who did the finished ones",
     // tapping claims a chore in place; the tile itself goes nowhere
     component: ChoresProgressTile
+  },
+  todo: {
+    label: 'To do',
+    description: 'One-off jobs added from a phone — they go away once done',
+    // tapping one asks who did it, in place; the tile itself goes nowhere (like Chores progress:
+    // the "Who did it?" pop-up sits inside the tile, so a tile tap would fire under it)
+    component: TodoTile
   },
   starBalances: {
     label: 'Game time',
