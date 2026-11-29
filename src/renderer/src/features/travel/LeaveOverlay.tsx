@@ -10,7 +10,7 @@ const TICK_MS = 15_000
 /**
  * "Time to leave" banner across the top of every screen (screensaver too, not the sleep screen),
  * from the leave-by time until the event starts or someone taps Got it. Chimes when it appears
- * and every minute after while it's up.
+ * and twice more, a minute apart (3 rings), then stays up quietly.
  */
 export function LeaveOverlay() {
   const { data: leaveTimes = [] } = useLeaveTimes()

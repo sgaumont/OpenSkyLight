@@ -838,6 +838,10 @@ Add unit tests where sensible.
   Phone: NEW pages/TodoCard.tsx on the Chores tab (after checklists): quick add (name + 🪙 stepper), tick → claim
   sheet, ⋯ edit/remove sheet. "One time" chores are unchanged (a single day). Also: the tablet never shows 🪙
   (Windows 10 has no glyph — a box): the claim toast writes "3 coins" (amountLabel), Settings says "Coins".
+- v0.8.190: **tablet chimes ring 3 times** (user rule: everything except timers). `chimeLoop(interval, ringS,
+  maxRings)` in lib/alarm.ts, `MAX_RINGS` = 3: a 🔔 Ring chat message (10 s apart) and Time to leave (a minute apart)
+  ring 3 times per start, then the pop-up/banner stays up quietly. Kitchen/game timers still ring until OK. Phone
+  notifications already sound once each. Test tests/unit/alarm.test.ts (fake AudioContext + timers).
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

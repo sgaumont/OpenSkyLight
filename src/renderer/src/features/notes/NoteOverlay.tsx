@@ -22,7 +22,7 @@ const CONTEXT = 2
 /**
  * New phone messages in the family conversation, centred over everything — every screen and the
  * screensaver (but under the sleep screen) — until the tablet answers (quick reply or typed) or
- * someone taps ✓ Seen (one tap since v0.8.184; it used to need two). Dings every 10 seconds while a 🔔 Ring message waits (Quiet ones just show; quiet during sleep hours).
+ * someone taps ✓ Seen (one tap since v0.8.184; it used to need two). Dings 3 times, 10 seconds apart, when a 🔔 Ring message arrives (Quiet ones just show; quiet during sleep hours).
  */
 export function NoteOverlay() {
   const { data: messages = [] } = useChat()

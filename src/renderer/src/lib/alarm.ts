@@ -24,10 +24,14 @@ function chime(ringS: number): void {
   }
 }
 
-/** A chime that rings now and then every `intervalMs` while anything holds it. */
-function chimeLoop(intervalMs: number, ringS = 0.5): { start(): void; stop(): void } {
+/**
+ * A chime that rings now and then every `intervalMs` while anything holds it — at most `maxRings`
+ * times per start (the card stays up, silently, after that). No `maxRings`: until stopped.
+ */
+function chimeLoop(intervalMs: number, ringS = 0.5, maxRings = Infinity): { start(): void; stop(): void } {
   let loop: number | undefined
   let refs = 0
+  let rung = 0
   return {
     start() {
       refs += 1
@@ -39,7 +43,16 @@ function chimeLoop(intervalMs: number, ringS = 0.5): { start(): void; stop(): vo
         return
       }
       chime(ringS)
-      loop = window.setInterval(() => chime(ringS), intervalMs)
+      rung = 1
+      if (rung >= maxRings) return
+      loop = window.setInterval(() => {
+        chime(ringS)
+        rung += 1
+        if (rung >= maxRings) {
+          window.clearInterval(loop)
+          loop = undefined
+        }
+      }, intervalMs)
     },
     stop() {
       refs = Math.max(0, refs - 1)
@@ -50,18 +63,21 @@ function chimeLoop(intervalMs: number, ringS = 0.5): { start(): void; stop(): vo
   }
 }
 
-/** Finished kitchen timers: insistent. */
+/** Finished kitchen timers: insistent — they ring until someone taps OK. */
 const timerAlarm = chimeLoop(1500)
 export const startAlarm = timerAlarm.start
 export const stopAlarm = timerAlarm.stop
 
-/** A family note waiting on the kiosk: a ding every 10 seconds until it's marked done, with a longer ring. */
+/** Everything but timers rings this many times, then stays up quietly. */
+export const MAX_RINGS = 3
+
+/** A family note waiting on the kiosk: a ding every 10 seconds (3 in all), with a longer ring. */
 export const NOTE_CHIME_MS = 10_000
-const noteChime = chimeLoop(NOTE_CHIME_MS, 1.2)
+const noteChime = chimeLoop(NOTE_CHIME_MS, 1.2, MAX_RINGS)
 export const startNoteChime = noteChime.start
 export const stopNoteChime = noteChime.stop
 
-/** Time to leave for an event: a ring now and again every minute until someone taps Got it. */
-const leaveChime = chimeLoop(60_000, 1.2)
+/** Time to leave for an event: a ring now and again every minute (3 in all); the card stays till Got it. */
+const leaveChime = chimeLoop(60_000, 1.2, MAX_RINGS)
 export const startLeaveChime = leaveChime.start
 export const stopLeaveChime = leaveChime.stop
