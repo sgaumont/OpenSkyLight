@@ -68,7 +68,8 @@ describe('Android alert channels and buttons', () => {
     for (const a of alerts) {
       const d = fcmData(a)
       expect(Object.values(d).every((v) => typeof v === 'string')).toBe(true)
-      expect(d.ring).toBe('1')
+      // calendar events (leave-by) are silent since v0.8.191; timers and weather ring
+      expect(d.ring).toBe(a.channel === 'leave' ? '0' : '1')
       if (a.channel === 'timers') expect(JSON.parse(d.actions)).toEqual(a.actions)
       else expect(d).not.toHaveProperty('actions')
     }

@@ -145,7 +145,8 @@ export function dueAlerts(s: PushState): PushAlert[] {
   }
   for (const l of s.leaves) {
     if (!recent(l.leaveAt)) continue
-    out.push({ key: `leave:${l.key}`, kind: 'leave', channel: 'leave', title: `🚗 Time to leave for ${l.title}`, body: `${l.driveMinutes} min drive to ${l.location}`, tab: 'notes' })
+    // calendar events never make a sound: shown silently (v0.8.191)
+    out.push({ key: `leave:${l.key}`, kind: 'leave', channel: 'leave', title: `🚗 Time to leave for ${l.title}`, body: `${l.driveMinutes} min drive to ${l.location}`, tab: 'notes', silent: true })
   }
   for (const t of s.timers) {
     if (!recent(t.endsAt)) continue

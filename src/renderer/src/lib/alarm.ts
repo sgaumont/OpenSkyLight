@@ -76,8 +76,3 @@ export const NOTE_CHIME_MS = 10_000
 const noteChime = chimeLoop(NOTE_CHIME_MS, 1.2, MAX_RINGS)
 export const startNoteChime = noteChime.start
 export const stopNoteChime = noteChime.stop
-
-/** Time to leave for an event: a ring now and again every minute (3 in all); the card stays till Got it. */
-const leaveChime = chimeLoop(60_000, 1.2, MAX_RINGS)
-export const startLeaveChime = leaveChime.start
-export const stopLeaveChime = leaveChime.stop

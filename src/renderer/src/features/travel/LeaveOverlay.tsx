@@ -2,15 +2,14 @@ import { useEffect, useState } from 'react'
 import { useLeaveTimes, useSettings } from '../../api/hooks'
 import { formatTime } from '../../lib/format'
 import { useKioskState } from '../../stores/kioskStore'
-import { startLeaveChime, stopLeaveChime } from '../../lib/alarm'
 
 /** How often the banner checks the clock. */
 const TICK_MS = 15_000
 
 /**
  * "Time to leave" banner across the top of every screen (screensaver too, not the sleep screen),
- * from the leave-by time until the event starts or someone taps Got it. Chimes when it appears
- * and twice more, a minute apart (3 rings), then stays up quietly.
+ * from the leave-by time until the event starts or someone taps Got it. Silent (v0.8.191:
+ * calendar events never make a sound).
  */
 export function LeaveOverlay() {
   const { data: leaveTimes = [] } = useLeaveTimes()
@@ -25,12 +24,6 @@ export function LeaveOverlay() {
 
   // the soonest trip whose leave time has come and that hasn't started yet
   const due = leaveTimes.find((t) => Date.parse(t.leaveAt) <= now && Date.parse(t.start) > now && !dismissed.has(t.key))
-  const ringing = !!due && !sleeping
-  useEffect(() => {
-    if (!ringing) return
-    startLeaveChime()
-    return () => stopLeaveChime()
-  }, [ringing, due?.key])
 
   if (!due || sleeping) return null
   const timeFormat = settings?.timeFormat ?? '12h'

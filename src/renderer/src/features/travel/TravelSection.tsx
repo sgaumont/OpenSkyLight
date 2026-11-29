@@ -40,7 +40,7 @@ export function TravelSection() {
       <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
         <div className="flex items-center gap-3">
           <span className="flex-1 text-base font-semibold text-ink-soft">
-            Show when to leave for events with a location, with a chime and banner when it's time to go
+            Show when to leave for events with a location, with a banner when it's time to go (no sound)
           </span>
           <Toggle checked={travel.enabled} onChange={(enabled) => save({ enabled })} label="Leave-by times" />
         </div>

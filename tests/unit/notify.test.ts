@@ -41,6 +41,8 @@ describe('push alert rules', () => {
     )
     expect(alerts.map((a) => a.title)).toEqual(['🚗 Time to leave for Hockey', "⏳ Ava's Video Game Time is up"])
     expect(alerts[0].body).toBe('12 min drive to Arena')
+    // calendar events never make a sound (v0.8.191); timers still do
+    expect(alerts.map((a) => a.silent === true)).toEqual([true, false])
   })
 
   it('approvals and weather warnings each have a stable once-only key', () => {

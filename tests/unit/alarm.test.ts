@@ -49,12 +49,9 @@ describe('tablet chimes', () => {
     a.stopNoteChime()
   })
 
-  it('time to leave rings 3 times', async () => {
+  it('time to leave has no chime at all', async () => {
     const a = (await import(ALARM)) as Alarm
-    a.startLeaveChime()
-    vi.advanceTimersByTime(60 * 60_000)
-    expect(rings()).toBe(3)
-    a.stopLeaveChime()
+    expect(a.startLeaveChime).toBeUndefined()
   })
 
   it('a finished timer keeps ringing until someone taps OK', async () => {
