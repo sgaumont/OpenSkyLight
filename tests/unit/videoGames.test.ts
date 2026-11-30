@@ -90,6 +90,22 @@ describe('Video Games chores', () => {
     expect(chores.pendingUnlocks(DAY)).toHaveLength(1)
   })
 
+  it('Send back withdraws the round unpaid and un-ticks it; earlier rounds stand', () => {
+    const tasks = threeTasks(2)
+    for (const t of tasks) chores.complete(t.id, DAY, 'emma')
+    chores.approveUnlock(VIDEO_GAMES_SET_ID, 'emma', DAY, 1)
+    for (const t of tasks) chores.complete(t.id, DAY, 'emma')
+    expect(chores.pendingUnlocks(DAY).map((p) => p.round)).toEqual([2])
+    chores.sendBackUnlock(VIDEO_GAMES_SET_ID, 'emma', DAY, 2)
+    expect(chores.pendingUnlocks(DAY)).toEqual([])
+    expect(balance('emma')).toBe(5) // round 1 stays paid, round 2 never was
+    expect(person('emma')).toMatchObject({ done: 0, unlock: 'locked', rounds: 1 })
+    // doing the set again asks again
+    for (const t of tasks) chores.complete(t.id, DAY, 'emma')
+    expect(chores.pendingUnlocks(DAY).map((p) => p.round)).toEqual([2])
+    expect(() => chores.sendBackUnlock(VIDEO_GAMES_SET_ID, 'emma', DAY, 1)).toThrow() // round 1 isn't waiting
+  })
+
   it('the reward is a setting; a round keeps the amount it was finished at', () => {
     expect(chores.videoGamesStars()).toEqual({ stars: 5 })
     const tasks = threeTasks()

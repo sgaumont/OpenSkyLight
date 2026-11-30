@@ -112,6 +112,7 @@ export function dueAlerts(s: PushState): PushAlert[] {
   }
   for (const a of s.approvals) {
     const what = a.kind === 'videogames' ? `${a.title}${a.round && a.round > 1 ? ` (round ${a.round})` : ''}` : a.title
+    const unlock = { checklistId: a.checklistId, personId: a.personId, date: a.date, ...(a.round !== undefined ? { round: a.round } : {}) }
     out.push({
       key: `approve:${a.checklistId}:${a.personId}:${a.date}:${a.round ?? 0}`,
       kind: 'approvals',
@@ -119,13 +120,10 @@ export function dueAlerts(s: PushState): PushAlert[] {
       title: `⭐ ${name(a.personId)} finished ${what}`,
       body: 'Waiting for a parent to approve',
       tab: 'chores',
+      // "Send back" (v0.8.193): not done yet, so the ticks come off and they ask again
       actions: [
-        {
-          id: 'approve',
-          label: 'Approve',
-          rpc: 'chores:approveUnlock',
-          req: { checklistId: a.checklistId, personId: a.personId, date: a.date, ...(a.round !== undefined ? { round: a.round } : {}) }
-        }
+        { id: 'approve', label: 'Approve', rpc: 'chores:approveUnlock', req: unlock },
+        { id: 'sendback', label: 'Send back', rpc: 'chores:sendBackUnlock', req: unlock }
       ]
     })
   }

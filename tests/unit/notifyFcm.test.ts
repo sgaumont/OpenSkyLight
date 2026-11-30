@@ -34,7 +34,7 @@ describe('Android alert channels and buttons', () => {
     expect(JSON.parse(fcmData(ring).actions)).toEqual([{ id: 'reply', label: 'Reply', rpc: 'chat:send', req: {}, input: 'text' }])
   })
 
-  it('a Shop request has OK / No; a finished chore set has Approve with its round', () => {
+  it('a Shop request has OK / No; a finished chore set has Approve / Send back with its round', () => {
     const [chore, shop] = dueAlerts(
       state({
         approvals: [{ checklistId: 'vg', title: 'Video Games', personId: 'ava', date: '2026-11-12', kind: 'videogames', round: 2 }],
@@ -43,7 +43,8 @@ describe('Android alert channels and buttons', () => {
     )
     expect(chore.channel).toBe('approvals')
     expect(chore.actions).toEqual([
-      { id: 'approve', label: 'Approve', rpc: 'chores:approveUnlock', req: { checklistId: 'vg', personId: 'ava', date: '2026-11-12', round: 2 } }
+      { id: 'approve', label: 'Approve', rpc: 'chores:approveUnlock', req: { checklistId: 'vg', personId: 'ava', date: '2026-11-12', round: 2 } },
+      { id: 'sendback', label: 'Send back', rpc: 'chores:sendBackUnlock', req: { checklistId: 'vg', personId: 'ava', date: '2026-11-12', round: 2 } }
     ])
     expect(shop.channel).toBe('shop')
     expect(shop.actions?.map((a) => [a.rpc, a.req])).toEqual([

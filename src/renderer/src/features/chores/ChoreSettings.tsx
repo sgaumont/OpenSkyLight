@@ -99,10 +99,15 @@ export function PendingUnlocks() {
   const { data: pending = [] } = usePendingUnlocks(today)
   const { data: people = [] } = usePeople()
   const mutations = useChecklistMutations()
+  // "Send back" takes two taps: it un-ticks their items
+  const [sendingBack, setSendingBack] = useState<string | null>(null)
   return (
     <>
-      {pending.map((u) => (
-        <div key={`${u.checklistId}:${u.personId}:${u.round ?? 0}`} className="flex items-center gap-3 rounded-2xl bg-sun-soft p-3">
+      {pending.map((u) => {
+        const key = `${u.checklistId}:${u.personId}:${u.round ?? 0}`
+        const req = { checklistId: u.checklistId, personId: u.personId, date: u.date, round: u.round }
+        return (
+        <div key={key} className="flex items-center gap-3 rounded-2xl bg-sun-soft p-3" data-pending-unlock>
           <span className="min-w-0 flex-1 truncate text-lg font-bold">
             {people.find((p) => p.id === u.personId)?.name ?? 'Someone'} finished ⭐ {u.title}
             {u.kind === 'videogames' && (u.round ?? 1) > 1 ? ` (set ${u.round})` : ''}
@@ -114,12 +119,17 @@ export function PendingUnlocks() {
             </span>
           )}
           <BigButton
-            onClick={() => mutations.approve.mutate({ checklistId: u.checklistId, personId: u.personId, date: u.date, round: u.round })}
+            variant={sendingBack === key ? 'danger' : 'ghost'}
+            onClick={() =>
+              sendingBack === key ? mutations.sendBack.mutate(req, { onSettled: () => setSendingBack(null) }) : setSendingBack(key)
+            }
           >
-            Approve
+            {sendingBack === key ? 'Un-tick and send back?' : 'Send back'}
           </BigButton>
+          <BigButton onClick={() => mutations.approve.mutate(req)}>Approve</BigButton>
         </div>
-      ))}
+        )
+      })}
     </>
   )
 }

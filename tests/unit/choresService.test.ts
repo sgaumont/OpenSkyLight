@@ -274,6 +274,20 @@ describe('chores + rewards', () => {
       expect(chores.checklistsDay('2026-06-13')[0].people[0]).toMatchObject({ done: 2, unlock: 'locked' })
     })
 
+    it("Send back un-ticks that person's items so they do it again and ask again", () => {
+      const list = make()
+      for (const item of list.items) chores.complete(item.id, '2026-06-13', 'kid1')
+      chores.complete(list.items[0].id, '2026-06-13', 'kid2')
+      chores.sendBackUnlock(list.id, 'kid1', '2026-06-13')
+      expect(chores.pendingUnlocks('2026-06-13')).toEqual([])
+      const [sat] = chores.checklistsDay('2026-06-13')
+      expect(sat.people[0]).toMatchObject({ done: 0, unlock: 'locked' })
+      expect(sat.people[1]).toMatchObject({ done: 1 }) // someone else's ticks stay
+      expect(() => chores.sendBackUnlock(list.id, 'kid1', '2026-06-13')).toThrow() // nothing waiting now
+      for (const item of list.items) chores.complete(item.id, '2026-06-13', 'kid1')
+      expect(chores.pendingUnlocks('2026-06-13')).toHaveLength(1)
+    })
+
     it('editing keeps ticks on kept items, adds and removes items', () => {
       const list = make()
       chores.complete(list.items[0].id, '2026-06-13', 'kid1')

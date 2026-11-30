@@ -1132,6 +1132,8 @@ export function PendingUnlocksCard({ people, today }: { people: PersonDto[]; tod
   const mutations = useChecklistMutations()
   const shop = useShopRequestMutations()
   const [error, setError] = useState<string | null>(null)
+  // "Send back" takes two taps: it un-ticks their items (v0.8.193)
+  const [sendingBack, setSendingBack] = useState<string | null>(null)
   if (pending.length === 0 && requests.length === 0) return null
   const nameOf = (id: string): string => people.find((p) => p.id === id)?.name ?? 'Someone'
   const onError = (e: Error): void => setError(e.message)
@@ -1151,11 +1153,11 @@ export function PendingUnlocksCard({ people, today }: { people: PersonDto[]; tod
           <PrimaryButton onClick={() => shop.grant.mutate({ redemptionId: r.id }, { onError, onSuccess: () => setError(null) })}>OK</PrimaryButton>
         </div>
       ))}
-      {pending.map((u) => (
-        <div
-          key={`${u.checklistId}:${u.personId}:${u.round ?? 0}`}
-          className="flex items-center gap-2.5 border-b border-line/60 py-2 last:border-0"
-        >
+      {pending.map((u) => {
+        const key = `${u.checklistId}:${u.personId}:${u.round ?? 0}`
+        const req = { checklistId: u.checklistId, personId: u.personId, date: u.date, round: u.round }
+        return (
+        <div key={key} className="flex flex-wrap items-center gap-2 border-b border-line/60 py-2 last:border-0" data-pending-unlock>
           <span className="min-w-0 flex-1 text-base font-bold">
             {nameOf(u.personId)} finished ⭐ {u.title}
             {u.kind === 'videogames' && (u.round ?? 1) > 1 ? ` (set ${u.round})` : ''}
@@ -1166,15 +1168,29 @@ export function PendingUnlocksCard({ people, today }: { people: PersonDto[]; tod
               </span>
             )}
           </span>
-          <PrimaryButton
-            onClick={() =>
-              mutations.approve.mutate({ checklistId: u.checklistId, personId: u.personId, date: u.date, round: u.round })
-            }
-          >
-            Approve
-          </PrimaryButton>
+          {sendingBack === key ? (
+            <span className="flex w-full items-center gap-2" data-send-back-confirm>
+              <span className="min-w-0 flex-1 text-sm font-bold text-ink-soft">Un-tick their items so they do it again?</span>
+              <GhostButton onClick={() => setSendingBack(null)}>Cancel</GhostButton>
+              <button
+                type="button"
+                onClick={() =>
+                  mutations.sendBack.mutate(req, { onError, onSuccess: () => setError(null), onSettled: () => setSendingBack(null) })
+                }
+                className="pressable min-h-11 rounded-xl bg-ember px-4 text-base font-extrabold text-white"
+              >
+                Send back
+              </button>
+            </span>
+          ) : (
+            <>
+              <GhostButton onClick={() => setSendingBack(key)}>Send back</GhostButton>
+              <PrimaryButton onClick={() => mutations.approve.mutate(req, { onError, onSuccess: () => setError(null) })}>Approve</PrimaryButton>
+            </>
+          )}
         </div>
-      ))}
+        )
+      })}
       {error && <p className="mt-2 text-sm font-bold text-ember-deep">{error}</p>}
     </div>
   )

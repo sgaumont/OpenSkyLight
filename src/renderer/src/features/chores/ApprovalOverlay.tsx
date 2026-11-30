@@ -23,11 +23,13 @@ export function ApprovalOverlay() {
   const { data: people = [] } = usePeople()
   const { data: auth } = useAuthStatus()
   const authMutations = useAuthMutations()
-  const { approve } = useChecklistMutations()
+  const { approve, sendBack } = useChecklistMutations()
   const snoozed = useApprovals((s) => s.snoozed)
   const snooze = useApprovals((s) => s.snooze)
   const focus = useApprovals((s) => s.focus)
-  const [askPin, setAskPin] = useState(false)
+  // what the PIN is being asked for; Send back also takes a second tap (v0.8.193)
+  const [askPin, setAskPin] = useState<'approve' | 'sendBack' | null>(null)
+  const [confirmBack, setConfirmBack] = useState<string | null>(null)
   const [pinError, setPinError] = useState<string | null>(null)
   // re-checked every minute so a snoozed request comes back
   const [now, setNow] = useState(() => Date.now())
@@ -46,13 +48,15 @@ export function ApprovalOverlay() {
   const when = dayLabel(u.date, today)
   const locked = (auth?.pinSet ?? false) && !(auth?.unlocked ?? false)
 
-  const doApprove = (): void => {
-    approve.mutate(
-      { checklistId: u.checklistId, personId: u.personId, date: u.date, round: u.round },
-      // put the parental lock back on straight away, as closing Settings does
-      { onSettled: () => auth?.pinSet && authMutations.lock.mutate(undefined) }
-    )
+  const req = { checklistId: u.checklistId, personId: u.personId, date: u.date, round: u.round }
+  // put the parental lock back on straight away, as closing Settings does
+  const relock = { onSettled: () => auth?.pinSet && authMutations.lock.mutate(undefined) }
+  const run = (what: 'approve' | 'sendBack'): void => {
+    setConfirmBack(null)
+    if (what === 'approve') approve.mutate(req, relock)
+    else sendBack.mutate(req, relock)
   }
+  const ask = (what: 'approve' | 'sendBack'): void => (locked ? setAskPin(what) : run(what))
 
   return (
     <div
@@ -85,21 +89,32 @@ export function ApprovalOverlay() {
           </button>
           <button
             type="button"
-            disabled={approve.isPending}
-            onClick={() => (locked ? setAskPin(true) : doApprove())}
+            disabled={approve.isPending || sendBack.isPending}
+            onClick={() => ask('approve')}
             className="pressable min-h-16 rounded-2xl bg-ember text-2xl font-extrabold text-white shadow-card disabled:opacity-60"
           >
             Approve
           </button>
         </div>
+        <button
+          type="button"
+          disabled={approve.isPending || sendBack.isPending}
+          onClick={() => (confirmBack === keyOf(u) ? ask('sendBack') : setConfirmBack(keyOf(u)))}
+          className={`pressable -mt-2 min-h-12 rounded-2xl px-6 text-xl font-extrabold ${
+            confirmBack === keyOf(u) ? 'bg-ember-soft text-ember-deep' : 'text-ink-soft'
+          }`}
+          data-send-back
+        >
+          {confirmBack === keyOf(u) ? 'Tap again: un-tick it so they do it again' : 'Not done yet? Send it back'}
+        </button>
       </div>
       <PinDialog
-        open={askPin}
-        title="Parent PIN to approve"
+        open={askPin !== null}
+        title={askPin === 'sendBack' ? 'Parent PIN to send it back' : 'Parent PIN to approve'}
         autoAccept
         error={pinError}
         onClose={() => {
-          setAskPin(false)
+          setAskPin(null)
           setPinError(null)
         }}
         onSubmit={(pin) =>
@@ -109,8 +124,8 @@ export function ApprovalOverlay() {
               onSuccess: (res) => {
                 if (!res.valid) return setPinError('Wrong PIN — try again')
                 setPinError(null)
-                setAskPin(false)
-                doApprove()
+                setAskPin(null)
+                if (askPin) run(askPin)
               }
             }
           )

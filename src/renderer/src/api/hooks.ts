@@ -231,6 +231,10 @@ export function useChecklistMutations() {
     approve: useInvalidatingMutation(
       (input: { checklistId: string; personId: string; date: string; round?: number }) => ipcInvoke('chores:approveUnlock', input),
       [...keys, ['balances']]
+    ),
+    sendBack: useInvalidatingMutation(
+      (input: { checklistId: string; personId: string; date: string; round?: number }) => ipcInvoke('chores:sendBackUnlock', input),
+      [...keys, ['balances']]
     )
   }
 }

@@ -115,6 +115,7 @@ export type IpcContract = {
   'chores:pendingUnlocks': { req: { date: string }; res: PendingUnlockDto[] }
   /** `round`: which finished Video Games round (checklistId = VIDEO_GAMES_SET_ID) */
   'chores:approveUnlock': { req: { checklistId: string; personId: string; date: string; round?: number }; res: void }
+  'chores:sendBackUnlock': { req: { checklistId: string; personId: string; date: string; round?: number }; res: void }
   /** controllers paid per finished Video Games round */
   'chores:videoGamesStars': { req: void; res: { stars: number } }
   'chores:setVideoGamesStars': { req: { stars: number }; res: { stars: number } }

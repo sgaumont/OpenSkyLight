@@ -643,6 +643,78 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
   }
 
   /**
+   * A parent says "not done yet" (v0.8.193): the person's ticks come off, with any stars they paid,
+   * so they do it again and it asks again once finished. Video Games: that round's ticks (and any
+   * later round's) come off, and the round is withdrawn.
+   */
+  function sendBackUnlock(checklistId: string, personId: string, date: string, round?: number): void {
+    if (checklistId === VIDEO_GAMES_SET_ID) return sendBackVideoGames(personId, date, round ?? 1)
+    const [unlock] = db
+      .select()
+      .from(checklistUnlocks)
+      .where(
+        and(
+          eq(checklistUnlocks.checklistId, checklistId),
+          eq(checklistUnlocks.personId, personId),
+          eq(checklistUnlocks.dueDate, date),
+          eq(checklistUnlocks.status, 'pending')
+        )
+      )
+      .all()
+    if (!unlock) throw notFound('Unlock')
+    const items = checklistItems(checklistId).map((i) => i.id)
+    const note = `Sent back: ${checklistRow(checklistId)?.title ?? 'checklist'}`
+    db.transaction((tx) => {
+      const ticks = items.length
+        ? tx
+            .select()
+            .from(choreCompletions)
+            .where(and(inArray(choreCompletions.choreId, items), eq(choreCompletions.dueDate, date), eq(choreCompletions.personId, personId)))
+            .all()
+        : []
+      for (const c of ticks) {
+        reverse(tx, c.id, personId, note)
+        tx.delete(choreCompletions).where(eq(choreCompletions.id, c.id)).run()
+      }
+      tx.delete(checklistUnlocks).where(eq(checklistUnlocks.id, unlock.id)).run()
+    })
+  }
+
+  function sendBackVideoGames(personId: string, date: string, round: number): void {
+    const [row] = db
+      .select()
+      .from(videoGameRounds)
+      .where(
+        and(
+          eq(videoGameRounds.personId, personId),
+          eq(videoGameRounds.dueDate, date),
+          eq(videoGameRounds.round, round),
+          eq(videoGameRounds.status, 'pending')
+        )
+      )
+      .all()
+    if (!row) throw notFound('Video Games round')
+    db.transaction((tx) => {
+      for (const t of videoGameTasks(date, personId, tx)) {
+        const ticks = tx
+          .select()
+          .from(choreCompletions)
+          .where(and(eq(choreCompletions.choreId, t.id), eq(choreCompletions.dueDate, date), eq(choreCompletions.personId, personId)))
+          .orderBy(asc(choreCompletions.completedAt), asc(sql`rowid`))
+          .all()
+        // the rounds before this one keep their ticks
+        for (const c of ticks.slice(round - 1)) {
+          reverse(tx, c.id, personId, `Sent back: ${t.title}`)
+          tx.delete(choreCompletions).where(eq(choreCompletions.id, c.id)).run()
+        }
+      }
+      // withdraws this round (and later ones); if the ticks are already gone (an old day), it still goes
+      syncRounds(tx, personId, date)
+      tx.delete(videoGameRounds).where(eq(videoGameRounds.id, row.id)).run()
+    })
+  }
+
+  /**
    * Takes back whatever was paid for `refId` with one minus line per currency (so the log shows both
    * the gain and the take-back); nothing if nothing was paid or it was already taken back.
    */
@@ -861,6 +933,7 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
     checklistsDay,
     pendingUnlocks,
     approveUnlock,
+    sendBackUnlock,
     videoGamesStars: () => ({ stars: videoGamesStars() }),
     setVideoGamesStars,
     purgeCompletionsBefore

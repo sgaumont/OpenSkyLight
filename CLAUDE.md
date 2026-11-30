@@ -848,6 +848,14 @@ Add unit tests where sensible.
 - v0.8.192: **delete a list from the phone** — a line trash button (`TrashIcon`, companion components/icons.tsx) on each
   list card's header opens an inline "Delete “Groceries” and its 5 items?" Cancel / Delete (`data-delete-confirm`);
   Delete calls `lists:delete` (already a companion channel; the kiosk soft-deletes via `deletedAt`). `useListMutations().remove`.
+- v0.8.193: **Send back** a finished checklist or Video Games set (a "No" for sign-offs; Shop already had one).
+  `chores:sendBackUnlock` (same input as approveUnlock; companion channel, PIN-gated on the kiosk, 'chores' domain) →
+  `choresService.sendBackUnlock`: checklist = that person's ticks on its items that day come off (stars reversed
+  "Sent back: …") and the unlock row goes; Video Games = each task's ticks past round−1 come off, `syncRounds`, and the
+  pending round row is deleted (earlier rounds stay paid). Finishing again asks again. UI: tablet pop-up
+  (ApprovalOverlay: "Not done yet? Send it back", two taps, parent PIN like Approve), Settings → Chores waiting list
+  (two-tap BigButton), phone Waiting for you card (Send back → inline "Un-tick their items…?" Cancel / Send back,
+  `data-send-back-confirm`), and the approvals push gains a **Send back** button. No note to the kid.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

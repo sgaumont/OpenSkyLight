@@ -172,6 +172,7 @@ describe('companionServer', () => {
       'chores:getDay',
       'chores:list',
       'chores:pendingUnlocks',
+      'chores:sendBackUnlock',
       'chores:setVideoGamesStars',
       'chores:uncomplete',
       'chores:update',

@@ -175,6 +175,10 @@ export function useChecklistMutations() {
     approve: useInvalidatingMutation(
       (input: { checklistId: string; personId: string; date: string; round?: number }) => rpc('chores:approveUnlock', input),
       [...keys, ['balances']]
+    ),
+    sendBack: useInvalidatingMutation(
+      (input: { checklistId: string; personId: string; date: string; round?: number }) => rpc('chores:sendBackUnlock', input),
+      [...keys, ['balances']]
     )
   }
 }
