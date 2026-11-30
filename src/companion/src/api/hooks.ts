@@ -91,7 +91,9 @@ export function useListMutations() {
     ),
     addItem: useInvalidatingMutation((input: { listId: string; text: string }) => rpc('listItems:add', input), keys),
     toggleItem: useInvalidatingMutation((input: { id: string }) => rpc('listItems:toggle', input), keys),
-    clearChecked: useInvalidatingMutation((input: { listId: string }) => rpc('listItems:clearChecked', input), keys)
+    clearChecked: useInvalidatingMutation((input: { listId: string }) => rpc('listItems:clearChecked', input), keys),
+    // the kiosk hides it (soft delete); the phone always asks first
+    remove: useInvalidatingMutation((input: { id: string }) => rpc('lists:delete', input), keys)
   }
 }
 

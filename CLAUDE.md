@@ -845,6 +845,9 @@ Add unit tests where sensible.
 - v0.8.191: **calendar events make no sound** (user's ask). The tablet's Time to leave banner no longer chimes (leave
   chime removed from lib/alarm.ts); the phone's Time to leave push is `silent: true` (Android `ring` '0', Web Push silent).
   Banner and notification still show. Nothing else in the calendar ever sounded.
+- v0.8.192: **delete a list from the phone** — a line trash button (`TrashIcon`, companion components/icons.tsx) on each
+  list card's header opens an inline "Delete “Groceries” and its 5 items?" Cancel / Delete (`data-delete-confirm`);
+  Delete calls `lists:delete` (already a companion channel; the kiosk soft-deletes via `deletedAt`). `useListMutations().remove`.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

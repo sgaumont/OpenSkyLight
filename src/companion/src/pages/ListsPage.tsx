@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ListDto } from '@shared/types'
 import { useListMutations, useLists } from '../api/hooks'
 import { Card, CheckCircle, EmptyNote, GhostButton, PrimaryButton, TextInput } from '../components/ui'
+import { TrashIcon } from '../components/icons'
 
 const LIST_COLORS = ['#46A758', '#0091FF', '#FFB224', '#6E56CF', '#E5484D', '#D95B3A']
 
@@ -52,6 +53,8 @@ export function ListsPage() {
 function ListCard({ list, mutations }: { list: ListDto; mutations: ReturnType<typeof useListMutations> }) {
   const [text, setText] = useState('')
   const [showDone, setShowDone] = useState(false)
+  // 🗑 asks first: "Delete Groceries and its 5 items?"
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const unchecked = list.items.filter((i) => !i.checked)
   const checked = list.items.filter((i) => i.checked)
 
@@ -76,7 +79,29 @@ function ListCard({ list, mutations }: { list: ListDto; mutations: ReturnType<ty
             Clear {checked.length} done
           </button>
         )}
+        <button
+          type="button"
+          onClick={() => setConfirmDelete(true)}
+          aria-label={`Delete the ${list.name} list`}
+          className="pressable flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-faint"
+          data-delete-list
+        >
+          <TrashIcon />
+        </button>
       </div>
+      {confirmDelete && (
+        <div className="mb-2 rounded-xl bg-ember-soft p-3" data-delete-confirm>
+          <p className="text-base font-bold text-ink">
+            Delete “{list.name}”{list.items.length > 0 ? ` and its ${list.items.length} item${list.items.length === 1 ? '' : 's'}` : ''}?
+          </p>
+          <div className="mt-2 flex gap-2 [&>*]:flex-1">
+            <GhostButton onClick={() => setConfirmDelete(false)}>Cancel</GhostButton>
+            <PrimaryButton onClick={() => mutations.remove.mutate({ id: list.id })} disabled={mutations.remove.isPending}>
+              Delete
+            </PrimaryButton>
+          </div>
+        </div>
+      )}
 
       {unchecked.map((item) => (
         <div key={item.id} className="flex items-center border-b border-line/60 last:border-0">
