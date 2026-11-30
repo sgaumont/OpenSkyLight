@@ -97,6 +97,12 @@ while (Date.now() < deadline) {
   }
   if (picked && v === version) {
     console.log(`✓ The Surface is running ${version}`)
+    // while we're here: bring the tablet's nightly backups over to this PC (never fails the deploy)
+    try {
+      execSync(`node "${join(root, 'scripts', 'pull-backups.mjs')}" --target "${target}"`, { stdio: 'inherit' })
+    } catch {
+      console.log("  (couldn't copy the backups this time: npm run pull-backups)")
+    }
     process.exit(0)
   }
 }

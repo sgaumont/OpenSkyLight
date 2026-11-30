@@ -30,6 +30,12 @@ export function createBackupService(deps: {
   backupsDir: string
   settings: SettingsService
   deviceTz: () => string
+  /**
+   * The portable kiosk's own folder + `backups` (v0.8.194): the tablet shares that folder for
+   * deploys, so the PC can copy the backups off the tablet (`npm run pull-backups`, and after
+   * every deploy). null = not a portable build.
+   */
+  shareDir?: string | null
 }) {
   const { settings } = deps
   let running: Promise<BackupStatus> | null = null
@@ -80,6 +86,16 @@ export function createBackupService(deps: {
         settings.deleteRaw(KEY_FOLDER_ERROR)
       } catch (err) {
         settings.setRaw(KEY_FOLDER_ERROR, `Couldn't copy to ${folder}: ${err instanceof Error ? err.message : String(err)}`)
+      }
+    }
+    if (deps.shareDir) {
+      try {
+        mkdirSync(deps.shareDir, { recursive: true })
+        copyFileSync(join(deps.backupsDir, name), join(deps.shareDir, name))
+        prune(deps.shareDir)
+      } catch (err) {
+        // best effort: the backup in userData (and the picked folder) still stand
+        console.warn('[backup] copy beside the exe failed:', err)
       }
     }
     return status()

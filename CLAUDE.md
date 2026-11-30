@@ -856,6 +856,11 @@ Add unit tests where sensible.
   (ApprovalOverlay: "Not done yet? Send it back", two taps, parent PIN like Approve), Settings → Chores waiting list
   (two-tap BigButton), phone Waiting for you card (Send back → inline "Un-tick their items…?" Cancel / Send back,
   `data-send-back-confirm`), and the approvals push gains a **Send back** button. No note to the kid.
+- v0.8.194: **backups off the tablet.** The portable kiosk also copies each nightly backup into `backups\` beside its exe
+  (`createBackupService` `shareDir` = dirname(PORTABLE_EXECUTABLE_FILE)/backups; same 14 days + monthly prune; a
+  failure only logs). That folder is the deploy share, so **`npm run pull-backups`** (scripts/pull-backups.mjs) copies
+  new/changed `openskylight-YYYY-MM-DD.db` files to deploy.local `"backups"` or `%USERPROFILE%\OpenSkyLight backups`
+  (never deletes there), and deploy.mjs runs it after every successful deploy. `--target` / `--to` override.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

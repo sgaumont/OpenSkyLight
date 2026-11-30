@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog } from 'electron'
 import { appendFileSync } from 'fs'
-import { join } from 'path'
+import { dirname, join } from 'path'
 import { DateTime } from 'luxon'
 import { openDatabase } from './db/client'
 import { calendars } from './db/schema'
@@ -103,7 +103,15 @@ if (!gotLock) {
     const settings = createSettingsService(db)
     migrateHomeGrid(settings)
     const kiosk = createKiosk({ settings, broadcast })
-    const backup = createBackupService({ sqlite, dbPath, backupsDir, settings, deviceTz })
+    const portableExe = process.env.PORTABLE_EXECUTABLE_FILE
+    const backup = createBackupService({
+      sqlite,
+      dbPath,
+      backupsDir,
+      settings,
+      deviceTz,
+      shareDir: portableExe ? join(dirname(portableExe), 'backups') : null
+    })
     const updater = createUpdater({ broadcast })
     const cameraService = createCameraService(settings)
     app.on('will-quit', () => cameraService.shutdown())
