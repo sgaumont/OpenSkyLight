@@ -30,6 +30,14 @@ const slideDeck = new ShuffleDeck<string>()
 
 /** The day the morning summary was tapped away: it stays away for the rest of that morning. */
 let summaryDismissedOn: string | null = null
+/** Settings → "Show morning summary": shown now, whatever the time, until the next tap. */
+let summaryForced = false
+
+/** Opens the screensaver with the morning summary on it, at any time of day (Settings button). */
+export function showMorningSummaryNow(): void {
+  summaryForced = true
+  void ipcInvoke('kiosk:previewScreensaver', undefined)
+}
 
 /** Handler for the tap that dismisses an overlay: it wakes the screen and nothing else. */
 function consumeWakeTap(action: () => void) {
@@ -80,9 +88,12 @@ function ScreensaverOverlay({ onDismiss }: { onDismiss: () => void }) {
   const next = photos.length > 1 ? (slideDeck.peek() ?? null) : null
   const today = now.toISODate()!
   // wake-up time until 9:00 (v0.8.197): the morning summary instead of the corner cards
-  const morning = settings ? showMorningSummary(now.hour * 60 + now.minute, settings.sleep, summaryDismissedOn, today) : false
+  const morning =
+    summaryForced || (settings ? showMorningSummary(now.hour * 60 + now.minute, settings.sleep, summaryDismissedOn, today) : false)
   const dismiss = (): void => {
-    if (morning) summaryDismissedOn = today
+    // one opened from Settings doesn't count: the real one still shows tomorrow / this morning
+    if (summaryForced) summaryForced = false
+    else if (morning) summaryDismissedOn = today
     onDismiss()
   }
 

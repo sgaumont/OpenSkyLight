@@ -75,6 +75,7 @@ import { initials, textOn } from '../../lib/format'
 import QRCode from 'qrcode'
 import { useToasts } from '../../stores/toastStore'
 import { PUSH_KINDS, PUSH_LABELS } from '@shared/pushAlerts'
+import { showMorningSummaryNow } from '../kiosk/KioskOverlays'
 
 type Tab = 'family' | 'calendars' | 'chores' | 'general'
 
@@ -1488,6 +1489,12 @@ function hhMmToMinutes(s: string): number {
   return (h || 0) * 60 + (m || 0)
 }
 
+/** "06:45" → "6:45 am" */
+function formatWake(hhmm: string): string {
+  const [h, m] = hhmm.split(':').map(Number)
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`
+}
+
 function ScreensaverSection() {
   const { data: settings } = useSettings()
   const mutation = useSettingsMutation()
@@ -1533,6 +1540,15 @@ function ScreensaverSection() {
             onClick={() => void ipcInvoke('kiosk:previewScreensaver', undefined)}
           >
             Preview
+          </BigButton>
+        </div>
+        {/* v0.8.198: the morning summary on demand (it shows by itself from wake-up time until 9:00) */}
+        <div className="flex items-center gap-4 border-t border-line/60 pt-3">
+          <span className="min-w-0 flex-1 text-base font-bold text-ink-soft">
+            Morning summary: shows by itself from {settings.sleep.enabled ? formatWake(settings.sleep.end) : '6:00 am'} until 9:00 am
+          </span>
+          <BigButton variant="ghost" onClick={showMorningSummaryNow}>
+            Show morning summary
           </BigButton>
         </div>
       </div>

@@ -883,6 +883,10 @@ Add unit tests where sensible.
   left + unfinished checklist / Video Games sets, kids first; 'anyone' chores and To dos under For anyone) + the nearest
   countdown. The clock block stays. A tap closes the screensaver as always and puts the summary away for the rest of that
   morning (module `summaryDismissedOn`). Theme tokens, so it follows dark mode. Check script verify-morning.mjs (page.clock).
+- v0.8.198: Settings → General → Photo screensaver: **Show morning summary** (any time of day; works without a photo
+  folder) under Preview, with "shows by itself from <wake> until 9:00 am". `showMorningSummaryNow()` (KioskOverlays) sets
+  `summaryForced` and previews the screensaver; the tap that closes a forced one doesn't count as the morning's dismissal.
+  Check script verify-morning-button.mjs.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",
