@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createCompanionTokens } from '../../src/main/companion/companionTokens'
 import { createCompanionServer, type CompanionServer } from '../../src/main/companion/companionServer'
-import { PHONE_PHOTO_RE, phonePhotoName, sniffImage } from '../../src/main/companion/photoUpload'
+import { mergePhoneFolder, PHONE_FOLDER, PHONE_PHOTO_RE, phonePhotoName, sniffImage } from '../../src/main/companion/photoUpload'
 import type { SettingsService } from '../../src/main/services/settingsService'
 import { ShuffleDeck } from '../../src/shared/shuffleDeck'
 
@@ -28,6 +28,42 @@ describe('phone photo checks', () => {
     expect(PHONE_PHOTO_RE.test(name)).toBe(true)
     for (const bad of ['beach.jpg', '../phone-20261104-093015-800000.jpg', 'phone-20261104-093015-800000.jpg.exe'])
       expect(PHONE_PHOTO_RE.test(bad)).toBe(false)
+  })
+})
+
+describe('one photo folder (v0.8.200)', () => {
+  it('moves the old "From phones" photos up into the folder and removes the subfolder', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'osl-merge-'))
+    try {
+      const sub = join(folder, PHONE_FOLDER)
+      mkdirSync(sub)
+      writeFileSync(join(folder, 'beach.jpg'), 'mine')
+      writeFileSync(join(sub, 'phone-20261104-093015-a1b2c3.jpg'), 'a')
+      writeFileSync(join(sub, 'phone-20261105-101500-d4e5f6.png'), 'b')
+      expect(mergePhoneFolder(folder)).toBe(2)
+      expect(readdirSync(folder).sort()).toEqual(['beach.jpg', 'phone-20261104-093015-a1b2c3.jpg', 'phone-20261105-101500-d4e5f6.png'])
+      expect(existsSync(sub)).toBe(false)
+      // nothing to do next start
+      expect(mergePhoneFolder(folder)).toBe(0)
+    } finally {
+      rmSync(folder, { recursive: true, force: true })
+    }
+  })
+
+  it('never overwrites a photo with the same name; that one stays in the subfolder', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'osl-merge-'))
+    try {
+      const sub = join(folder, PHONE_FOLDER)
+      mkdirSync(sub)
+      writeFileSync(join(folder, 'same.jpg'), 'keep me')
+      writeFileSync(join(sub, 'same.jpg'), 'other')
+      writeFileSync(join(sub, 'phone-20261104-093015-a1b2c3.jpg'), 'a')
+      expect(mergePhoneFolder(folder)).toBe(1)
+      expect(readdirSync(sub)).toEqual(['same.jpg'])
+      expect(readdirSync(folder).sort()).toEqual([PHONE_FOLDER, 'phone-20261104-093015-a1b2c3.jpg', 'same.jpg'].sort())
+    } finally {
+      rmSync(folder, { recursive: true, force: true })
+    }
   })
 })
 

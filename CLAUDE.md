@@ -903,6 +903,10 @@ Add unit tests where sensible.
   switches to PM once while in use, and every wake after pmAt lands on PM. Phone: Chores → ⚙ Manage → Routines
   (pages/RoutinesCard.tsx): AM/PM per kid, template steps, emoji picker, timer, ↑↓, done-by, days, coins, Copy from <kid>.
   Check script verify-routines.mjs (22 checks).
+- v0.8.201: **one photo folder** — phone photos are saved straight into the screensaver folder (were in a "From
+  phones" subfolder). At start `mergePhoneFolder` (companion/photoUpload.ts) moves the old subfolder's files up (never
+  overwriting a same-named file) and removes it once empty; kiosk listPhotos still reads it for anything left. Phones
+  still only see/fetch/delete their own `phone-…` names (PHONE_PHOTO_RE), never the parent's pictures.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

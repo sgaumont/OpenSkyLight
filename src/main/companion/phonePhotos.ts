@@ -2,7 +2,7 @@ import { app, nativeImage } from 'electron'
 import { promises as fs, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { SettingsService } from '../services/settingsService'
-import { MAX_PHOTO_BYTES, PHONE_FOLDER, PHONE_PHOTO_RE, phonePhotoName, sniffImage } from './photoUpload'
+import { MAX_PHOTO_BYTES, mergePhoneFolder, PHONE_PHOTO_RE, phonePhotoName, sniffImage } from './photoUpload'
 
 export interface PhonePhoto {
   name: string
@@ -10,11 +10,16 @@ export interface PhonePhoto {
 }
 
 /**
- * Photos added from the companion app, kept in "From phones" inside the screensaver folder
- * (the slideshow already shows that subfolder). With no folder chosen yet, Pictures\OpenSkyLight
- * becomes the screensaver folder so the first upload just works.
+ * Photos added from the companion app, saved straight into the screensaver folder with the rest
+ * (v0.8.200; they used to go into a "From phones" subfolder — moved up at start). With no folder
+ * chosen yet, Pictures\OpenSkyLight becomes the screensaver folder so the first upload just works.
+ * Phones only ever see, fetch or delete their own `phone-…` files (PHONE_PHOTO_RE).
  */
 export function createPhonePhotos(deps: { settings: SettingsService; onChange: (domain: 'screensaverPhotos' | 'settings') => void }) {
+  // the old "From phones" subfolder: move its photos up into the folder, once per start
+  const startFolder = deps.settings.getAll().screensaver.folder
+  if (startFolder) mergePhoneFolder(startFolder)
+
   function dir(create: boolean): string | null {
     let folder = deps.settings.getAll().screensaver.folder
     if (!folder) {
@@ -24,9 +29,8 @@ export function createPhonePhotos(deps: { settings: SettingsService; onChange: (
       deps.settings.set({ screensaver: { ...deps.settings.getAll().screensaver, folder } })
       deps.onChange('settings')
     }
-    const phoneDir = join(folder, PHONE_FOLDER)
-    if (create) mkdirSync(phoneDir, { recursive: true })
-    return phoneDir
+    if (create) mkdirSync(folder, { recursive: true })
+    return folder
   }
 
   async function add(buf: Buffer): Promise<PhonePhoto> {

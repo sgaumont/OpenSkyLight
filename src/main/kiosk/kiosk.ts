@@ -62,7 +62,8 @@ export function createKiosk(deps: { settings: SettingsService; broadcast: (ch: s
         return []
       }
     }
-    // the folder itself, plus what phones sent (the companion app's "From phones" subfolder)
+    // the folder itself (phone photos go here too since v0.8.200), plus anything left in the old
+    // "From phones" subfolder that couldn't be moved up (a name clash)
     return [...photosIn(''), ...photosIn(PHONE_FOLDER)].sort().map((f) => `osl-photo://photos/${encodeURIComponent(f)}`)
   }
 
