@@ -335,15 +335,22 @@ function ScreensaverCountdowns({ today }: { today: string }) {
     <div className="absolute top-2.5 right-6">
       <div className={GLANCE_CARD} style={STACK_CARD} data-countdowns-card>
         <div className="text-sm font-extrabold tracking-wider text-white/60 uppercase">Countdowns</div>
-        {/* all one size, like Next up's lines — the soonest isn't singled out */}
-        {shown.map(({ c, label }) => (
-          <div key={c.id} className="mt-1 flex items-baseline gap-3 text-2xl font-bold" data-countdown-line>
-            <span className="truncate">
-              {c.emoji ?? '⏳'} {c.title}
-            </span>
-            <span className="ml-auto shrink-0 pl-4 tabular-nums">{label}</span>
-          </div>
-        ))}
+        {/* all one size, like Next up's lines — the soonest isn't singled out. One grid (emoji | title | days)
+            with the emoji in a fixed-width centred cell, so every title starts at the same x whatever the
+            emoji's width (v0.8.208) */}
+        <div className="grid grid-cols-[1.5em_minmax(0,1fr)_auto] items-baseline gap-x-2.5 text-2xl font-bold">
+          {shown.map(({ c, label }) => (
+            <div key={c.id} className="contents" data-countdown-line>
+              <span className="mt-1 text-center" aria-hidden data-countdown-emoji>
+                {c.emoji ?? '⏳'}
+              </span>
+              <span className="mt-1 truncate" data-countdown-title>
+                {c.title}
+              </span>
+              <span className="mt-1 pl-4 text-right tabular-nums">{label}</span>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   )
