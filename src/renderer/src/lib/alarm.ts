@@ -74,8 +74,8 @@ export const MAX_RINGS = 3
 /** A 🔔 Ring chat message rings this many times (user's choice, v0.8.210; was 3), then waits quietly. */
 export const CHAT_RINGS = 10
 
-/** A family note waiting on the kiosk: a ding every 10 seconds (10 in all), with a longer ring. */
-export const NOTE_CHIME_MS = 10_000
+/** A family note waiting on the kiosk: a ding every 6 seconds (10 in all, v0.8.211), with a longer ring. */
+export const NOTE_CHIME_MS = 6_000
 const noteChime = chimeLoop(NOTE_CHIME_MS, 1.2, CHAT_RINGS)
 export const startNoteChime = noteChime.start
 export const stopNoteChime = noteChime.stop
