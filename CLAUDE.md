@@ -875,6 +875,14 @@ Add unit tests where sensible.
 - deploy.mjs (after v0.8.196): before copying, prints "What's new since <tablet's version>" in the terminal — the
   `vX.Y.Z: …` commit subjects after the tablet's version up to this one (other commits skipped; only this version's
   line when the tablet doesn't answer). Terminal only: the user does NOT want change notes popping up on the tablet.
+- v0.8.197: **morning summary** on the screensaver (user picked mockup A, https://claude.ai/artifact/T1VwaK8DCNzK7tJfqMsnxp).
+  From wake-up time (`settings.sleep.end` when sleep is on, else 6:00) until 9:00 (`showMorningSummary`, shared/
+  morningSummary.ts) the Countdowns / Meals / Next up cards give way to one centred card (features/kiosk/MorningSummary.tsx,
+  `data-morning-summary`): On the calendar (today's not-ended events, all-day first, Leave / Arrive by, 6 then +N), Weather
+  (high/low, ≥20% precip, what to wear) + Meals (all of today's), Chores due (`choresDue`: per person their 'each' chores
+  left + unfinished checklist / Video Games sets, kids first; 'anyone' chores and To dos under For anyone) + the nearest
+  countdown. The clock block stays. A tap closes the screensaver as always and puts the summary away for the rest of that
+  morning (module `summaryDismissedOn`). Theme tokens, so it follows dark mode. Check script verify-morning.mjs (page.clock).
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

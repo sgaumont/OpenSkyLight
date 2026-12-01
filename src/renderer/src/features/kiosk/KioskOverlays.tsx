@@ -17,6 +17,8 @@ import { useUi, ZONE } from '../../stores/uiStore'
 import { useKioskState } from '../../stores/kioskStore'
 import { guardInput } from '@shared/inputGuard'
 import { ShuffleDeck } from '@shared/shuffleDeck'
+import { showMorningSummary } from '@shared/morningSummary'
+import { MorningSummary } from './MorningSummary'
 
 const SLIDE_MS = 10_000
 
@@ -25,6 +27,9 @@ const SLIDE_MS = 10_000
  * session picks up where the last left off: every photo shows once per pass.
  */
 const slideDeck = new ShuffleDeck<string>()
+
+/** The day the morning summary was tapped away: it stays away for the rest of that morning. */
+let summaryDismissedOn: string | null = null
 
 /** Handler for the tap that dismisses an overlay: it wakes the screen and nothing else. */
 function consumeWakeTap(action: () => void) {
@@ -73,9 +78,16 @@ function ScreensaverOverlay({ onDismiss }: { onDismiss: () => void }) {
   }, [photosKey])
 
   const next = photos.length > 1 ? (slideDeck.peek() ?? null) : null
+  const today = now.toISODate()!
+  // wake-up time until 9:00 (v0.8.197): the morning summary instead of the corner cards
+  const morning = settings ? showMorningSummary(now.hour * 60 + now.minute, settings.sleep, summaryDismissedOn, today) : false
+  const dismiss = (): void => {
+    if (morning) summaryDismissedOn = today
+    onDismiss()
+  }
 
   return (
-    <div className="fixed inset-0 z-[80] cursor-none bg-black" onPointerDown={consumeWakeTap(onDismiss)}>
+    <div className="fixed inset-0 z-[80] cursor-none bg-black" onPointerDown={consumeWakeTap(dismiss)}>
       {current && (
         <img
           key={current}
@@ -101,8 +113,14 @@ function ScreensaverOverlay({ onDismiss }: { onDismiss: () => void }) {
         <div className="mt-1.5 text-4xl font-bold text-white/70 drop-shadow-lg">{now.toFormat('cccc, LLLL d')}</div>
         <ScreensaverAlert />
       </div>
-      <ScreensaverBottomCards now={now} />
-      <ScreensaverCountdowns today={now.toISODate()!} />
+      {morning ? (
+        <MorningSummary now={now} />
+      ) : (
+        <>
+          <ScreensaverBottomCards now={now} />
+          <ScreensaverCountdowns today={today} />
+        </>
+      )}
     </div>
   )
 }
