@@ -887,6 +887,8 @@ Add unit tests where sensible.
   folder) under Preview, with "shows by itself from <wake> until 9:00 am". `showMorningSummaryNow()` (KioskOverlays) sets
   `summaryForced` and previews the screensaver; the tap that closes a forced one doesn't count as the morning's dismissal.
   Check script verify-morning-button.mjs.
+- v0.8.199: morning summary "For anyone" lists every chore, comma-separated and wrapping (user: lots of room in the
+  column); was 4 then "+N more". `MAX_ANYONE` = 20 keeps the card on screen.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

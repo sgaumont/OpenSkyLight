@@ -23,6 +23,8 @@ import { ZONE } from '../../stores/uiStore'
 
 /** Most events listed before "+N more". */
 const MAX_EVENTS = 6
+/** Most "For anyone" chores listed before "+N more". */
+const MAX_ANYONE = 20
 
 /** "Christmas is today!", "Christmas is tomorrow", "24 days until Christmas" */
 function countdownLine(title: string, label: string): string {
@@ -175,8 +177,9 @@ function ChoresSection({ today }: { today: string }) {
         <div className="flex flex-col" data-morning-anyone>
           <span className="text-xl font-extrabold">For anyone</span>
           <span className="text-base font-bold text-ink-soft">
-            {due.anyone.slice(0, 4).join(' · ')}
-            {due.anyone.length > 4 ? ` · +${due.anyone.length - 4} more` : ''}
+            {/* all of them, wrapping down the column (v0.8.199; was 4 then "+N more"); 20 keeps the card on screen */}
+            {due.anyone.slice(0, MAX_ANYONE).join(', ')}
+            {due.anyone.length > MAX_ANYONE ? `, +${due.anyone.length - MAX_ANYONE} more` : ''}
           </span>
         </div>
       )}
