@@ -115,6 +115,8 @@ export function createCallStore(transport: CallTransport) {
     async receive(signal: CallSignal, party: CallParty): Promise<void> {
       const v = store.getState().view
       if (signal.t === 'invite') {
+        // the same invite again (handed over once more after the event stream reconnected)
+        if (v.kind !== 'idle' && v.id === signal.id) return
         if (v.kind !== 'idle') {
           void transport.send(party.id, { t: 'end', id: signal.id, reason: 'busy' }).catch(() => {})
           return

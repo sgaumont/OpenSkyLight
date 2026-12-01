@@ -4,6 +4,7 @@ import { rpc } from '../api/client'
 import { currentSubscription, disablePush, enablePush, pushSupported, savePush, type PushHandle } from '../api/push'
 import { isNativeApp } from '../api/base'
 import { NativePush } from '../api/nativePush'
+import { callsCanCoverLockScreen, openCallScreenSettings } from '../api/nativeCall'
 import { appVersion, tabletApp } from '../api/update'
 import { GhostButton, PrimaryButton, Switch } from '../components/ui'
 import { getPhoneName, PHONE_NAME_MAX, setPhoneName } from '../lib/phoneName'
@@ -142,11 +143,58 @@ export function NotificationsSheet({ onClose }: { onClose: () => void }) {
             </div>
           </>
         )}
+        <CallsLine />
         <AppLine />
         <div className="mt-3 flex [&>*]:flex-1">
           <GhostButton onClick={onClose}>Close</GhostButton>
         </div>
       </div>
+    </div>
+  )
+}
+
+/**
+ * The Android app (v0.8.215): calls from the tablet ring with the app closed, as a notification
+ * that covers the lock screen. Both need the user's OK; say so when either is missing.
+ */
+function CallsLine() {
+  const [need, setNeed] = useState<{ notify: boolean; lock: boolean } | null>(null)
+  const check = (): void => {
+    void (async () => {
+      const notify = await NativePush.checkPermissions()
+        .then((p) => p.notifications !== 'granted')
+        .catch(() => false)
+      const lock = !(await callsCanCoverLockScreen())
+      setNeed({ notify, lock })
+    })()
+  }
+  useEffect(() => {
+    if (!isNativeApp()) return
+    check()
+    // back from the system settings page
+    const onVisible = (): void => {
+      if (document.visibilityState === 'visible') check()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
+  if (!need || (!need.notify && !need.lock)) return null
+  return (
+    <div className="mb-3 rounded-2xl bg-panel p-3" data-calls-permission>
+      <p className="text-sm font-bold text-ink">📞 Calls from the tablet</p>
+      <p className="mt-1 mb-2 text-sm font-semibold text-ink-soft">
+        {need.notify
+          ? 'Allow notifications so a call from the tablet can ring this phone when the app is closed.'
+          : 'Allow calls to show over the lock screen, so you can answer without unlocking first.'}
+      </p>
+      <GhostButton
+        onClick={() => {
+          if (need.notify) void NativePush.requestPermissions().then(check, check)
+          else openCallScreenSettings()
+        }}
+      >
+        Allow
+      </GhostButton>
     </div>
   )
 }

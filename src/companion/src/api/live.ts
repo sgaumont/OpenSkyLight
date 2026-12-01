@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { getToken } from './client'
 import { forgetCurrentBase, kioskFetch } from './base'
 import { phoneCalls, phoneHeaders, TABLET } from './calls'
+import { startNativeCalls } from './nativeCall'
 
 /** Retry delay after the stream drops (kiosk restarting, Wi-Fi ↔ Tailscale hand-off). */
 const RETRY_MS = 3000
@@ -25,6 +26,8 @@ export function useLiveUpdates(enabled: boolean): void {
     const refresh = (): void => void queryClient.invalidateQueries()
 
     const run = async (): Promise<void> => {
+      // Android app: its Firebase token goes with the stream, so the tablet can ring it closed (v0.8.215)
+      await startNativeCalls()
       let first = true
       while (!stopped) {
         ctrl = new AbortController()

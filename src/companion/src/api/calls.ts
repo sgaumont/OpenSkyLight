@@ -3,7 +3,7 @@ import type { CallSignal } from '@shared/calls'
 import { createCallStore, type CallState } from '../lib/callStore'
 import { getPhoneName } from '../lib/phoneName'
 import { getToken } from './client'
-import { kioskFetch } from './base'
+import { isNativeApp, kioskFetch } from './base'
 
 const ID_KEY = 'osl.phoneId'
 
@@ -21,13 +21,29 @@ export function getPhoneId(): string {
   }
 }
 
-/** Sent with the event stream and every call signal, so the tablet knows which phone this is. */
-export function phoneHeaders(): Record<string, string> {
-  return { 'X-Phone-Id': getPhoneId(), 'X-Phone-Name': encodeURIComponent(getPhoneName() || 'Phone') }
+/** The Android app's call service is ringing (so the app's own ring stays quiet while hidden). */
+let nativeRinging = false
+export function setNativeRinging(on: boolean): void {
+  nativeRinging = on
 }
 
-/** The tablet, as the other end of a call from here. */
-export const TABLET = { id: 'kiosk', name: 'Tablet' }
+/** The Android app's Firebase token (v0.8.215): lets the tablet ring this phone with the app closed. */
+let pushToken: string | null = null
+export function setPushToken(token: string | null): void {
+  pushToken = token
+}
+
+/** Sent with the event stream and every call signal, so the tablet knows which phone this is. */
+export function phoneHeaders(): Record<string, string> {
+  return {
+    'X-Phone-Id': getPhoneId(),
+    'X-Phone-Name': encodeURIComponent(getPhoneName() || 'Phone'),
+    ...(pushToken ? { 'X-Phone-Push': pushToken } : {})
+  }
+}
+
+/** The tablet, as the other end of a call from here: "Home" on the phone's call screen (v0.8.215). */
+export const TABLET = { id: 'kiosk', name: 'Home' }
 
 /**
  * The ring for an incoming call (every 3 s, CALL_RING_MS; the tablet ends an unanswered call after
@@ -37,6 +53,9 @@ function phoneRing(): { start: () => void; stop: () => void } {
   let ctx: AudioContext | null = null
   let loop: ReturnType<typeof setInterval> | null = null
   const once = (): void => {
+    // the Android app hidden / screen off: its native ring does it (over the lock screen), when
+    // Android let it start
+    if (nativeRinging && isNativeApp() && document.visibilityState !== 'visible') return
     try {
       ctx ??= new AudioContext()
       void ctx.resume()
@@ -72,16 +91,19 @@ function phoneRing(): { start: () => void; stop: () => void } {
   }
 }
 
+/** One call signal to the tablet (POST /api/call). */
+export async function sendCallSignal(signal: CallSignal): Promise<void> {
+  const res = await kioskFetch('/api/call', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${getToken() ?? ''}`, 'Content-Type': 'application/json', ...phoneHeaders() },
+    body: JSON.stringify(signal)
+  })
+  if (!res.ok) throw new Error(`call ${res.status}`)
+}
+
 /** This phone's side of calls: signals go to the tablet over POST /api/call. */
 export const phoneCalls = createCallStore({
-  async send(_to: string, signal: CallSignal) {
-    const res = await kioskFetch('/api/call', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${getToken() ?? ''}`, 'Content-Type': 'application/json', ...phoneHeaders() },
-      body: JSON.stringify(signal)
-    })
-    if (!res.ok) throw new Error(`call ${res.status}`)
-  },
+  send: (_to: string, signal: CallSignal) => sendCallSignal(signal),
   ring: phoneRing()
 })
 

@@ -23,7 +23,7 @@ export function CallTabletButton() {
       type="button"
       onClick={() => void phoneCalls.call(TABLET)}
       disabled={kind !== 'idle'}
-      aria-label="Call the tablet"
+      aria-label="Call Home"
       className="pressable flex h-11 w-11 items-center justify-center rounded-full text-ink-soft disabled:opacity-40"
       data-call-tablet
     >

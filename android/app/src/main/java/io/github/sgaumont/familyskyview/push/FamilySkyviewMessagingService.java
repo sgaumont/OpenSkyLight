@@ -7,15 +7,30 @@ import com.google.firebase.messaging.RemoteMessage;
 
 import java.util.Map;
 
+import io.github.sgaumont.familyskyview.call.CallService;
+
 /**
  * Receives the kiosk's FCM messages. They are data-only (no "notification" block), so this runs
  * whether the app is open, in the background or closed, and we build the notification ourselves.
+ * kind=call (v0.8.215): the tablet is calling (action=ring) or gave up (action=cancel); the caller's
+ * name is "caller" (FCM keeps "from" for the sender id).
  */
 public class FamilySkyviewMessagingService extends FirebaseMessagingService {
     @Override
     public void onMessageReceived(@NonNull RemoteMessage message) {
         Map<String, String> data = message.getData();
-        if (data.isEmpty() || !data.containsKey("title")) return;
+        if (data.isEmpty()) return;
+        if ("call".equals(data.get("kind"))) {
+            String id = data.get("id");
+            if (id == null) return;
+            if ("ring".equals(data.get("action"))) {
+                CallService.send(this, CallService.ACTION_RING, id, data.get("caller"), false);
+            } else if ("cancel".equals(data.get("action"))) {
+                CallService.send(this, CallService.ACTION_STOP_RING, id, data.get("caller"), true);
+            }
+            return;
+        }
+        if (!data.containsKey("title")) return;
         PushNotifier.show(this, data);
     }
 

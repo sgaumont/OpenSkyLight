@@ -67,7 +67,20 @@ export function createCompanionServer(deps: CompanionServerDeps) {
   // phones listening on /api/events for "something changed" (instant refresh instead of the 20s poll);
   // each says which phone it is (X-Phone-Id / X-Phone-Name, v0.8.214) so a call can reach just that one
   const listeners = new Map<ServerResponse, CallPhone | null>()
-  let calls: { onSignal: (phone: CallPhone, s: CallSignal) => void; onPhoneGone: (id: string) => void } | null = null
+  let calls: {
+    onSignal: (phone: CallPhone, s: CallSignal) => void
+    onPhoneGone: (id: string) => void
+    /** a phone connected its event stream (v0.8.215: a waiting invite is handed over) */
+    onPhoneArrived?: (id: string) => void
+    /** every request that says which phone it is; push = its Firebase token (X-Phone-Push) when sent */
+    onPhoneSeen?: (phone: CallPhone, push: string | null) => void
+  } | null = null
+
+  /** the Android app's Firebase token, sent so the tablet can ring it with the app closed (v0.8.215) */
+  function pushOf(req: IncomingMessage): string | null {
+    const t = String(req.headers['x-phone-push'] ?? '').trim()
+    return t ? t : null
+  }
 
   /** The phone an /api/events or /api/call request comes from, or null (an older app sends none). */
   function phoneOf(req: IncomingMessage): CallPhone | null {
@@ -275,6 +288,10 @@ export function createCompanionServer(deps: CompanionServerDeps) {
     res.write(': connected\n\n')
     const phone = phoneOf(req)
     listeners.set(res, phone)
+    if (phone) {
+      calls?.onPhoneSeen?.(phone, pushOf(req))
+      calls?.onPhoneArrived?.(phone.id)
+    }
     // a comment every 25s keeps phones and Wi-Fi/Tailscale paths from dropping an idle stream
     heartbeat ??= setInterval(() => {
       for (const l of listeners.keys()) l.write(': ping\n\n')
@@ -360,6 +377,7 @@ export function createCompanionServer(deps: CompanionServerDeps) {
       sendJson(res, 400, { ok: false, error: { code: 'INVALID', message: 'Not a call signal' } })
       return
     }
+    calls.onPhoneSeen?.(phone, pushOf(req))
     calls.onSignal(phone, signal.data)
     sendJson(res, 200, { ok: true, data: null })
   }
@@ -374,7 +392,7 @@ export function createCompanionServer(deps: CompanionServerDeps) {
       if (req.method === 'OPTIONS') {
         res.writeHead(204, {
           'Access-Control-Allow-Methods': 'GET, POST, DELETE',
-          'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Phone-Id, X-Phone-Name',
+          'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Phone-Id, X-Phone-Name, X-Phone-Push',
           'Access-Control-Max-Age': '600'
         })
         res.end()

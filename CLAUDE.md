@@ -981,6 +981,40 @@ Add unit tests where sensible.
   The browser web app needs a secure origin (Tailscale https) for the mic. Not yet: ringing a phone whose app is closed
   (step 2, FCM call notification) and staying on the call with the screen off (step 3, a foreground service).
   Check script verify-calls.mjs (19 checks; Chromium --use-fake-device-for-media-stream).
+- v0.8.215: **voice calls, steps 2+3**: the tablet rings a phone whose app is CLOSED (and/or screen off), and calls carry
+  on with the screen off. The tablet is called **"Home"** on the phone (user's choice): companion `TABLET.name`, the
+  📞 "Call Home" button, "Home is calling…", "Missed call from Home". Main: `calls/phoneBook.ts` (settings raw
+  `calls.phones` {id: {name, push, seen}}; fed from every /api/events + /api/call request via `onPhoneSeen`; header
+  `X-Phone-Push` = the app's FCM token; forgets after 60 days; FCM "gone" → dropPush). callHub deps `lookup`,
+  `ringPush`, `cancelPush`: a tablet invite ALWAYS also goes as FCM data `{kind:'call', action:'ring', id, caller:'Home'}`
+  (ttl 30s — FcmMessage got `ttl`; **never use the key "from"**: FCM reserves it and drops it from the data) and the
+  invite waits in the hub (`waiting`) until that phone's event stream connects (`phoneArrived`, also re-sent after a
+  stream drop while ringing). Unreachable = no stream AND no push → 'unavailable'. Tablet hangs up / 30 s no-answer
+  while ringing → FCM `action:'cancel'` (phone shows "Missed call"); a phone decline sends none. `call:phones` returns
+  `CallPhoneEntry` {id, name, online}: open phones + closed ones with a token when the Firebase key is ready (picker
+  shows "App closed · it will still ring"). Phone native (Java, `familyskyview/call/`): `CallService` (FGS):
+  RING = phoneCall FGS + `NotificationCompat.CallStyle.forIncomingCall` (Answer opens MainActivity with
+  `osl_call_id`/`osl_call_answer`; Decline → `CallActionReceiver`), full-screen intent, ringtone burst + vibrate every
+  3 s, missed after 30 s; ONGOING = phoneCall|microphone FGS + `forOngoingCall` (Hang up) + partial wake lock; END.
+  Channels `calls_incoming` (HIGH, silent: the service rings), `calls_ongoing` (LOW), `calls_missed`. An app in the
+  background can only start the FGS right after a high-priority FCM message; when Android refuses, `send()` posts the
+  call notification without the service and `ring()` resolves {ringing:false} so the app's own WebAudio ring keeps
+  going (`setNativeRinging`). MessagingService handles `kind=call` before the "title" check. Receiver: with the app
+  alive → plugin event; app dead → `KioskClient.post(ctx, '/api/call', …)` (bearer + X-Phone-Id from mirrored
+  `osl.phoneId` + name). Plugin **`FamilySkyviewCall`**: ring / handled / ongoing / end / fullScreenAllowed /
+  openFullScreenSettings, retained event `callAction` {answer|show|decline|hangup, id}. MainActivity: registers it,
+  `showOverLockScreen` (setShowWhenLocked + setTurnScreenOn + requestDismissKeyguard) for call intents, off at end.
+  Phone JS `api/nativeCall.ts` `startNativeCalls()` (awaited ≤3 s by live.ts before the stream, for the FCM token):
+  incoming+visible → `handled` (native ring stops), incoming+hidden → `ring`, outgoing/connecting/active → `ongoing`,
+  idle → `end`; Answer tapped before the invite arrived (cold start) → answers when it does. callStore ignores a
+  repeated invite with the same id. 📱 sheet `CallsLine`: asks for notifications / full-screen-intent permission when
+  missing. Manifest: FOREGROUND_SERVICE(+_PHONE_CALL, _MICROPHONE), MANAGE_OWN_CALLS, USE_FULL_SCREEN_INTENT,
+  VIBRATE, WAKE_LOCK; service type phoneCall|microphone. Note the app freezer: a backgrounded app's JS (and its event
+  stream) is frozen, so the FCM ring is what actually reaches it. Checks: verify-calls.mjs (19) + verify-native-calls.mjs
+  (31, emulator `osl_phone` with `adb root`: real APK + tablet; Firebase's token + send endpoints stubbed in main
+  (JWT.prototype.getAccessToken via `process.getBuiltinModule('module').createRequire`), the captured FCM data
+  delivered with `cmd deviceidle tempwhitelist` + `am broadcast … FirebaseInstanceIdReceiver -a
+  com.google.android.c2dm.intent.RECEIVE` — the tempwhitelist stands in for FCM's high-priority exemption).
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

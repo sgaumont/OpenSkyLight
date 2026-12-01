@@ -24,13 +24,19 @@ export interface CallPhone {
   name: string
 }
 
+/** A phone in the tablet's "Call a phone" list (v0.8.215: closed ones too, when they can be rung). */
+export interface CallPhoneEntry extends CallPhone {
+  /** the app is open (connected) right now */
+  online: boolean
+}
+
 /** What each end says when a call ends. */
 export const END_TEXT: Record<CallEndReason, string> = {
   declined: 'Call declined',
   'no-answer': 'No answer',
   'hung-up': 'Call ended',
   busy: 'Busy on another call',
-  unavailable: "That phone isn't open right now",
+  unavailable: "That phone can't be reached right now",
   failed: "The call couldn't connect"
 }
 

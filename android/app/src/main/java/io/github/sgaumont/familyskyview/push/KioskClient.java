@@ -126,6 +126,45 @@ public final class KioskClient {
         return Result.fail(lastError);
     }
 
+    static final String KEY_PHONE_ID = "osl.phoneId";
+
+    /**
+     * POST <base><path> with the token and this phone's id/name headers (the call signalling,
+     * /api/call), trying each base until one answers. True when the tablet took it.
+     */
+    public static boolean post(Context ctx, String path, JSONObject req) {
+        String token = prefs(ctx).getString(KEY_TOKEN, null);
+        List<String> bases = bases(ctx);
+        if (token == null || token.isEmpty() || bases.isEmpty()) return false;
+        String phoneId = prefs(ctx).getString(KEY_PHONE_ID, null);
+        String name = phoneName(ctx);
+        byte[] body = req.toString().getBytes(StandardCharsets.UTF_8);
+        for (String base : bases) {
+            HttpURLConnection c = null;
+            try {
+                c = (HttpURLConnection) new URL(base + path).openConnection();
+                c.setConnectTimeout(CONNECT_MS);
+                c.setReadTimeout(READ_MS);
+                c.setRequestMethod("POST");
+                c.setDoOutput(true);
+                c.setRequestProperty("Authorization", "Bearer " + token);
+                c.setRequestProperty("Content-Type", "application/json");
+                if (phoneId != null && !phoneId.isEmpty()) c.setRequestProperty("X-Phone-Id", phoneId);
+                if (name != null) c.setRequestProperty("X-Phone-Name", java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20"));
+                c.setFixedLengthStreamingMode(body.length);
+                try (OutputStream os = c.getOutputStream()) {
+                    os.write(body);
+                }
+                return c.getResponseCode() < 400;
+            } catch (IOException e) {
+                // try the next base
+            } finally {
+                if (c != null) c.disconnect();
+            }
+        }
+        return false;
+    }
+
     private static String errorText(Object error, int status) {
         if (error instanceof String && !((String) error).isEmpty()) return (String) error;
         if (error instanceof JSONObject) {

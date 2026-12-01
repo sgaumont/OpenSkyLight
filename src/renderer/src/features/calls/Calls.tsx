@@ -178,7 +178,7 @@ export function CallPhoneButton() {
         <div className="flex flex-col gap-3" data-call-picker>
           {phones.length === 0 && (
             <p className="py-4 text-center text-xl font-bold text-ink-soft">
-              No phones have Family Skyview open right now. Open it on a phone and it shows up here.
+              No phones yet. Open Family Skyview on a phone once and it shows up here.
             </p>
           )}
           {phones.map((p) => (
@@ -187,7 +187,7 @@ export function CallPhoneButton() {
               type="button"
               onClick={() => {
                 setOpen(false)
-                void tabletCalls.call(p)
+                void tabletCalls.call({ id: p.id, name: p.name })
               }}
               className="pressable flex min-h-16 items-center gap-4 rounded-2xl bg-panel px-5 text-left text-2xl font-extrabold"
               data-call-phone={p.id}
@@ -195,7 +195,11 @@ export function CallPhoneButton() {
               <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#30a46c] text-white">
                 <PhoneGlyph size={24} />
               </span>
-              {p.name}
+              <span className="flex flex-col">
+                {p.name}
+                {/* v0.8.215: a closed app still rings (Firebase), over the lock screen */}
+                {!p.online && <span className="text-lg font-bold text-ink-soft">App closed · it will still ring</span>}
+              </span>
             </button>
           ))}
         </div>

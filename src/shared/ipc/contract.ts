@@ -46,7 +46,7 @@ import type {
   StarBalanceDto,
   BinStatusDto
 } from '../types'
-import type { CallPhone, CallSignal } from '../calls'
+import type { CallPhoneEntry, CallSignal } from '../calls'
 
 /**
  * The single source of truth for renderer <-> main communication.
@@ -151,7 +151,7 @@ export type IpcContract = {
 
   /** today's and future countdowns, soonest first */
   // voice calls (v0.8.214): the tablet's side; phones use POST /api/call + their event stream
-  'call:phones': { req: void; res: CallPhone[] }
+  'call:phones': { req: void; res: CallPhoneEntry[] }
   'call:send': { req: { to: string; signal: CallSignal }; res: void }
   'bins:status': { req: void; res: BinStatusDto }
   'bins:takenOut': { req: { date: string; personId: string | null }; res: BinStatusDto }

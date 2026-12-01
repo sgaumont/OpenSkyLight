@@ -7,6 +7,8 @@ export interface FcmMessage {
   token: string
   /** FCM data values must all be strings */
   data: Record<string, string>
+  /** how long FCM keeps trying a phone that's offline (default 900s; a call ring is only worth 30s) */
+  ttl?: string
 }
 
 /** Sends one message; throws with `statusCode` (and `gone` when the phone's token is dead). */
@@ -79,7 +81,7 @@ export function createFcm(keyFile: string, deps: { post?: FcmPost; token?: (key:
     return async (msg) => {
       const url = `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(c.key.project_id)}/messages:send`
       const { status, json } = await post(url, await accessToken(c), {
-        message: { token: msg.token, data: msg.data, android: { priority: 'HIGH', ttl: '900s' } }
+        message: { token: msg.token, data: msg.data, android: { priority: 'HIGH', ttl: msg.ttl ?? '900s' } }
       })
       if (status >= 200 && status < 300) return
       throw Object.assign(new Error(`FCM ${status}`), { statusCode: status, gone: fcmTokenGone(status, json) })

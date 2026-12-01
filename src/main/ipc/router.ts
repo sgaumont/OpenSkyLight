@@ -31,7 +31,7 @@ import type { CompanionServer } from '../companion/companionServer'
 import type { TravelService } from '../services/travelService'
 import type { NotifyService } from '../services/notifyService'
 import type { BinService } from '../services/binService'
-import type { CallPhone, CallSignal } from '@shared/calls'
+import type { CallPhoneEntry, CallSignal } from '@shared/calls'
 
 export interface Services {
   settings: SettingsService
@@ -61,7 +61,7 @@ export interface Services {
   notify: NotifyService
   bins: BinService
   /** voice calls (v0.8.214) */
-  calls: { phones: () => CallPhone[]; send: (to: string, signal: CallSignal) => void }
+  calls: { phones: () => CallPhoneEntry[]; send: (to: string, signal: CallSignal) => void }
 }
 
 /**

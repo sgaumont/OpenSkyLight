@@ -27,6 +27,8 @@ import { createNotesService } from './services/notesService'
 import { createCountdownsService } from './services/countdownsService'
 import { createBinService } from './services/binService'
 import { createCallHub } from './calls/callHub'
+import { createPhoneBook } from './calls/phoneBook'
+import type { CallPhoneEntry } from '@shared/calls'
 import { createTravelService } from './services/travelService'
 import { createNotifyService } from './services/notifyService'
 import { createFcm } from './services/fcmSender'
@@ -164,13 +166,6 @@ if (!gotLock) {
       if (channel === 'push:dataChanged') companion.push((payload as { domain: string }).domain)
     })
 
-    // voice calls (v0.8.214): tablet <-> one phone; the hub relays signals, the audio goes direct
-    const callHub = createCallHub({
-      toKiosk: (signal, phone) => broadcast('push:call', { signal, phone }),
-      toPhone: (phoneId, signal) => companion.pushCall(phoneId, signal),
-      phones: () => companion.phones()
-    })
-    companion.setCallHandler({ onSignal: callHub.fromPhone, onPhoneGone: callHub.phoneGone })
 
     const eventsService = createEventService(db, deviceTz)
     // "Leave by" drive times for upcoming events (Google Routes API)
@@ -182,6 +177,46 @@ if (!gotLock) {
     // phone notifications; the sources read the services below, which exist before the first check
     // the Android app's notifications: a Firebase service-account key the user drops into userData
     const fcm = createFcm(join(app.getPath('userData'), 'fcm-service-account.json'))
+    // voice calls (v0.8.214): tablet <-> one phone; the hub relays signals, the audio goes direct.
+    // v0.8.215: phones are remembered with their Firebase token, so a closed app can be rung. The
+    // caller's name goes as `caller` (FCM keeps "from" for itself and drops it from the data)
+    const phoneBook = createPhoneBook(settings)
+    const callPush = (phoneId: string, data: Record<string, string>): boolean => {
+      const token = phoneBook.get(phoneId)?.push
+      const send = fcm.sender()
+      if (!token || !send) return false
+      // a ring is only worth the 30 s it lasts: FCM mustn't deliver it to a phone that comes online later
+      send({ token, data, ttl: '30s' }).catch((e: { gone?: boolean; message?: string }) => {
+        if (e.gone) phoneBook.dropPush(phoneId)
+        console.warn('[calls] FCM', e.message)
+      })
+      return true
+    }
+    const callHub = createCallHub({
+      toKiosk: (signal, phone) => broadcast('push:call', { signal, phone }),
+      toPhone: (phoneId, signal) => companion.pushCall(phoneId, signal),
+      phones: () => companion.phones(),
+      lookup: (phoneId) => phoneBook.get(phoneId),
+      ringPush: (phoneId, id) => callPush(phoneId, { kind: 'call', action: 'ring', id, caller: 'Home' }),
+      cancelPush: (phoneId, id) => void callPush(phoneId, { kind: 'call', action: 'cancel', id, caller: 'Home' })
+    })
+    companion.setCallHandler({
+      onSignal: callHub.fromPhone,
+      onPhoneGone: callHub.phoneGone,
+      onPhoneArrived: callHub.phoneArrived,
+      onPhoneSeen: phoneBook.note
+    })
+    /** "Call a phone": the open ones, then the closed ones that can be rung */
+    const callPhones = (): CallPhoneEntry[] => {
+      const online = companion.phones()
+      const ids = new Set(online.map((p) => p.id))
+      const canRing = fcm.status().state === 'ready'
+      const closed = canRing ? phoneBook.list().filter((p) => p.push && !ids.has(p.id)) : []
+      return [
+        ...online.map((p) => ({ ...p, online: true })),
+        ...closed.map((p) => ({ id: p.id, name: p.name, online: false }))
+      ].sort((a, b) => a.name.localeCompare(b.name))
+    }
     const notify = createNotifyService({
       db,
       settings,
@@ -226,7 +261,7 @@ if (!gotLock) {
       travel,
       notify,
       bins: createBinService({ db, settings, onChange: () => broadcast('push:dataChanged', { domain: 'bins' }) }),
-      calls: { phones: () => companion.phones(), send: (to, signal) => callHub.fromKiosk(to, signal) }
+      calls: { phones: callPhones, send: (to, signal) => callHub.fromKiosk(to, signal) }
     }
     channelTable = buildChannelTable(services)
     registerIpcHandlers(services, channelTable)
