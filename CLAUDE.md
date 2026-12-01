@@ -947,6 +947,8 @@ Add unit tests where sensible.
 - v0.8.209: the event editor asks for the parent PIN **every time** it opens (+ / tapping an event; user's rule), even
   inside the 5-min unlock window another screen opened: `useParentGate().guard(action, onCancel, always=true)`. Save /
   Delete inside an editor just unlocked don't ask again. No PIN set = no prompt, as before. Check verify-eventpin.mjs.
+- v0.8.210: a 🔔 Ring **chat message chimes 10 times** on the tablet (`CHAT_RINGS` in lib/alarm.ts, 10 s apart; user's
+  choice, supersedes v0.8.190's 3). Other non-timer chimes stay at `MAX_RINGS` = 3; timers ring until OK; calendar is silent.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

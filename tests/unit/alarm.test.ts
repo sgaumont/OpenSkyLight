@@ -36,16 +36,16 @@ afterEach(() => {
 })
 
 describe('tablet chimes', () => {
-  it('a chat message rings 3 times, then stays quiet while it waits', async () => {
+  it('a chat message rings 10 times, then stays quiet while it waits', async () => {
     const a = (await import(ALARM)) as Alarm
     a.startNoteChime()
-    vi.advanceTimersByTime(a.NOTE_CHIME_MS * 20)
-    expect(rings()).toBe(3)
+    vi.advanceTimersByTime(a.NOTE_CHIME_MS * 30)
+    expect(rings()).toBe(10)
     a.stopNoteChime()
-    // a new message later rings 3 more
+    // a new message later rings 10 more
     a.startNoteChime()
-    vi.advanceTimersByTime(a.NOTE_CHIME_MS * 20)
-    expect(rings()).toBe(6)
+    vi.advanceTimersByTime(a.NOTE_CHIME_MS * 30)
+    expect(rings()).toBe(20)
     a.stopNoteChime()
   })
 
