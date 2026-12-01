@@ -189,7 +189,7 @@ export function ChecklistsSection() {
             key={c.id}
             type="button"
             onClick={() => open(c)}
-            className="pressable flex items-center gap-3 rounded-2xl bg-paper-deep/50 p-3 text-left"
+            className="pressable flex items-center gap-3 rounded-2xl bg-panel p-3 text-left"
           >
             <span className="min-w-0 flex-1">
               <span className="block truncate text-lg font-bold">⭐ {c.title}</span>

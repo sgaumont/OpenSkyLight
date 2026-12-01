@@ -102,7 +102,7 @@ export function WeatherButton() {
           {weather.daily.slice(0, 5).map((d, i) => {
             const DayIcon = weatherIcon(d.code, true)
             return (
-              <div key={d.date} className="flex flex-col items-center gap-1.5 rounded-2xl bg-paper-deep/50 px-1 py-3">
+              <div key={d.date} className="flex flex-col items-center gap-1.5 rounded-2xl bg-panel px-1 py-3">
                 <span className="text-sm font-extrabold text-ink-faint uppercase">
                   {i === 0 ? 'Today' : DateTime.fromISO(d.date).toFormat('ccc')}
                 </span>

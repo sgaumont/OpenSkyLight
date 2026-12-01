@@ -201,7 +201,7 @@ function FamilyTab() {
           key={p.id}
           type="button"
           onClick={() => openEditor(p)}
-          className="pressable flex items-center gap-4 rounded-2xl bg-paper-deep/50 p-3 text-left hover:bg-paper-deep"
+          className="pressable flex items-center gap-4 rounded-2xl bg-panel p-3 text-left hover:bg-paper-deep"
         >
           <span
             className="flex h-14 w-14 items-center justify-center rounded-full text-lg font-extrabold"
@@ -280,7 +280,7 @@ function SyncStatusRow() {
   const label =
     status.state === 'syncing' ? 'Syncing…' : status.state === 'error' ? (status.lastError ?? 'Sync error') : 'Up to date'
   return (
-    <div className="flex items-center gap-3 rounded-2xl bg-paper-deep/50 px-4 py-3">
+    <div className="flex items-center gap-3 rounded-2xl bg-panel px-4 py-3">
       <span className={`h-3.5 w-3.5 rounded-full ${dot}`} />
       <span className="min-w-0 flex-1 truncate text-base font-bold text-ink-soft">{label}</span>
       <button
@@ -315,7 +315,7 @@ function GoogleSection() {
     <div>
       <FieldLabel>Google Calendar</FieldLabel>
       {!status.configured ? (
-        <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
+        <div className="flex flex-col gap-3 rounded-2xl bg-panel p-4">
           <p className="text-base font-semibold text-ink-soft">
             Two-way sync uses your own (free) Google Cloud project. Create a{' '}
             <span className="font-extrabold">Desktop app</span> OAuth client in the Google Cloud console, enable the
@@ -330,7 +330,7 @@ function GoogleSection() {
       ) : (
         <div className="flex flex-col gap-3">
           {status.accounts.map((account) => (
-            <div key={account.id} className="rounded-2xl bg-paper-deep/50 p-3">
+            <div key={account.id} className="rounded-2xl bg-panel p-3">
               <div className="flex items-center gap-3">
                 <span className="flex-1">
                   <span className="block text-lg font-bold">{account.email}</span>
@@ -415,7 +415,7 @@ function IcsSection() {
       <FieldLabel>Subscribed feeds (ICS)</FieldLabel>
       <div className="flex flex-col gap-2">
         {feeds.map((c) => (
-          <div key={c.id} className="flex items-center gap-3 rounded-2xl bg-paper-deep/50 p-3">
+          <div key={c.id} className="flex items-center gap-3 rounded-2xl bg-panel p-3">
             <span className="h-6 w-6 rounded-full" style={{ backgroundColor: c.color }} />
             <span className="min-w-0 flex-1 truncate text-lg font-bold">{c.name}</span>
             <ArriveOffsetChip calendar={c} />
@@ -433,7 +433,7 @@ function IcsSection() {
             </button>
           </div>
         ))}
-        <div className="flex flex-col gap-2 rounded-2xl bg-paper-deep/50 p-3 sm:flex-row">
+        <div className="flex flex-col gap-2 rounded-2xl bg-panel p-3 sm:flex-row">
           <OskInput value={url} onChange={setUrl} placeholder="https://… .ics feed URL" className="flex-[2]" />
           <OskInput value={name} onChange={setName} placeholder="Name" className="flex-1" />
           <BigButton variant="ghost" onClick={add} disabled={!/^https?:\/\/.+/.test(url.trim()) || ics.add.isPending}>
@@ -475,7 +475,7 @@ function CalendarsTab() {
         <FieldLabel>Calendars on this display</FieldLabel>
         <div className="flex flex-col gap-2">
           {manageable.map((c) => (
-            <div key={c.id} className="flex items-center gap-4 rounded-2xl bg-paper-deep/50 p-3">
+            <div key={c.id} className="flex items-center gap-4 rounded-2xl bg-panel p-3">
               <button
                 type="button"
                 onClick={() => openEditor(c)}
@@ -562,7 +562,7 @@ function VideoGamesReward() {
   return (
     <div>
       <FieldLabel>⭐ Video Games reward</FieldLabel>
-      <div className="flex items-center gap-4 rounded-2xl bg-paper-deep/50 p-4">
+      <div className="flex items-center gap-4 rounded-2xl bg-panel p-4">
         <span className="flex-1 text-base font-semibold text-ink-soft">
           Game time for finishing all of a day's Video Games chores — again for each full set, if they can be done more
           than once that day.
@@ -612,7 +612,7 @@ function TodoSettings() {
           <p className="text-sm font-semibold text-ink-faint">Nothing to do. Add one-off jobs from a phone's Chores tab.</p>
         )}
         {todos.map((t) => (
-          <div key={t.id} className="flex items-center gap-3 rounded-2xl bg-paper-deep/50 p-3">
+          <div key={t.id} className="flex items-center gap-3 rounded-2xl bg-panel p-3">
             <span className="min-w-0 flex-1 truncate text-lg font-bold">{t.title}</span>
             {t.coinsValue > 0 && <span className="text-base font-extrabold text-ink-soft"><CoinIcon /> {t.coinsValue}</span>}
             {confirm === t.id ? (
@@ -773,7 +773,7 @@ function ChoresTab() {
               key={c.id}
               type="button"
               onClick={() => openChoreEditor(c)}
-              className="pressable flex items-center gap-3 rounded-2xl bg-paper-deep/50 p-3 text-left"
+              className="pressable flex items-center gap-3 rounded-2xl bg-panel p-3 text-left"
             >
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-lg font-bold">{c.title}</span>
@@ -820,7 +820,7 @@ function ChoresTab() {
               key={r.id}
               type="button"
               onClick={() => openRewardEditor(r)}
-              className="pressable flex items-center gap-3 rounded-2xl bg-paper-deep/50 p-3 text-left"
+              className="pressable flex items-center gap-3 rounded-2xl bg-panel p-3 text-left"
               data-reward-row={r.kind}
             >
               <span className="w-8 shrink-0 text-center text-2xl">{r.icon ?? '⭐'}</span>
@@ -1051,7 +1051,7 @@ function WeatherSection() {
   return (
     <div>
       <FieldLabel>Weather</FieldLabel>
-      <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
+      <div className="flex flex-col gap-3 rounded-2xl bg-panel p-4">
         {settings.weather ? (
           <div className="flex items-center gap-3">
             <span className="flex-1 text-lg font-bold">{settings.weather.label}</span>
@@ -1118,7 +1118,7 @@ function ParentalLockSection() {
   return (
     <div>
       <FieldLabel>Parental lock</FieldLabel>
-      <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
+      <div className="flex flex-col gap-3 rounded-2xl bg-panel p-4">
         <p className="text-base font-semibold text-ink-soft">
           {auth.pinSet
             ? 'A PIN is required to open settings and manage calendars, people, and sync.'
@@ -1206,7 +1206,7 @@ function CompanionSection() {
   return (
     <div>
       <FieldLabel>Companion app</FieldLabel>
-      <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
+      <div className="flex flex-col gap-3 rounded-2xl bg-panel p-4">
         <div className="flex items-center gap-3">
           <span className="flex-1 text-base font-semibold text-ink-soft">
             Let phones on your home Wi-Fi edit lists, meals, and chores
@@ -1513,7 +1513,7 @@ function ScreensaverSection() {
   return (
     <div>
       <FieldLabel>Photo screensaver</FieldLabel>
-      <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
+      <div className="flex flex-col gap-3 rounded-2xl bg-panel p-4">
         <div className="flex items-center gap-3">
           <span className="min-w-0 flex-1 truncate text-base font-bold text-ink-soft">
             {ss.folder ?? 'No photo folder chosen'}
@@ -1567,7 +1567,7 @@ function SleepSection() {
   return (
     <div>
       <FieldLabel>Sleep schedule</FieldLabel>
-      <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
+      <div className="flex flex-col gap-3 rounded-2xl bg-panel p-4">
         <div className="flex items-center gap-3">
           <span className="flex-1 text-base font-semibold text-ink-soft">
             Turn the screen dark overnight; tap to wake.
@@ -1611,7 +1611,7 @@ function BinsSection() {
   return (
     <div data-bins-settings>
       <FieldLabel>Bin day</FieldLabel>
-      <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
+      <div className="flex flex-col gap-3 rounded-2xl bg-panel p-4">
         {editing ? (
           <div className="flex flex-col gap-2">
             <OskInput value={link} onChange={setLink} placeholder="https://… .ics (the city's collection calendar)" autoFocus />
@@ -1693,7 +1693,7 @@ function RoutinesSection() {
   return (
     <div data-routines-settings>
       <FieldLabel>Kids' routines (AM / PM)</FieldLabel>
-      <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
+      <div className="flex flex-col gap-3 rounded-2xl bg-panel p-4">
         <div className="flex items-center gap-3">
           <span className="flex-1 text-base font-semibold text-ink-soft">
             On weekdays, open AM the first time the screen wakes in the morning, and switch to PM in the evening.
@@ -1739,7 +1739,7 @@ function BackupSection() {
   return (
     <div>
       <FieldLabel>Backups</FieldLabel>
-      <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
+      <div className="flex flex-col gap-3 rounded-2xl bg-panel p-4">
         <div className="flex items-center gap-3">
           <span className="flex-1 text-base font-semibold text-ink-soft">
             {status.lastAt ? `Last backup ${backupWhen(status.lastAt)}` : 'No backup yet'}
@@ -1871,7 +1871,7 @@ function TextSizeSection() {
   return (
     <div>
       <FieldLabel>Text size</FieldLabel>
-      <div className="flex items-center gap-3 rounded-2xl bg-paper-deep/50 p-4">
+      <div className="flex items-center gap-3 rounded-2xl bg-panel p-4">
         <span className="flex-1 text-base font-semibold text-ink-soft">Everything (header included)</span>
         <TextSizeStepper
           label="everything"
@@ -1879,7 +1879,7 @@ function TextSizeSection() {
           onChange={(global) => mutation.mutate({ textSize: { ...sizes, global } })}
         />
       </div>
-      <div className="mt-2 flex flex-col gap-1 rounded-2xl bg-paper-deep/50 p-4">
+      <div className="mt-2 flex flex-col gap-1 rounded-2xl bg-panel p-4">
         {TEXT_SIZE_TABS.map(({ view, label }) => {
           const overridden = sizes.tabs[view] !== undefined
           return (
@@ -1906,7 +1906,7 @@ function TextSizeSection() {
           )
         })}
       </div>
-      <div className="mt-2 flex items-center gap-3 rounded-2xl bg-paper-deep/50 p-4">
+      <div className="mt-2 flex items-center gap-3 rounded-2xl bg-panel p-4">
         <span className="flex-1 text-base font-semibold text-ink-soft">
           Week meals
           <span className="ml-2 text-sm text-ink-faint">meals under each day, relative to Week</span>
@@ -2013,7 +2013,7 @@ function GeneralTab() {
           ]}
         />
       </div>
-      <div className="flex items-center gap-3 rounded-2xl bg-paper-deep/50 p-4">
+      <div className="flex items-center gap-3 rounded-2xl bg-panel p-4">
         <span className="flex-1 text-base font-semibold text-ink-soft">
           Launch OpenSkyLight when the computer starts (installed app only)
         </span>

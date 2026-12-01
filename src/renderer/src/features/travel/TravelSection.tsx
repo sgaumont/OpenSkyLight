@@ -37,7 +37,7 @@ export function TravelSection() {
   return (
     <div className="mt-6" data-travel-section>
       <FieldLabel>🚗 Leave-by times</FieldLabel>
-      <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
+      <div className="flex flex-col gap-3 rounded-2xl bg-panel p-4">
         <div className="flex items-center gap-3">
           <span className="flex-1 text-base font-semibold text-ink-soft">
             Show when to leave for events with a location, with a banner when it's time to go (no sound)

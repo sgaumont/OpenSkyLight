@@ -43,7 +43,7 @@ export function ClothingSection() {
   return (
     <div data-clothing-section>
       <FieldLabel>👕 What to wear</FieldLabel>
-      <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
+      <div className="flex flex-col gap-3 rounded-2xl bg-panel p-4">
         <div className="flex items-center gap-3">
           <span className="flex-1 text-base font-semibold text-ink-soft">
             Show shorts or pants from today's forecast high, on the screensaver and in the header beside the forecast

@@ -11,6 +11,14 @@ import { ZONE } from '../../stores/uiStore'
 import { formatTime } from '../../lib/format'
 import { Avatar } from '../chores/ClaimChore'
 
+/** 43 → "43 min", 356 → "5 h 56 min", 120 → "2 h" */
+export function timeLeft(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  return m === 0 ? `${h} h` : `${h} h ${m} min`
+}
+
 const todayKey = (): string => DateTime.now().setZone(ZONE).toISODate()!
 
 /** The clock, re-read every 15 s (the done-by countdown and the rollover at midnight). */
@@ -58,7 +66,7 @@ export function RoutinesView({ slot }: { slot: RoutineSlot }) {
             {minsLeft !== null && date === todayKey() && (
               <span className="text-ember-deep">
                 {' · '}
-                {minsLeft > 0 ? `${minsLeft} min left` : 'time’s up'}
+                {minsLeft > 0 ? `${timeLeft(minsLeft)} left` : 'time’s up'}
               </span>
             )}
           </span>
@@ -113,7 +121,8 @@ function RoutineColumn({ routine, person, date, wide }: { routine: DayChecklistD
           {state.done} of {state.total}
         </span>
       </div>
-      <span className="h-3 shrink-0 overflow-hidden rounded-full bg-paper-deep">
+      {/* the track uses the line colour so an empty bar still shows in dark mode */}
+      <span className="h-3 shrink-0 overflow-hidden rounded-full bg-line">
         <span className="block h-full rounded-full transition-[width]" style={{ width: `${(state.done / Math.max(1, state.total)) * 100}%`, backgroundColor: person.color }} />
       </span>
 

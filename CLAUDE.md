@@ -933,6 +933,10 @@ Add unit tests where sensible.
   `ScreensaverBins` pill under the date, Settings → General → Bin day (link, Check now, next pickups, time, coins).
   Phone: Chores → ⚙ Manage → Bin day (paste the link: easier than the tablet keyboard), Today tab `BinReminderCard`.
   Check script verify-bins.mjs (15 checks, local made-up feed).
+- v0.8.205: dark-mode tidy-up. NEW token `--color-panel` (shared/styles/tokens.css: light #f6f0e5 = the old
+  paper-deep/50 look; dark #322a21, LIGHTER than the card, since dark paper-deep is darker than the card and the boxes
+  vanished). Every tablet `bg-paper-deep/50` is now `bg-panel` (Settings sections, pickers, lists). Routine progress
+  track uses `bg-line` (an empty bar showed nothing in dark); done-by countdown reads "5 h 52 min left" (`timeLeft`).
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

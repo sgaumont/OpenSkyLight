@@ -26,7 +26,7 @@ export function AlertDetails({ alerts }: { alerts: WeatherAlert[] }) {
       {alerts.map((a) => {
         const c = alertColours(a.colour)
         return (
-          <div key={a.id} className="overflow-hidden rounded-2xl bg-paper-deep/50">
+          <div key={a.id} className="overflow-hidden rounded-2xl bg-panel">
             <div className="flex items-center gap-2 px-4 py-2 text-lg font-extrabold" style={{ backgroundColor: c.bg, color: c.fg }}>
               <AlertIcon size={22} />
               {a.title}

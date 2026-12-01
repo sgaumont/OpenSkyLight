@@ -46,7 +46,7 @@ export function CountdownsSection() {
             key={c.id}
             type="button"
             onClick={() => open(c)}
-            className="pressable flex items-center gap-3 rounded-2xl bg-paper-deep/50 p-3 text-left"
+            className="pressable flex items-center gap-3 rounded-2xl bg-panel p-3 text-left"
           >
             <span className="text-2xl">{c.emoji ?? '⏳'}</span>
             <span className="min-w-0 flex-1">

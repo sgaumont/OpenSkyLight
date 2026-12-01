@@ -18,6 +18,9 @@
   --color-ember-soft: #f8ddd2;
   --color-sun: #ffd9a0;
   --color-sun-soft: #fdf0da;
+  /* a grouped box inside a card or sheet (Settings sections): paper-deep at half over the card in
+     light; in dark it has to be LIGHTER than the card to show (v0.8.205) */
+  --color-panel: #f6f0e5;
 
   --radius-card: 1.25rem;
   --shadow-card: 0 1px 3px rgba(72, 60, 38, 0.07), 0 10px 28px -10px rgba(72, 60, 38, 0.16);
@@ -38,6 +41,7 @@
   --color-ember-soft: #4a2c20;
   --color-sun: #6b5326;
   --color-sun-soft: #332a1a;
+  --color-panel: #322a21;
   --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.3), 0 10px 28px -10px rgba(0, 0, 0, 0.5);
   --shadow-float: 0 4px 12px rgba(0, 0, 0, 0.45), 0 24px 56px -16px rgba(0, 0, 0, 0.65);
 }

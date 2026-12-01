@@ -82,7 +82,7 @@ export function AddTileSheet({
               key={l.id}
               type="button"
               onClick={() => place('list', { listId: l.id })}
-              className="pressable flex items-center gap-3 rounded-2xl bg-paper-deep/50 p-4 text-left"
+              className="pressable flex items-center gap-3 rounded-2xl bg-panel p-4 text-left"
             >
               <span className="h-5 w-5 rounded-full" style={{ backgroundColor: l.color }} />
               <span className="text-lg font-bold">{l.name}</span>
@@ -104,7 +104,7 @@ export function AddTileSheet({
                     key={feed.id}
                     type="button"
                     onClick={() => place('news', { feedId: feed.id })}
-                    className="pressable rounded-2xl bg-paper-deep/50 p-4 text-left text-lg font-bold"
+                    className="pressable rounded-2xl bg-panel p-4 text-left text-lg font-bold"
                   >
                     {feed.label}
                   </button>
@@ -129,7 +129,7 @@ export function AddTileSheet({
                     ? setPicker(type)
                     : place(type)
                 }
-                className="pressable rounded-2xl bg-paper-deep/50 p-4 text-left disabled:opacity-40"
+                className="pressable rounded-2xl bg-panel p-4 text-left disabled:opacity-40"
               >
                 <span className="block text-lg font-bold">{meta.label}</span>
                 <span className="block text-sm font-semibold text-ink-faint">
@@ -175,7 +175,7 @@ function CameraPicker({ onPick }: { onPick: (cameraId: string) => void }) {
           <button
             type="button"
             onClick={() => onPick(camera.id)}
-            className="pressable min-w-0 flex-1 rounded-2xl bg-paper-deep/50 p-4 text-left text-lg font-bold"
+            className="pressable min-w-0 flex-1 rounded-2xl bg-panel p-4 text-left text-lg font-bold"
           >
             {camera.name}
           </button>
@@ -190,7 +190,7 @@ function CameraPicker({ onPick }: { onPick: (cameraId: string) => void }) {
         </div>
       ))}
 
-      <div className="flex flex-col gap-2 rounded-2xl bg-paper-deep/50 p-4">
+      <div className="flex flex-col gap-2 rounded-2xl bg-panel p-4">
         <FieldLabel>Add a camera</FieldLabel>
         <OskInput value={name} onChange={setName} placeholder="Name (e.g. Front door)" />
         <OskInput value={url} onChange={setUrl} placeholder="rtsp://user:password@192.168.1.50:554/stream1" />
@@ -227,7 +227,7 @@ function BirdNetPicker({ onPick }: { onPick: (url: string) => void }) {
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-2xl bg-paper-deep/50 p-4">
+    <div className="flex flex-col gap-2 rounded-2xl bg-panel p-4">
       <FieldLabel>BirdNET-Go address</FieldLabel>
       <OskInput value={url} onChange={setUrl} placeholder="http://192.168.0.208:8080" />
       <p className="text-sm font-semibold text-ink-faint">

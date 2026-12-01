@@ -73,7 +73,7 @@ function ClaimDialog({
                     type="button"
                     onClick={() => onPick(p)}
                     disabled={full}
-                    className="pressable flex min-w-0 flex-1 items-center gap-3 rounded-2xl bg-paper-deep/50 p-2.5 text-left disabled:opacity-100"
+                    className="pressable flex min-w-0 flex-1 items-center gap-3 rounded-2xl bg-panel p-2.5 text-left disabled:opacity-100"
                     style={full ? { boxShadow: `inset 0 0 0 3px ${p.color}` } : undefined}
                   >
                     <Avatar person={p} size="h-11 w-11 text-sm" />
@@ -100,7 +100,7 @@ function ClaimDialog({
                 onClick={() => onPick(p)}
                 disabled={counted && chore !== null && !canAddMore(chore)}
                 aria-pressed={each ? done : undefined}
-                className="pressable flex min-w-0 items-center gap-3 rounded-2xl bg-paper-deep/50 p-2.5 text-left disabled:opacity-40"
+                className="pressable flex min-w-0 items-center gap-3 rounded-2xl bg-panel p-2.5 text-left disabled:opacity-40"
                 style={done ? { boxShadow: `inset 0 0 0 3px ${p.color}` } : undefined}
               >
                 <Avatar person={p} size="h-11 w-11 text-sm" />
