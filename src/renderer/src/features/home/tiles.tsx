@@ -39,6 +39,7 @@ import { ZONE } from '../../stores/uiStore'
 import { formatTime, formatTimeFull, initials, textOn } from '../../lib/format'
 import { occurrenceColor } from '../../lib/colors'
 import { sortDayChores } from '@shared/choreOrder'
+import { ShuffleDeck } from '@shared/shuffleDeck'
 import { splitTodos, useNowTick } from '../chores/todos'
 import { canAddMore, countLabel, countOf, isCounted } from '@shared/choreCount'
 
@@ -1045,26 +1046,45 @@ export function CameraTile({ tile }: TileProps) {
 
 const PHOTO_TILE_MS = 10_000
 
+/**
+ * One shuffle per photo tile, kept for the app's lifetime (like the screensaver's), so leaving Home
+ * and coming back carries on the same pass. Its own deck: the tile and the screensaver don't follow
+ * each other. Every photo once per pass, new ones first, never the same one twice in a row (v0.8.207).
+ */
+const tileDecks = new Map<string, ShuffleDeck<string>>()
+
 export function PhotoTile({ tile }: TileProps) {
   const { data: photos = [] } = useQuery({
     queryKey: ['screensaverPhotos'],
     queryFn: () => ipcInvoke('screensaver:listPhotos', undefined),
     staleTime: 60_000
   })
-  const [index, setIndex] = useState(0)
+  let deck = tileDecks.get(tile.id)
+  if (!deck) {
+    deck = new ShuffleDeck<string>()
+    tileDecks.set(tile.id, deck)
+  }
+  const [src, setSrc] = useState<string | null>(null)
+  // the list is re-fetched now and then; only a real change of photos should reshuffle
+  const photosKey = photos.join('\n')
+  useEffect(() => {
+    if (photos.length === 0) return
+    deck.setItems(photos)
+    setSrc(deck.next() ?? null)
+  }, [photosKey])
   // re-armed on every change, so a tapped photo gets its full time on screen
   useEffect(() => {
-    if (photos.length < 2) return
-    const t = setTimeout(() => setIndex((i) => i + 1), PHOTO_TILE_MS)
+    if (photos.length < 2 || !src) return
+    const t = setTimeout(() => setSrc(deck.next() ?? null), PHOTO_TILE_MS)
     return () => clearTimeout(t)
-  }, [photos.length, index])
+  }, [photos.length, src])
   if (photos.length === 0) return <Placeholder>Pick a photo folder in Settings → General</Placeholder>
-  const src = photos[(index + tile.id.length) % photos.length]
+  if (!src) return null
   return (
     <div
       className="overflow-hidden"
       style={BLEED}
-      onClick={photos.length > 1 ? () => setIndex((i) => i + 1) : undefined}
+      onClick={photos.length > 1 ? () => setSrc(deck.next() ?? null) : undefined}
     >
       <img key={src} src={src} alt="" className="h-full w-full object-cover" style={{ animation: 'fade-in 1s ease backwards' }} />
     </div>
