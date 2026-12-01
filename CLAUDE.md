@@ -954,6 +954,15 @@ Add unit tests where sensible.
   (`slot` set) whose unlock is `approved` for that kid and date ("…stays done until tomorrow"), so its coins stay paid; plain
   checklists can still be un-ticked after sign-off (coins/stars reversed as before). Tablet RoutinesView: steps `disabled` once
   approved, "Signed off · +N · locked until tomorrow". Send back (pending only) unchanged. Check: scratchpad routine-lock-e2e.cjs.
+- v0.8.213: **evening summary** + a **☀️/🌙 corner button**. Evening: every evening for the 2 h before the sleep screen
+  (`showEveningSummary`, `EVENING_SUMMARY_LEAD_MIN`; 7–9 pm with sleep off; a window across midnight works), the
+  morning card's twin (`EveningSummary` in kiosk/MorningSummary.tsx, `data-evening-summary`): Tomorrow ("Out the door
+  by" = earliest AM-routine dueTime, tomorrow's events), Weather + what to wear + Meals for tomorrow, Tonight (each kid's
+  PM routine state, the bin reminder, nearest countdown). Tapped away = gone for that evening (`eveningDismissedOn`).
+  `kiosk/SummaryButton.tsx`: bottom-left (App.tsx), a sun during the morning window, a moon during the evening one
+  (`summaryWindow`, ignores dismissal), tap = `showSummaryNow(kind)` (forced summary, doesn't count as dismissal).
+  Settings → Photo screensaver: a second row "Evening summary: shows by itself from … until …" + Show evening summary.
+  Check script verify-evening.mjs (11 checks).
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

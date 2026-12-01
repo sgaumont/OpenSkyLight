@@ -77,7 +77,7 @@ import { initials, textOn } from '../../lib/format'
 import QRCode from 'qrcode'
 import { useToasts } from '../../stores/toastStore'
 import { PUSH_KINDS, PUSH_LABELS } from '@shared/pushAlerts'
-import { showMorningSummaryNow } from '../kiosk/KioskOverlays'
+import { showMorningSummaryNow, showSummaryNow } from '../kiosk/KioskOverlays'
 import { BinBadge } from '../bins/Bins'
 
 type Tab = 'family' | 'calendars' | 'chores' | 'general'
@@ -1552,6 +1552,18 @@ function ScreensaverSection() {
           </span>
           <BigButton variant="ghost" onClick={showMorningSummaryNow}>
             Show morning summary
+          </BigButton>
+        </div>
+        {/* v0.8.213: the 2 hours before the sleep screen (7 to 9 pm with sleep off) */}
+        <div className="flex items-center gap-4">
+          <span className="min-w-0 flex-1 text-base font-bold text-ink-soft">
+            Evening summary: shows by itself from{' '}
+            {settings.sleep.enabled
+              ? `${formatWake(minutesToHhMm((hhMmToMinutes(settings.sleep.start) + 1440 - 120) % 1440))} until ${formatWake(settings.sleep.start)}`
+              : '7:00 pm until 9:00 pm'}
+          </span>
+          <BigButton variant="ghost" onClick={() => showSummaryNow('pm')}>
+            Show evening summary
           </BigButton>
         </div>
       </div>

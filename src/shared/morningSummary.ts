@@ -23,6 +23,39 @@ export function showMorningSummary(
   return nowMinutes >= start && nowMinutes < MORNING_SUMMARY_END_MIN
 }
 
+/**
+ * The evening summary (v0.8.213): every evening for the 2 hours before the sleep screen
+ * (`sleep.start`; 9:00 pm when sleep is off), until someone taps it away for the evening.
+ */
+export const EVENING_SUMMARY_LEAD_MIN = 120
+const NO_SLEEP_EVENING_END_MIN = 21 * 60
+
+function inEveningWindow(nowMinutes: number, sleep: { enabled: boolean; start: string }): boolean {
+  const end = sleep.enabled ? toMinutes(sleep.start) : NO_SLEEP_EVENING_END_MIN
+  const start = (end - EVENING_SUMMARY_LEAD_MIN + 1440) % 1440
+  // a sleep time just after midnight puts the window across it
+  return start <= end ? nowMinutes >= start && nowMinutes < end : nowMinutes >= start || nowMinutes < end
+}
+
+export function showEveningSummary(
+  nowMinutes: number,
+  sleep: { enabled: boolean; start: string },
+  dismissedOn: string | null,
+  today: string
+): boolean {
+  return dismissedOn !== today && inEveningWindow(nowMinutes, sleep)
+}
+
+/**
+ * Which summary belongs to this time of day, dismissed or not: the corner ☀️ / 🌙 button
+ * offers it, so a summary tapped away can be brought back.
+ */
+export function summaryWindow(nowMinutes: number, sleep: { enabled: boolean; start: string; end: string }): 'am' | 'pm' | null {
+  if (showMorningSummary(nowMinutes, sleep, null, '')) return 'am'
+  if (inEveningWindow(nowMinutes, sleep)) return 'pm'
+  return null
+}
+
 export interface PersonDue {
   person: PersonDto
   /** their own chores ('each') not done yet */

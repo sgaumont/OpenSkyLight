@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { choresDue, showMorningSummary } from '../../src/shared/morningSummary'
+import { choresDue, showEveningSummary, showMorningSummary, summaryWindow } from '../../src/shared/morningSummary'
 import type { DayChecklistDto, DayChoreDto, PersonDto } from '../../src/shared/types'
 
 const at = (h: number, m = 0): number => h * 60 + m
@@ -51,5 +51,28 @@ describe('morning summary on the screensaver (v0.8.197)', () => {
       ['mum', 1, []]
     ])
     expect(due.anyone).toEqual(['Dishwasher'])
+  })
+})
+
+describe('evening summary and the corner button (v0.8.213)', () => {
+  const sleep = { enabled: true, start: '20:30', end: '06:45' }
+  it('shows for the 2 hours before the sleep screen, every evening, until tapped away', () => {
+    expect(showEveningSummary(at(18, 29), sleep, null, '2026-12-01')).toBe(false)
+    expect(showEveningSummary(at(18, 30), sleep, null, '2026-12-01')).toBe(true)
+    expect(showEveningSummary(at(20, 29), sleep, null, '2026-12-01')).toBe(true)
+    expect(showEveningSummary(at(20, 30), sleep, null, '2026-12-01')).toBe(false)
+    expect(showEveningSummary(at(19), sleep, '2026-12-01', '2026-12-01')).toBe(false)
+    // sleep off: 7 to 9 pm
+    expect(showEveningSummary(at(19), { enabled: false, start: '20:30' }, null, '2026-12-01')).toBe(true)
+    // sleep at 12:30 am: the window runs across midnight
+    expect(showEveningSummary(at(23), { enabled: true, start: '00:30' }, null, '2026-12-01')).toBe(true)
+    expect(showEveningSummary(at(0, 15), { enabled: true, start: '00:30' }, null, '2026-12-01')).toBe(true)
+  })
+
+  it('the button offers the summary of that time of day, even after it was tapped away', () => {
+    expect(summaryWindow(at(7), sleep)).toBe('am')
+    expect(summaryWindow(at(12), sleep)).toBeNull()
+    expect(summaryWindow(at(19), sleep)).toBe('pm')
+    expect(summaryWindow(at(21), sleep)).toBeNull()
   })
 })

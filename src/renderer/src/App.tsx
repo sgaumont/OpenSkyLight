@@ -20,6 +20,7 @@ import { ListsView } from './features/lists/ListsView'
 import { ChatsView } from './features/notes/ChatsView'
 import { RoutinesView } from './features/routines/RoutinesView'
 import { BinBanner } from './features/bins/Bins'
+import { SummaryButton } from './features/kiosk/SummaryButton'
 import { ShopView } from './features/shop/ShopView'
 import { EventEditor } from './features/calendar/EventEditor'
 import { SettingsSheet } from './features/settings/SettingsSheet'
@@ -96,6 +97,8 @@ export default function App() {
         </div>
       </main>
       {view !== 'chores' && view !== 'lists' && view !== 'home' && view !== 'chats' && view !== 'shop' && view !== 'am' && view !== 'pm' && <Fab />}
+      {/* ☀️ / 🌙 bottom-left: brings back the morning or evening summary in its hours (v0.8.213) */}
+      <SummaryButton />
       <EventEditor />
       <SettingsSheet />
       <OskTray />

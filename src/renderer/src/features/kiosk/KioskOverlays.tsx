@@ -17,8 +17,8 @@ import { useUi, ZONE } from '../../stores/uiStore'
 import { useKioskState } from '../../stores/kioskStore'
 import { guardInput } from '@shared/inputGuard'
 import { ShuffleDeck } from '@shared/shuffleDeck'
-import { showMorningSummary } from '@shared/morningSummary'
-import { MorningSummary } from './MorningSummary'
+import { showEveningSummary, showMorningSummary } from '@shared/morningSummary'
+import { EveningSummary, MorningSummary } from './MorningSummary'
 import { ScreensaverBins } from '../bins/Bins'
 import { keepTabOnWake, landingTab, switchNow, type RoutineSwitchInput } from '@shared/routineSwitch'
 import type { AppSettings } from '@shared/types'
@@ -31,8 +31,9 @@ const SLIDE_MS = 10_000
  */
 const slideDeck = new ShuffleDeck<string>()
 
-/** The day the morning summary was tapped away: it stays away for the rest of that morning. */
-let summaryDismissedOn: string | null = null
+/** The day each summary was tapped away: it stays away for the rest of that morning / evening. */
+let morningDismissedOn: string | null = null
+let eveningDismissedOn: string | null = null
 /** The days the tablet put itself on AM / PM (v0.8.200), so each happens once. */
 let amShownOn: string | null = null
 let pmShownOn: string | null = null
@@ -49,13 +50,18 @@ function routineInput(settings: AppSettings): RoutineSwitchInput {
   }
 }
 
-/** Settings → "Show morning summary": shown now, whatever the time, until the next tap. */
-let summaryForced = false
+/** A summary asked for (Settings, or the corner ☀️ / 🌙 button): shown now, whatever the time, until the next tap. */
+let summaryForced: 'am' | 'pm' | null = null
 
-/** Opens the screensaver with the morning summary on it, at any time of day (Settings button). */
-export function showMorningSummaryNow(): void {
-  summaryForced = true
+/** Opens the screensaver with the morning or evening summary on it, at any time of day. */
+export function showSummaryNow(kind: 'am' | 'pm'): void {
+  summaryForced = kind
   void ipcInvoke('kiosk:previewScreensaver', undefined)
+}
+
+/** Settings → "Show morning summary". */
+export function showMorningSummaryNow(): void {
+  showSummaryNow('am')
 }
 
 /** Handler for the tap that dismisses an overlay: it wakes the screen and nothing else. */
@@ -106,13 +112,21 @@ function ScreensaverOverlay({ onDismiss }: { onDismiss: () => void }) {
 
   const next = photos.length > 1 ? (slideDeck.peek() ?? null) : null
   const today = now.toISODate()!
-  // wake-up time until 9:00 (v0.8.197): the morning summary instead of the corner cards
-  const morning =
-    summaryForced || (settings ? showMorningSummary(now.hour * 60 + now.minute, settings.sleep, summaryDismissedOn, today) : false)
+  // wake-up time until 9:00 (v0.8.197): the morning summary instead of the corner cards; the 2 hours
+  // before the sleep screen (v0.8.213): the evening one
+  const minutes = now.hour * 60 + now.minute
+  const summary: 'am' | 'pm' | null =
+    summaryForced ??
+    (settings && showMorningSummary(minutes, settings.sleep, morningDismissedOn, today)
+      ? 'am'
+      : settings && showEveningSummary(minutes, settings.sleep, eveningDismissedOn, today)
+        ? 'pm'
+        : null)
   const dismiss = (): void => {
-    // one opened from Settings doesn't count: the real one still shows tomorrow / this morning
-    if (summaryForced) summaryForced = false
-    else if (morning) summaryDismissedOn = today
+    // one asked for doesn't count as tapping the real one away
+    if (summaryForced) summaryForced = null
+    else if (summary === 'am') morningDismissedOn = today
+    else if (summary === 'pm') eveningDismissedOn = today
     onDismiss()
   }
 
@@ -144,8 +158,10 @@ function ScreensaverOverlay({ onDismiss }: { onDismiss: () => void }) {
         <ScreensaverAlert />
         <ScreensaverBins />
       </div>
-      {morning ? (
+      {summary === 'am' ? (
         <MorningSummary now={now} />
+      ) : summary === 'pm' ? (
+        <EveningSummary now={now} />
       ) : (
         <>
           <ScreensaverBottomCards now={now} />
