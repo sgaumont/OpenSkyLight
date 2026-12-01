@@ -566,6 +566,8 @@ export interface AppSettings {
   sleep: { enabled: boolean; start: string; end: string }
   /** AM / PM tabs (v0.8.200): on weekdays the first wake of the morning opens AM, and at pmAt it switches to PM */
   routines: { autoSwitch: boolean; pmAt: string }
+  /** bin day (v0.8.204): the waste-collection calendar link (private: names the address), reminder time, coins */
+  bins: { url: string | null; remindAt: string; coins: number }
   screensaver: { folder: string | null; idleMinutes: number }
   launchOnStartup: boolean
   homeLayout: HomeTile[]
@@ -613,6 +615,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   weather: null,
   sleep: { enabled: false, start: '21:30', end: '06:30' },
   routines: { autoSwitch: true, pmAt: '18:30' },
+  bins: { url: null, remindAt: '18:00', coins: 2 },
   screensaver: { folder: null, idleMinutes: 10 },
   launchOnStartup: false,
   homeLayout: DEFAULT_HOME_LAYOUT,
@@ -659,4 +662,17 @@ export interface NotifyPhoneDto {
 export interface NotifyStatusDto {
   fcm: FcmStatus
   phones: NotifyPhoneDto[]
+}
+
+/** Bin day (v0.8.204): what the tablet knows from the waste-collection calendar. */
+export interface BinStatusDto {
+  configured: boolean
+  remindAt: string
+  coins: number
+  fetchedAt: string | null
+  /** the last fetch failed (the last good pickups are kept) */
+  error: string | null
+  upcoming: import('../bins').BinPickup[]
+  /** the reminder showing now: from the evening before until someone says who took them out */
+  reminder: import('../bins').BinPickup | null
 }

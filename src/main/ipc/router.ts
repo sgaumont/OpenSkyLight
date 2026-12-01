@@ -30,6 +30,7 @@ import type { BirdNetService } from '../services/birdnetService'
 import type { CompanionServer } from '../companion/companionServer'
 import type { TravelService } from '../services/travelService'
 import type { NotifyService } from '../services/notifyService'
+import type { BinService } from '../services/binService'
 
 export interface Services {
   settings: SettingsService
@@ -57,6 +58,7 @@ export interface Services {
   companion: CompanionServer
   travel: TravelService
   notify: NotifyService
+  bins: BinService
 }
 
 /**
@@ -65,6 +67,7 @@ export interface Services {
  */
 const PARENT_GATED: Set<IpcChannel> = new Set([
   'settings:set',
+  'bins:setUrl',
   'travel:setApiKey',
   'travel:test',
   'auth:setPin',
@@ -112,7 +115,7 @@ const PARENT_GATED: Set<IpcChannel> = new Set([
 ])
 
 /** Channels that mutate data, mapped to the domain the renderer should refetch. */
-type MutationDomain = 'events' | 'people' | 'calendars' | 'settings' | 'lists' | 'meals' | 'chores' | 'notes' | 'countdowns' | 'travel'
+type MutationDomain = 'events' | 'people' | 'calendars' | 'settings' | 'lists' | 'meals' | 'chores' | 'notes' | 'countdowns' | 'travel' | 'bins'
 const MUTATION_DOMAINS: Partial<Record<IpcChannel, MutationDomain>> = {
   'settings:set': 'settings',
   'travel:setApiKey': 'travel',
@@ -142,6 +145,10 @@ const MUTATION_DOMAINS: Partial<Record<IpcChannel, MutationDomain>> = {
   'meals:set': 'meals',
   'notes:add': 'notes',
   'countdowns:create': 'countdowns',
+  // coins move with a "took them out" (balances live in the chores domain)
+  'bins:takenOut': 'chores',
+  'bins:setUrl': 'bins',
+  'bins:refresh': 'bins',
   'countdowns:update': 'countdowns',
   'countdowns:delete': 'countdowns',
   'notes:done': 'notes',
@@ -371,6 +378,10 @@ export function buildChannelTable(services: Services): ChannelTable {
 
   handle('meals:getRange', s.mealsRangeSchema, (req) => services.meals.getRange(req.start, req.end))
   handle('meals:set', s.mealSetSchema, (req) => services.meals.set(req.date, req.slot, req.text))
+  handle('bins:status', null, () => services.bins.status())
+  handle('bins:takenOut', s.binTakenOutSchema, (req) => services.bins.takenOut(req.date, req.personId))
+  handle('bins:setUrl', s.binUrlSchema, (req) => services.bins.setUrl(req.url))
+  handle('bins:refresh', null, () => services.bins.refreshNow())
   handle('countdowns:list', null, () => services.countdowns.list())
   handle('countdowns:create', s.countdownSchema, (req) => services.countdowns.create(req))
   handle('countdowns:update', s.countdownUpdateSchema, (req) => services.countdowns.update(req))

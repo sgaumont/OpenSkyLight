@@ -25,6 +25,7 @@ import { Card, CheckCircle, CoinIcon, CurrencyIcon, EmptyNote, StarIcon, GhostBu
 import { sortDayChores } from '@shared/choreOrder'
 import { TodoCard } from './TodoCard'
 import { RoutinesCard } from './RoutinesCard'
+import { BinsCard } from './BinsCard'
 import { anchorOnSave, defaultAssignees, scheduleOf, toRecurrence, type ScheduleKind } from '@shared/choreSchedule'
 import { describeRecurrence } from '@shared/recurrence/build'
 import { canAddMore, claimSummary, countLabel, countOf, isCounted } from '@shared/choreCount'
@@ -695,6 +696,7 @@ export function ChoresPage() {
         {setupOpen && (
           <>
             <RoutinesCard people={people} />
+            <BinsCard />
             <RewardsCard />
             <GhostButton onClick={() => setEditingChore('new')}>+ New chore</GhostButton>
             <GhostButton onClick={() => setShowManage((v) => !v)}>

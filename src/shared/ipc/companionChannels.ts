@@ -33,6 +33,11 @@ export const COMPANION_CHANNELS: ReadonlySet<IpcChannel> = new Set<IpcChannel>([
   'notes:recent',
   'notes:reply',
   'countdowns:list',
+  // bin day (v0.8.204): the phone sets the link (pasting a long one), sees pickups, says who took them out
+  'bins:status',
+  'bins:takenOut',
+  'bins:setUrl',
+  'bins:refresh',
   'countdowns:create',
   'countdowns:update',
   'countdowns:delete',

@@ -920,6 +920,19 @@ Add unit tests where sensible.
   instead of the default screen (`keepTabOnWake` in shared/routineSwitch.ts, KioskOverlays wake effect). Only when
   `landingTab` says nothing: the first wake of the morning still lands on AM, evenings still land on PM. Settings and an
   open event editor are still closed, and Week/Month still go back to today. Check: scratchpad wake-keep-e2e.cjs (da7f19d6).
+- v0.8.204: **bin day** from the city's waste-collection calendar (ICS link; mockup https://claude.ai/artifact/JzBYQYwqRhe47UHA2AUh3t).
+  The link names the household's address: it lives ONLY in the tablet's settings (`settings.bins.url`), never in the repo,
+  tests or fixtures. `settings.bins` {url, remindAt '18:00', coins 2}. main/services/binService.ts fetches it at start + when
+  stale (12 h, 30-min tick), keeps the last good pickups on failure (raw `bins.cache`), answers in raw `bins.done`
+  {date: {personId|null, at}} (60 days), pays coins (ledger note "Took the bins out", refId `bins:<date>`, once per pickup).
+  shared/bins.ts: `parseBinFeed` (DTSTART date + SUMMARY, folded lines, escapes), `kindsOf` (garbage/recycling/food/yard by
+  keywords), `activeReminder`: from the evening before at remindAt and NEVER clears itself (user: sometimes the bins go out
+  in the morning) until someone answers; only the next pickup's reminder replaces an unanswered one. NO SOUND (user rule).
+  Channels `bins:status|takenOut|setUrl|refresh` (companion too; setUrl PIN-gated on the tablet; preload 'bins:').
+  Tablet: `BinBanner` under the header on Home/AM/PM (drawn bin tiles, "Who took them out?" kid buttons + Parent),
+  `ScreensaverBins` pill under the date, Settings → General → Bin day (link, Check now, next pickups, time, coins).
+  Phone: Chores → ⚙ Manage → Bin day (paste the link: easier than the tablet keyboard), Today tab `BinReminderCard`.
+  Check script verify-bins.mjs (15 checks, local made-up feed).
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

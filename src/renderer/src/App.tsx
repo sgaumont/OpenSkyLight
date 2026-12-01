@@ -19,6 +19,7 @@ import { ChoresView } from './features/chores/ChoresView'
 import { ListsView } from './features/lists/ListsView'
 import { ChatsView } from './features/notes/ChatsView'
 import { RoutinesView } from './features/routines/RoutinesView'
+import { BinBanner } from './features/bins/Bins'
 import { ShopView } from './features/shop/ShopView'
 import { EventEditor } from './features/calendar/EventEditor'
 import { SettingsSheet } from './features/settings/SettingsSheet'
@@ -75,6 +76,8 @@ export default function App() {
   return (
     <div className="flex h-full flex-col">
       <Header />
+      {/* bin day: from the evening before until someone says who took them out (v0.8.204) */}
+      {(view === 'home' || view === 'am' || view === 'pm') && <BinBanner />}
       <main ref={mainRef} className="min-h-0 flex-1" data-tab-main>
         {/* per-tab text size; Home applies its size per tile instead, since
             zooming the grid would break its drag/resize pixel math */}

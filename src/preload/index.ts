@@ -20,6 +20,7 @@ const ALLOWED_INVOKE_PREFIXES = [
   'notes:',
   'chat:',
   'countdowns:',
+  'bins:',
   'travel:',
   'screensaver:',
   'backup:',

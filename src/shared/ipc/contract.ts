@@ -43,7 +43,8 @@ import type {
   RewardDto,
   RewardKind,
   Currency,
-  StarBalanceDto
+  StarBalanceDto,
+  BinStatusDto
 } from '../types'
 
 /**
@@ -148,6 +149,10 @@ export type IpcContract = {
   'meals:set': { req: { date: string; slot: MealSlotKind; text: string | null }; res: void }
 
   /** today's and future countdowns, soonest first */
+  'bins:status': { req: void; res: BinStatusDto }
+  'bins:takenOut': { req: { date: string; personId: string | null }; res: BinStatusDto }
+  'bins:setUrl': { req: { url: string | null }; res: BinStatusDto }
+  'bins:refresh': { req: void; res: BinStatusDto }
   'countdowns:list': { req: void; res: CountdownDto[] }
   'countdowns:create': { req: CountdownInput; res: CountdownDto }
   'countdowns:update': { req: CountdownInput & { id: string }; res: CountdownDto }
@@ -348,6 +353,7 @@ export const ALLOWED_CHANNEL_PREFIXES = [
   'notes:',
   'chat:',
   'countdowns:',
+  'bins:',
   'travel:',
   'screensaver:',
   'backup:',

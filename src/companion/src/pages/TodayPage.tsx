@@ -5,6 +5,7 @@ import { useMeals, useOccurrences, usePeople, useToday } from '../api/hooks'
 import { Card, PersonAvatar } from '../components/ui'
 import { PendingUnlocksCard } from './ChoresPage'
 import { CountdownsCard } from './CountdownsCard'
+import { BinReminderCard } from './BinsCard'
 
 /**
  * The Today tab (OPE-25, v0.8.195): the app's front page. What waits for a parent (sign-offs and
@@ -17,6 +18,8 @@ export function TodayPage({ onOpenMeals }: { onOpenMeals: () => void }) {
   return (
     <div className="flex flex-col gap-4" data-today-page>
       <PendingUnlocksCard people={people} today={today} />
+      {/* bin day: while the tablet's reminder is up (v0.8.204) */}
+      <BinReminderCard people={people} />
       <ComingUpCard people={people} today={today} />
       <DinnerCard today={today} onOpenMeals={onOpenMeals} />
       <CountdownsCard />

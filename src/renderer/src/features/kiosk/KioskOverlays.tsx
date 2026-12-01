@@ -19,6 +19,7 @@ import { guardInput } from '@shared/inputGuard'
 import { ShuffleDeck } from '@shared/shuffleDeck'
 import { showMorningSummary } from '@shared/morningSummary'
 import { MorningSummary } from './MorningSummary'
+import { ScreensaverBins } from '../bins/Bins'
 import { keepTabOnWake, landingTab, switchNow, type RoutineSwitchInput } from '@shared/routineSwitch'
 import type { AppSettings } from '@shared/types'
 
@@ -141,6 +142,7 @@ function ScreensaverOverlay({ onDismiss }: { onDismiss: () => void }) {
         </div>
         <div className="mt-1.5 text-4xl font-bold text-white/70 drop-shadow-lg">{now.toFormat('cccc, LLLL d')}</div>
         <ScreensaverAlert />
+        <ScreensaverBins />
       </div>
       {morning ? (
         <MorningSummary now={now} />

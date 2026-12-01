@@ -103,6 +103,19 @@ export function useListMutations() {
   }
 }
 
+/** Bin day (v0.8.204): the next pickups and the reminder showing now. */
+export function useBinStatus() {
+  return useQuery({ queryKey: ['bins'], queryFn: () => rpc('bins:status', undefined), ...LIVE })
+}
+
+export function useBinMutations() {
+  const keys = [['bins'], ['balances']]
+  return {
+    takenOut: useInvalidatingMutation((input: { date: string; personId: string | null }) => rpc('bins:takenOut', input), keys),
+    setUrl: useInvalidatingMutation((input: { url: string | null }) => rpc('bins:setUrl', input), keys)
+  }
+}
+
 export function useCountdowns() {
   return useQuery({ queryKey: ['countdowns'], queryFn: () => rpc('countdowns:list', undefined), ...LIVE })
 }

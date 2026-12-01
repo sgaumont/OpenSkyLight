@@ -162,6 +162,13 @@ export const settingsPatchSchema = z.object({
       weather: z.object({ lat: z.number(), lon: z.number(), label: z.string() }).nullable().optional(),
       sleep: z.object({ enabled: z.boolean(), start: z.string(), end: z.string() }).optional(),
       routines: z.object({ autoSwitch: z.boolean(), pmAt: z.string().regex(/^\d{2}:\d{2}$/) }).optional(),
+      bins: z
+        .object({
+          url: z.string().max(2000).nullable(),
+          remindAt: z.string().regex(/^\d{2}:\d{2}$/),
+          coins: z.number().int().min(0).max(99)
+        })
+        .optional(),
       screensaver: z.object({ folder: z.string().nullable(), idleMinutes: z.number().int().min(1).max(120) }).optional(),
       launchOnStartup: z.boolean().optional(),
       companion: z.object({ enabled: z.boolean(), port: z.number().int().min(1024).max(65535) }).optional(),
@@ -339,6 +346,8 @@ export const chatSendSchema = z.object({
 })
 export const chatKioskSendSchema = z.object({ text: z.string().trim().min(1).max(280) })
 export const noteKioskAddSchema = z.object({ text: z.string().trim().min(1).max(280), untilTonight: z.boolean() })
+export const binTakenOutSchema = z.object({ date: isoDate, personId: id.nullable() })
+export const binUrlSchema = z.object({ url: z.string().trim().max(2000).nullable() })
 export const countdownSchema = z.object({
   title: z.string().trim().min(1).max(60),
   emoji: z.string().max(8).nullable(),

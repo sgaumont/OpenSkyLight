@@ -478,6 +478,23 @@ export function useNotifyMutations() {
   }
 }
 
+/** Bin day (v0.8.204): upcoming pickups and the reminder showing now (re-read every minute: it starts at a set time). */
+export function useBinStatus() {
+  return useQuery({ queryKey: ['bins'], queryFn: () => ipcInvoke('bins:status', undefined), refetchInterval: 60_000 })
+}
+
+export function useBinMutations() {
+  const keys = [['bins'], ['balances']]
+  return {
+    takenOut: useInvalidatingMutation(
+      (input: { date: string; personId: string | null }) => ipcInvoke('bins:takenOut', input),
+      keys
+    ),
+    setUrl: useInvalidatingMutation((input: { url: string | null }) => ipcInvoke('bins:setUrl', input), keys),
+    refresh: useInvalidatingMutation(() => ipcInvoke('bins:refresh', undefined), keys)
+  }
+}
+
 /** Refetch when the main process announces data changes (sync engine, other windows). */
 export function usePushInvalidation(): void {
   const queryClient = useQueryClient()
@@ -492,6 +509,10 @@ export function usePushInvalidation(): void {
       if (domain === 'events' || domain === 'calendars' || domain === 'settings') {
         void queryClient.invalidateQueries({ queryKey: ['travel'] })
       }
+      // bin day: a "took them out" moves coins (chores domain); a new link is a settings change
+      if (domain === 'chores' || domain === 'settings') void queryClient.invalidateQueries({ queryKey: ['bins'] })
+      // a link saved from the phone is in the settings too
+      if (domain === 'bins') void queryClient.invalidateQueries({ queryKey: ['settings'] })
       if (domain === 'chores') {
         // chore day views and star balances key off their own roots
         for (const key of ['choresDay', 'balances', 'checklists', 'checklistsDay', 'pendingUnlocks', 'videoGamesStars', 'gameTimeLog', 'gameTimers', 'rewards', 'redemptions']) {

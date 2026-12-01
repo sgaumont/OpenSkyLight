@@ -23,6 +23,8 @@ import {
 import { describeRecurrence } from '@shared/recurrence/build'
 import {
   useAuthMutations,
+  useBinMutations,
+  useBinStatus,
   useAuthStatus,
   useSetVideoGamesStars,
   useVideoGamesStars,
@@ -76,6 +78,7 @@ import QRCode from 'qrcode'
 import { useToasts } from '../../stores/toastStore'
 import { PUSH_KINDS, PUSH_LABELS } from '@shared/pushAlerts'
 import { showMorningSummaryNow } from '../kiosk/KioskOverlays'
+import { BinBadge } from '../bins/Bins'
 
 type Tab = 'family' | 'calendars' | 'chores' | 'general'
 
@@ -1592,6 +1595,95 @@ function SleepSection() {
   )
 }
 
+/**
+ * Bin day (v0.8.204): the waste-collection calendar link (easier to paste from the phone: Chores →
+ * ⚙ Manage → Bin day), the next pickups it gives, the reminder time and the coins for taking them out.
+ */
+function BinsSection() {
+  const { data: settings } = useSettings()
+  const mutation = useSettingsMutation()
+  const { data: status } = useBinStatus()
+  const bins = useBinMutations()
+  const [link, setLink] = useState<string | null>(null)
+  if (!settings) return null
+  const cfg = settings.bins ?? DEFAULT_SETTINGS.bins
+  const editing = link !== null
+  return (
+    <div data-bins-settings>
+      <FieldLabel>Bin day</FieldLabel>
+      <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
+        {editing ? (
+          <div className="flex flex-col gap-2">
+            <OskInput value={link} onChange={setLink} placeholder="https://… .ics (the city's collection calendar)" autoFocus />
+            <div className="flex gap-2">
+              <BigButton variant="ghost" onClick={() => setLink(null)}>
+                Cancel
+              </BigButton>
+              <BigButton onClick={() => bins.setUrl.mutate({ url: link.trim() || null }, { onSuccess: () => setLink(null) })}>
+                {bins.setUrl.isPending ? 'Checking…' : 'Save link'}
+              </BigButton>
+            </div>
+            {bins.setUrl.error && <span className="text-base font-bold text-ember-deep">{bins.setUrl.error.message}</span>}
+          </div>
+        ) : (
+          <div className="flex items-center gap-3">
+            <span className="min-w-0 flex-1 text-base font-semibold text-ink-soft">
+              {cfg.url ? 'Pickups come from the collection calendar link.' : 'Add the city’s collection calendar link (or paste it from the phone: Chores → ⚙ Manage → Bin day).'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setLink(cfg.url ?? '')}
+              className="pressable rounded-full border-2 border-line bg-card px-4 py-1.5 text-sm font-bold text-ink-soft"
+            >
+              {cfg.url ? 'Change link' : 'Add link'}
+            </button>
+            {cfg.url && (
+              <button
+                type="button"
+                onClick={() => bins.refresh.mutate(undefined)}
+                className="pressable rounded-full border-2 border-line bg-card px-4 py-1.5 text-sm font-bold text-ink-soft"
+              >
+                {bins.refresh.isPending ? 'Checking…' : 'Check now'}
+              </button>
+            )}
+          </div>
+        )}
+        {status?.error && <span className="text-base font-bold text-ember-deep">Couldn’t read it: {status.error}</span>}
+        {status && status.upcoming.length > 0 && (
+          <div className="flex flex-col gap-1.5" data-bins-upcoming>
+            {status.upcoming.map((p) => (
+              <div key={p.date} className="flex items-center gap-3">
+                <span className="w-32 shrink-0 text-base font-extrabold text-ink-soft">{DateTime.fromISO(p.date).toFormat('ccc, LLL d')}</span>
+                <span className="flex gap-1.5">
+                  {p.kinds.map((k) => (
+                    <BinBadge key={k} kind={k} size={30} />
+                  ))}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-base font-bold">{p.title}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="grid grid-cols-2 items-end gap-4">
+          <TimeField
+            label="Remind the evening before at"
+            minutes={hhMmToMinutes(cfg.remindAt)}
+            timeFormat={settings.timeFormat}
+            onChange={(m) => mutation.mutate({ bins: { ...cfg, remindAt: minutesToHhMm(m) } })}
+          />
+          <div>
+            <FieldLabel>Coins for taking them out</FieldLabel>
+            <Stepper value={cfg.coins} min={0} max={20} onChange={(coins) => mutation.mutate({ bins: { ...cfg, coins } })} />
+          </div>
+        </div>
+        <span className="text-sm font-semibold text-ink-faint">
+          The reminder stays on Home, AM, PM and the screensaver until someone taps who took the bins out. No sound.
+        </span>
+      </div>
+    </div>
+  )
+}
+
 /** AM / PM tabs (v0.8.200): weekday switching, and when PM takes over. Routines are set up on the phone. */
 function RoutinesSection() {
   const { data: settings } = useSettings()
@@ -1872,6 +1964,7 @@ function GeneralTab() {
       <ScreensaverSection />
       <SleepSection />
       <RoutinesSection />
+      <BinsSection />
       <CountdownsSection />
       <BackupSection />
       <ParentalLockSection />

@@ -25,6 +25,7 @@ import { createMainWindow } from './window'
 import { createBackupService } from './backup/backupService'
 import { createNotesService } from './services/notesService'
 import { createCountdownsService } from './services/countdownsService'
+import { createBinService } from './services/binService'
 import { createTravelService } from './services/travelService'
 import { createNotifyService } from './services/notifyService'
 import { createFcm } from './services/fcmSender'
@@ -214,7 +215,8 @@ if (!gotLock) {
       birdnet: createBirdNetService(),
       companion,
       travel,
-      notify
+      notify,
+      bins: createBinService({ db, settings, onChange: () => broadcast('push:dataChanged', { domain: 'bins' }) })
     }
     channelTable = buildChannelTable(services)
     registerIpcHandlers(services, channelTable)
@@ -237,6 +239,9 @@ if (!gotLock) {
     })
     deploy.markStarted()
     deploy.start()
+    // bin day: fetch the waste-collection calendar now and twice a day
+    services.bins.start()
+    app.on('will-quit', () => services.bins.stop())
     app.on('will-quit', () => deploy.stop())
     syncManager.start()
     kiosk.start()
