@@ -98,7 +98,6 @@ function RoutineColumn({ routine, person, date, wide }: { routine: DayChecklistD
   const [confirmBack, setConfirmBack] = useState(false)
   const state = routine.people[0]
   const doneIds = new Set(routine.items.filter((i) => i.doneBy.includes(person.id)).map((i) => i.choreId))
-  const next = routine.items.find((i) => !doneIds.has(i.choreId))
   const req = { checklistId: routine.checklistId, personId: person.id, date }
   const tick = (item: DayChoreDto): void => mutations.complete.mutate({ choreId: item.choreId, date, personId: person.id })
   const tap = (item: DayChoreDto): void => {
@@ -128,8 +127,8 @@ function RoutineColumn({ routine, person, date, wide }: { routine: DayChecklistD
 
       <div className={`grid min-h-0 flex-1 auto-rows-fr gap-3.5 ${wide ? 'grid-cols-3' : 'grid-cols-2'}`}>
         {routine.items.map((item) => {
+          // steps can be done in any order (v0.8.206): no "next" step is singled out
           const done = doneIds.has(item.choreId)
-          const isNext = item.choreId === next?.choreId
           return (
             <button
               key={item.choreId}
@@ -138,21 +137,16 @@ function RoutineColumn({ routine, person, date, wide }: { routine: DayChecklistD
               aria-pressed={done}
               aria-label={`${done ? 'Un-tick' : 'Tick'} ${item.title} for ${person.name}`}
               className={`pressable relative flex min-h-0 flex-col items-center justify-center gap-2 rounded-2xl px-2 text-center ${
-                done ? 'text-white' : isNext ? 'border-[3px] bg-paper' : 'border-2 border-line bg-card'
+                done ? 'text-white' : 'border-2 border-line bg-card'
               }`}
-              style={done ? { backgroundColor: person.color } : isNext ? { borderColor: person.color } : undefined}
-              data-routine-step={done ? 'done' : isNext ? 'next' : 'todo'}
+              style={done ? { backgroundColor: person.color } : undefined}
+              data-routine-step={done ? 'done' : 'todo'}
             >
               <span className={`text-5xl leading-none ${done ? 'opacity-90' : ''}`} aria-hidden>
                 {item.icon ?? '⭐'}
               </span>
               <span className="text-[22px] leading-tight font-extrabold">{item.title}</span>
               {!done && item.timerMinutes && <span className="text-[15px] font-extrabold text-ink-soft">{item.timerMinutes} min timer</span>}
-              {!done && isNext && !item.timerMinutes && (
-                <span className="text-[15px] font-extrabold tracking-wider uppercase" style={{ color: person.color }}>
-                  Next
-                </span>
-              )}
               {done && <CheckIcon size={28} className="absolute top-2.5 right-2.5" />}
             </button>
           )

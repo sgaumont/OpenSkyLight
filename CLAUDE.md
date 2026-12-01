@@ -937,6 +937,8 @@ Add unit tests where sensible.
   paper-deep/50 look; dark #322a21, LIGHTER than the card, since dark paper-deep is darker than the card and the boxes
   vanished). Every tablet `bg-paper-deep/50` is now `bg-panel` (Settings sections, pickers, lists). Routine progress
   track uses `bg-line` (an empty bar showed nothing in dark); done-by countdown reads "5 h 52 min left" (`timeLeft`).
+- v0.8.206: routine steps can be done in **any order** (user rule): no "NEXT" tile; every unfinished step looks the same.
+  The phone's ↑↓ only arrange the tiles on the tablet.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",
