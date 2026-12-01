@@ -137,10 +137,12 @@ export type IpcContract = {
   'lists:create': { req: { name: string; color: string; kind: ListKind }; res: ListDto }
   'lists:update': { req: { id: string; name?: string; color?: string }; res: ListDto }
   'lists:delete': { req: { id: string }; res: void }
+  'lists:restore': { req: { id: string }; res: void }
   'listItems:add': { req: { listId: string; text: string }; res: ListItemDto }
   'listItems:toggle': { req: { id: string }; res: void }
   'listItems:delete': { req: { id: string }; res: void }
-  'listItems:clearChecked': { req: { listId: string }; res: void }
+  'listItems:clearChecked': { req: { listId: string }; res: ListItemDto[] }
+  'listItems:restore': { req: { listId: string; items: { id: string; text: string; sortOrder: number }[] }; res: void }
 
   'meals:getRange': { req: { start: string; end: string }; res: MealSlotDto[] }
   'meals:set': { req: { date: string; slot: MealSlotKind; text: string | null }; res: void }

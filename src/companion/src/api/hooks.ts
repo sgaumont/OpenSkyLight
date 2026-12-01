@@ -91,9 +91,15 @@ export function useListMutations() {
     ),
     addItem: useInvalidatingMutation((input: { listId: string; text: string }) => rpc('listItems:add', input), keys),
     toggleItem: useInvalidatingMutation((input: { id: string }) => rpc('listItems:toggle', input), keys),
+    // returns what it cleared, so the Lists tab can offer Undo
     clearChecked: useInvalidatingMutation((input: { listId: string }) => rpc('listItems:clearChecked', input), keys),
-    // the kiosk hides it (soft delete); the phone always asks first
-    remove: useInvalidatingMutation((input: { id: string }) => rpc('lists:delete', input), keys)
+    restoreItems: useInvalidatingMutation(
+      (input: { listId: string; items: { id: string; text: string; sortOrder: number }[] }) => rpc('listItems:restore', input),
+      keys
+    ),
+    // the kiosk hides it (soft delete), so Undo can bring it back; the phone still asks first
+    remove: useInvalidatingMutation((input: { id: string }) => rpc('lists:delete', input), keys),
+    restore: useInvalidatingMutation((input: { id: string }) => rpc('lists:restore', input), keys)
   }
 }
 

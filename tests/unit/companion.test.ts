@@ -178,6 +178,8 @@ describe('companionServer', () => {
       'chores:update',
       'chores:videoGamesStars'
     ])
+    // Undo on the Lists tab (v0.8.196)
+    for (const c of ['lists:restore', 'listItems:restore'] as const) expect(COMPANION_CHANNELS.has(c), c).toBe(true)
     for (const c of ['settings:set', 'auth:setPin', 'people:create', 'events:create'] as const) {
       expect(COMPANION_CHANNELS.has(c), c).toBe(false)
     }

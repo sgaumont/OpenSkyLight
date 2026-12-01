@@ -67,6 +67,12 @@ export function createListsService(db: AppDb) {
     if (result.changes === 0) throw notFound('List')
   }
 
+  /** Undo a delete (the phone's "Deleted · Undo"): the list comes back with its items, which were never removed. */
+  function restore(id: string): void {
+    const result = db.update(lists).set({ deletedAt: null }).where(eq(lists.id, id)).run()
+    if (result.changes === 0) throw notFound('List')
+  }
+
   function addItem(listId: string, text: string): ListItemDto {
     const [list] = db.select().from(lists).where(and(eq(lists.id, listId), isNull(lists.deletedAt))).all()
     if (!list) throw notFound('List')
@@ -102,11 +108,28 @@ export function createListsService(db: AppDb) {
     if (result.changes === 0) throw notFound('Item')
   }
 
-  function clearChecked(listId: string): void {
-    db.delete(listItems).where(and(eq(listItems.listId, listId), eq(listItems.checked, true))).run()
+  /** Removes the list's ticked items and returns them, so the phone can offer Undo. */
+  function clearChecked(listId: string): ListItemDto[] {
+    const where = and(eq(listItems.listId, listId), eq(listItems.checked, true))
+    const removed = db.select().from(listItems).where(where).all().map(itemDto)
+    db.delete(listItems).where(where).run()
+    return removed
   }
 
-  return { getAll, create, update, remove, addItem, toggleItem, removeItem, clearChecked }
+  /** Undo a "Clear done": puts the items back, ticked, with their ids and order. Ids already there are skipped. */
+  function restoreItems(listId: string, items: { id: string; text: string; sortOrder: number }[]): void {
+    const [list] = db.select().from(lists).where(and(eq(lists.id, listId), isNull(lists.deletedAt))).all()
+    if (!list) throw notFound('List')
+    const now = isoUtc(DateTime.utc())
+    for (const item of items) {
+      db.insert(listItems)
+        .values({ id: item.id, listId, text: item.text, checked: true, checkedAt: now, sortOrder: item.sortOrder, createdAt: now })
+        .onConflictDoNothing()
+        .run()
+    }
+  }
+
+  return { getAll, create, update, remove, restore, addItem, toggleItem, removeItem, clearChecked, restoreItems }
 }
 
 export type ListsService = ReturnType<typeof createListsService>

@@ -868,6 +868,10 @@ Add unit tests where sensible.
   (moved out of Chat). The app reopens on the last tab (localStorage `osl.tab`; `?tab=` / a tapped notification wins),
   first run opens Today. Pushes: approvals, Shop requests, leave and weather open `today` (`PushAlert.tab`); chat
   stays `notes`, timers `chores`. AgendaPage.tsx deleted. Check script verify-today.mjs (16 checks).
+- v0.8.196: phone Lists **Undo** — deleting a list or "Clear N done" shows a bar above the tabs (`data-undo-bar`,
+  8 s, `UNDO_MS`) with Undo. New companion channels `lists:restore` {id} (clears `deletedAt`) and `listItems:restore`
+  {listId, items[{id,text,sortOrder}]} (re-inserts them ticked, same ids, existing ids skipped); `listItems:clearChecked`
+  now returns the items it removed. Delete still asks first. Tablet Lists unchanged. Check script verify-undo.mjs.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

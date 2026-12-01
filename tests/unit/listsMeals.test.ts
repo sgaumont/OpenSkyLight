@@ -47,6 +47,34 @@ describe('lists', () => {
     lists.remove(list.id)
     expect(lists.getAll()).toHaveLength(0)
   })
+
+  it('Undo brings a deleted list back with its items', () => {
+    const list = lists.create({ name: 'Party', color: '#0091FF', kind: 'custom' })
+    lists.addItem(list.id, 'Balloons')
+    lists.remove(list.id)
+    lists.restore(list.id)
+    const [back] = lists.getAll()
+    expect(back.name).toBe('Party')
+    expect(back.items.map((i) => i.text)).toEqual(['Balloons'])
+    expect(() => lists.restore('nope')).toThrow()
+  })
+
+  it('Undo after Clear done puts the ticked items back, ticked, in their order', () => {
+    const list = lists.create({ name: 'Groceries', color: '#46A758', kind: 'grocery' })
+    const a = lists.addItem(list.id, 'Milk')
+    lists.addItem(list.id, 'Eggs')
+    const c = lists.addItem(list.id, 'Bread')
+    lists.toggleItem(a.id)
+    lists.toggleItem(c.id)
+    const removed = lists.clearChecked(list.id)
+    expect(removed.map((i) => i.text)).toEqual(['Milk', 'Bread'])
+    expect(lists.getAll()[0].items.map((i) => i.text)).toEqual(['Eggs'])
+    lists.restoreItems(list.id, removed)
+    lists.restoreItems(list.id, removed) // a second Undo adds nothing
+    const items = lists.getAll()[0].items
+    expect(items.map((i) => [i.text, i.checked])).toEqual([['Eggs', false], ['Milk', true], ['Bread', true]])
+    expect(items.find((i) => i.text === 'Milk')!.id).toBe(a.id)
+  })
 })
 
 describe('meals', () => {

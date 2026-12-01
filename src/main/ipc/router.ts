@@ -133,10 +133,12 @@ const MUTATION_DOMAINS: Partial<Record<IpcChannel, MutationDomain>> = {
   'lists:create': 'lists',
   'lists:update': 'lists',
   'lists:delete': 'lists',
+  'lists:restore': 'lists',
   'listItems:add': 'lists',
   'listItems:toggle': 'lists',
   'listItems:delete': 'lists',
   'listItems:clearChecked': 'lists',
+  'listItems:restore': 'lists',
   'meals:set': 'meals',
   'notes:add': 'notes',
   'countdowns:create': 'countdowns',
@@ -360,10 +362,12 @@ export function buildChannelTable(services: Services): ChannelTable {
   handle('lists:create', s.listCreateSchema, (req) => services.lists.create(req))
   handle('lists:update', s.listUpdateSchema, (req) => services.lists.update(req))
   handle('lists:delete', s.idSchema, (req) => services.lists.remove(req.id))
+  handle('lists:restore', s.idSchema, (req) => services.lists.restore(req.id))
   handle('listItems:add', s.listItemAddSchema, (req) => services.lists.addItem(req.listId, req.text))
   handle('listItems:toggle', s.idSchema, (req) => services.lists.toggleItem(req.id))
   handle('listItems:delete', s.idSchema, (req) => services.lists.removeItem(req.id))
   handle('listItems:clearChecked', s.listIdSchema, (req) => services.lists.clearChecked(req.listId))
+  handle('listItems:restore', s.listItemsRestoreSchema, (req) => services.lists.restoreItems(req.listId, req.items))
 
   handle('meals:getRange', s.mealsRangeSchema, (req) => services.meals.getRange(req.start, req.end))
   handle('meals:set', s.mealSetSchema, (req) => services.meals.set(req.date, req.slot, req.text))

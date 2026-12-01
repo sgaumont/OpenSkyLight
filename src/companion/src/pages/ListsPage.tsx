@@ -1,16 +1,39 @@
-import { useState } from 'react'
-import type { ListDto } from '@shared/types'
+import { useEffect, useState } from 'react'
+import type { ListDto, ListItemDto } from '@shared/types'
 import { useListMutations, useLists } from '../api/hooks'
 import { Card, CheckCircle, EmptyNote, GhostButton, PrimaryButton, TextInput } from '../components/ui'
 import { TrashIcon } from '../components/icons'
 
 const LIST_COLORS = ['#46A758', '#0091FF', '#FFB224', '#6E56CF', '#E5484D', '#D95B3A']
 
+/** How long the "Deleted · Undo" bar stays up. */
+const UNDO_MS = 8000
+
+type Undo = { id: number; text: string; run: () => void }
+
 export function ListsPage() {
   const { data: lists = [], isPending } = useLists()
   const mutations = useListMutations()
   const [newName, setNewName] = useState('')
   const [adding, setAdding] = useState(false)
+  // the last delete or Clear done, undoable for a few seconds
+  const [undo, setUndo] = useState<Undo | null>(null)
+  useEffect(() => {
+    if (!undo) return
+    const t = setTimeout(() => setUndo((u) => (u?.id === undo.id ? null : u)), UNDO_MS)
+    return () => clearTimeout(t)
+  }, [undo])
+  const offer = (text: string, run: () => void): void => setUndo({ id: Date.now(), text, run })
+  const onDeleted = (list: ListDto): void => offer(`Deleted “${list.name}”`, () => mutations.restore.mutate({ id: list.id }))
+  const onCleared = (list: ListDto, items: ListItemDto[]): void => {
+    if (items.length === 0) return
+    offer(`Cleared ${items.length} done from “${list.name}”`, () =>
+      mutations.restoreItems.mutate({
+        listId: list.id,
+        items: items.map(({ id, text, sortOrder }) => ({ id, text, sortOrder }))
+      })
+    )
+  }
 
   const createList = (): void => {
     const name = newName.trim()
@@ -25,7 +48,7 @@ export function ListsPage() {
       {isPending && <EmptyNote>Loading…</EmptyNote>}
       {!isPending && lists.length === 0 && <EmptyNote>No lists yet — create the first one below.</EmptyNote>}
       {lists.map((list) => (
-        <ListCard key={list.id} list={list} mutations={mutations} />
+        <ListCard key={list.id} list={list} mutations={mutations} onDeleted={onDeleted} onCleared={onCleared} />
       ))}
 
       {adding ? (
@@ -46,11 +69,42 @@ export function ListsPage() {
       ) : (
         <GhostButton onClick={() => setAdding(true)}>+ New list</GhostButton>
       )}
+
+      {undo && (
+        <div
+          className="fixed inset-x-4 z-20 flex items-center gap-2 rounded-2xl bg-ink py-1.5 pr-1.5 pl-4 text-paper shadow-card animate-rise"
+          style={{ bottom: 'calc(env(safe-area-inset-bottom) + 4.5rem)' }}
+          role="status"
+          data-undo-bar
+        >
+          <span className="line-clamp-2 min-w-0 flex-1 text-base font-bold">{undo.text}</span>
+          <button
+            type="button"
+            onClick={() => {
+              undo.run()
+              setUndo(null)
+            }}
+            className="pressable min-h-11 rounded-xl px-4 text-base font-extrabold text-ember"
+          >
+            Undo
+          </button>
+        </div>
+      )}
     </div>
   )
 }
 
-function ListCard({ list, mutations }: { list: ListDto; mutations: ReturnType<typeof useListMutations> }) {
+function ListCard({
+  list,
+  mutations,
+  onDeleted,
+  onCleared
+}: {
+  list: ListDto
+  mutations: ReturnType<typeof useListMutations>
+  onDeleted: (list: ListDto) => void
+  onCleared: (list: ListDto, items: ListItemDto[]) => void
+}) {
   const [text, setText] = useState('')
   const [showDone, setShowDone] = useState(false)
   // 🗑 asks first: "Delete Groceries and its 5 items?"
@@ -73,7 +127,7 @@ function ListCard({ list, mutations }: { list: ListDto; mutations: ReturnType<ty
         {checked.length > 0 && (
           <button
             type="button"
-            onClick={() => mutations.clearChecked.mutate({ listId: list.id })}
+            onClick={() => mutations.clearChecked.mutate({ listId: list.id }, { onSuccess: (items) => onCleared(list, items) })}
             className="pressable rounded-lg px-2 py-1 text-sm font-extrabold text-ink-faint"
           >
             Clear {checked.length} done
@@ -96,7 +150,10 @@ function ListCard({ list, mutations }: { list: ListDto; mutations: ReturnType<ty
           </p>
           <div className="mt-2 flex gap-2 [&>*]:flex-1">
             <GhostButton onClick={() => setConfirmDelete(false)}>Cancel</GhostButton>
-            <PrimaryButton onClick={() => mutations.remove.mutate({ id: list.id })} disabled={mutations.remove.isPending}>
+            <PrimaryButton
+              onClick={() => mutations.remove.mutate({ id: list.id }, { onSuccess: () => onDeleted(list) })}
+              disabled={mutations.remove.isPending}
+            >
               Delete
             </PrimaryButton>
           </div>

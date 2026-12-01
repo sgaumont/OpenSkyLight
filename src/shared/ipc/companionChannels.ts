@@ -11,10 +11,12 @@ export const COMPANION_CHANNELS: ReadonlySet<IpcChannel> = new Set<IpcChannel>([
   'lists:create',
   'lists:update',
   'lists:delete',
+  'lists:restore',
   'listItems:add',
   'listItems:toggle',
   'listItems:delete',
   'listItems:clearChecked',
+  'listItems:restore',
   'meals:getRange',
   'meals:set',
   // the game time log, read-only (Chores → Game time → History)

@@ -297,6 +297,10 @@ export const listUpdateSchema = z.object({
 
 export const listItemAddSchema = z.object({ listId: id, text: z.string().trim().min(1).max(300) })
 export const listIdSchema = z.object({ listId: id })
+export const listItemsRestoreSchema = z.object({
+  listId: id,
+  items: z.array(z.object({ id, text: z.string().trim().min(1).max(300), sortOrder: z.number().int() })).max(500)
+})
 
 export const mealsRangeSchema = z.object({ start: isoDate, end: isoDate })
 export const noteAddSchema = z.object({
