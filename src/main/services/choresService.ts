@@ -447,6 +447,22 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
       .limit(1)
       .all()
     if (!completion) return { balance: personId ? balanceOf(personId) : 0 }
+    // an AM / PM routine a parent has signed off is locked for the day (v0.8.212)
+    if (chore.checklistId && checklistRow(chore.checklistId)?.slot) {
+      const [approved] = db
+        .select()
+        .from(checklistUnlocks)
+        .where(
+          and(
+            eq(checklistUnlocks.checklistId, chore.checklistId),
+            eq(checklistUnlocks.personId, completion.personId),
+            eq(checklistUnlocks.dueDate, date),
+            eq(checklistUnlocks.status, 'approved')
+          )
+        )
+        .all()
+      if (approved) throw invalid('A parent already signed off this routine — it stays done until tomorrow')
+    }
     db.transaction((tx) => {
       // the log keeps the gain and shows the take-back, rather than the gain vanishing
       reverse(tx, completion.id, completion.personId, `Un-ticked: ${chore.title}`)

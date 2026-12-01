@@ -100,7 +100,10 @@ function RoutineColumn({ routine, person, date, wide }: { routine: DayChecklistD
   const doneIds = new Set(routine.items.filter((i) => i.doneBy.includes(person.id)).map((i) => i.choreId))
   const req = { checklistId: routine.checklistId, personId: person.id, date }
   const tick = (item: DayChoreDto): void => mutations.complete.mutate({ choreId: item.choreId, date, personId: person.id })
+  // signed off by a parent: the steps are locked until tomorrow (v0.8.212)
+  const locked = state.unlock === 'approved'
   const tap = (item: DayChoreDto): void => {
+    if (locked) return
     if (doneIds.has(item.choreId)) mutations.uncomplete.mutate({ choreId: item.choreId, date, personId: person.id })
     else if (item.timerMinutes) setTiming(item)
     else tick(item)
@@ -134,9 +137,10 @@ function RoutineColumn({ routine, person, date, wide }: { routine: DayChecklistD
               key={item.choreId}
               type="button"
               onClick={() => tap(item)}
+              disabled={locked}
               aria-pressed={done}
-              aria-label={`${done ? 'Un-tick' : 'Tick'} ${item.title} for ${person.name}`}
-              className={`pressable relative flex min-h-0 flex-col items-center justify-center gap-2 rounded-2xl px-2 text-center ${
+              aria-label={locked ? `${item.title} for ${person.name}: signed off` : `${done ? 'Un-tick' : 'Tick'} ${item.title} for ${person.name}`}
+              className={`${locked ? '' : 'pressable '}relative flex min-h-0 flex-col items-center justify-center gap-2 rounded-2xl px-2 text-center ${
                 done ? 'text-white' : 'border-2 border-line bg-card'
               }`}
               style={done ? { backgroundColor: person.color } : undefined}
@@ -196,6 +200,7 @@ function RoutineColumn({ routine, person, date, wide }: { routine: DayChecklistD
       {state.unlock === 'approved' && (
         <div className="flex items-center gap-2 text-xl font-extrabold" style={{ color: person.color }} data-routine-approved>
           <CheckIcon size={24} /> Signed off{routine.coins ? <> · +{routine.coins} <CoinIcon /></> : null}
+          <span className="font-bold text-ink-soft">· locked until tomorrow</span>
         </div>
       )}
 

@@ -5,6 +5,7 @@ import { runMigrations } from '../../src/main/db/migrations'
 import { createChoresService, type ChoresService } from '../../src/main/services/choresService'
 
 const DAY = '2026-12-01'
+const NEXT_DAY = '2026-12-02'
 
 describe('AM / PM routines (v0.8.200)', () => {
   let handle: DbHandle
@@ -49,17 +50,24 @@ describe('AM / PM routines (v0.8.200)', () => {
     expect(chores.checklists()[0]).toMatchObject({ title: 'Mornings', slot: 'am', coins: 5, dueTime: '08:05' })
   })
 
-  it('pays its coins only when a parent approves, and takes them back if a step is un-ticked', () => {
+  it('pays its coins only when a parent approves; once signed off its steps are locked for the day', () => {
     const r = make()
     for (const i of r.items) chores.complete(i.id, DAY, 'kid1')
     expect(chores.pendingUnlocks(DAY)[0]).toMatchObject({ checklistId: r.id, coins: 5 })
     expect(chores.balanceOf('kid1', 'coins')).toBe(0)
+    // before sign-off a step can still be un-ticked
+    chores.uncomplete(r.items[0].id, DAY, 'kid1')
+    expect(chores.checklistsDay(DAY)[0].people[0].unlock).toBe('locked')
+    chores.complete(r.items[0].id, DAY, 'kid1')
     chores.approveUnlock(r.id, 'kid1', DAY)
     expect(chores.balanceOf('kid1', 'coins')).toBe(5)
     expect(chores.balanceOf('kid1')).toBe(0) // no stars
-    chores.uncomplete(r.items[0].id, DAY, 'kid1')
-    expect(chores.balanceOf('kid1', 'coins')).toBe(0)
-    expect(chores.checklistsDay(DAY)[0].people[0].unlock).toBe('locked')
+    // v0.8.212: signed off = locked until tomorrow
+    expect(() => chores.uncomplete(r.items[0].id, DAY, 'kid1')).toThrow(/stays done until tomorrow/)
+    expect(chores.balanceOf('kid1', 'coins')).toBe(5)
+    expect(chores.checklistsDay(DAY)[0].people[0]).toMatchObject({ done: r.items.length, unlock: 'approved' })
+    // the next day is a fresh start
+    expect(chores.checklistsDay(NEXT_DAY)[0].people[0]).toMatchObject({ done: 0, unlock: 'locked' })
   })
 
   it('Send back pays nothing and un-ticks the steps', () => {
