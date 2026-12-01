@@ -59,7 +59,8 @@ function formTimes(form: FormState): { start: string; end: string } {
 
 /**
  * Changing events is for parents: the editor — new event or existing one — asks for the PIN
- * before it opens (Save / Delete re-check, in case the unlock window ran out meanwhile).
+ * EVERY time it opens, even if the PIN was entered a moment ago elsewhere (v0.8.209, user's rule).
+ * Save / Delete re-check only if the unlock window ran out meanwhile.
  * Closing the editor locks again if it was unlocked here.
  */
 export function EventEditor() {
@@ -77,7 +78,7 @@ export function EventEditor() {
       setAllowedKey(null)
       return
     }
-    gate.guard(() => setAllowedKey(key), closeEditor)
+    gate.guard(() => setAllowedKey(key), closeEditor, true)
   }, [key])
 
   const close = (): void => {

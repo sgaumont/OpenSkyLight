@@ -944,6 +944,9 @@ Add unit tests where sensible.
   tap = next, 10 s timer re-armed on each change. Was alphabetical by file name. Check: scratchpad tile-shuffle-e2e.cjs (da7f19d6).
 - v0.8.208: screensaver Countdowns card is one grid (emoji | title | days): the emoji sits in a fixed 1.5em centred
   cell, so every title starts at the same x whatever the emoji's width (`data-countdown-title`).
+- v0.8.209: the event editor asks for the parent PIN **every time** it opens (+ / tapping an event; user's rule), even
+  inside the 5-min unlock window another screen opened: `useParentGate().guard(action, onCancel, always=true)`. Save /
+  Delete inside an editor just unlocked don't ask again. No PIN set = no prompt, as before. Check verify-eventpin.mjs.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

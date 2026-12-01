@@ -10,7 +10,8 @@ import { PinDialog } from './PinDialog'
  * gate opened it. Render `dialog` once.
  */
 export function useParentGate(): {
-  guard: (action: () => void, onCancel?: () => void) => void
+  /** `always`: ask for the PIN even if it was entered in the last few minutes (v0.8.209: the event editor) */
+  guard: (action: () => void, onCancel?: () => void, always?: boolean) => void
   relock: () => void
   dialog: ReactNode
 } {
@@ -20,9 +21,9 @@ export function useParentGate(): {
   const pending = useRef<{ action: () => void; onCancel?: () => void } | null>(null)
   const unlockedHere = useRef(false)
 
-  const guard = (action: () => void, onCancel?: () => void): void => {
+  const guard = (action: () => void, onCancel?: () => void, always = false): void => {
     void ipcInvoke('auth:getStatus', undefined).then((status) => {
-      if (!status.pinSet || status.unlocked) {
+      if (!status.pinSet || (status.unlocked && !always)) {
         action()
         return
       }
