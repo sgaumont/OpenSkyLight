@@ -915,6 +915,11 @@ Add unit tests where sensible.
   already in the slideshow, so they were skipped". `PHOTO_EXTENSIONS` moved to photoUpload.ts. Limits: a rotated/cropped/
   edited copy counts as different; a parent's original with EXIF rotation may not match its upright phone copy.
   Real-app check: scratchpad dup-e2e.cjs (session da7f19d6, 7 checks).
+- v0.8.203: **mornings keep the tab on wake.** Before 9:00 (`KEEP_TAB_UNTIL_MIN`) on a day with an AM routine
+  (`chores:checklistsDay` has a `slot: 'am'`), coming back from the screensaver or sleep stays on whatever tab was showing
+  instead of the default screen (`keepTabOnWake` in shared/routineSwitch.ts, KioskOverlays wake effect). Only when
+  `landingTab` says nothing: the first wake of the morning still lands on AM, evenings still land on PM. Settings and an
+  open event editor are still closed, and Week/Month still go back to today. Check: scratchpad wake-keep-e2e.cjs (da7f19d6).
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

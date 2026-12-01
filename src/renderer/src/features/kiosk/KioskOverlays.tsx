@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { DateTime } from 'luxon'
 import { useQuery } from '@tanstack/react-query'
 import { ipcInvoke } from '../../api/client'
-import { useCountdowns, useGameTimers, useLeaveTimes, useMeals, useSettings, useWeather } from '../../api/hooks'
+import { useChecklistsDay, useCountdowns, useGameTimers, useLeaveTimes, useMeals, useSettings, useWeather } from '../../api/hooks'
 import { SLOT_META } from '../meals/Meals'
 import { mealsAhead } from '@shared/mealsAhead'
 import { ClothingEmoji } from '../weather/Clothing'
@@ -19,7 +19,7 @@ import { guardInput } from '@shared/inputGuard'
 import { ShuffleDeck } from '@shared/shuffleDeck'
 import { showMorningSummary } from '@shared/morningSummary'
 import { MorningSummary } from './MorningSummary'
-import { landingTab, switchNow, type RoutineSwitchInput } from '@shared/routineSwitch'
+import { keepTabOnWake, landingTab, switchNow, type RoutineSwitchInput } from '@shared/routineSwitch'
 import type { AppSettings } from '@shared/types'
 
 const SLIDE_MS = 10_000
@@ -402,21 +402,31 @@ export function KioskOverlays() {
   const closeEditor = useUi((s) => s.closeEditor)
   const { data: kioskSettings } = useSettings()
   const defaultView = kioskSettings?.defaultView ?? 'home'
+  // does today have AM routines? (read fresh at each wake: the date rolls over overnight)
+  const [wakeDay, setWakeDay] = useState(() => DateTime.now().setZone(ZONE).toISODate()!)
+  useEffect(() => {
+    if (covered) setWakeDay(DateTime.now().setZone(ZONE).toISODate()!)
+  }, [covered])
+  const { data: dayChecklists = [] } = useChecklistsDay(wakeDay)
+  const hasAmRoutines = dayChecklists.some((c) => c.slot === 'am')
   const wasCovered = useRef(false)
   useEffect(() => {
     if (wasCovered.current && !covered) {
       // weekdays: the first wake of the morning opens AM, and evenings from the set time open PM (v0.8.200)
-      const tab = kioskSettings ? landingTab(routineInput(kioskSettings)) : null
+      const input = kioskSettings ? routineInput(kioskSettings) : null
+      const tab = input ? landingTab(input) : null
       const today = DateTime.now().setZone(ZONE).toISODate()!
       if (tab === 'am') amShownOn = today
       if (tab === 'pm') pmShownOn = today
-      setView(tab ?? defaultView)
+      // before 9:00 on a day with AM routines, stay on whatever tab was showing (v0.8.203)
+      const keep = !tab && input !== null && keepTabOnWake(input.nowMinutes, hasAmRoutines)
+      if (!keep) setView(tab ?? defaultView)
       goToday()
       setSettingsOpen(false)
       closeEditor()
     }
     wasCovered.current = covered
-  }, [covered, goToday, setView, defaultView, setSettingsOpen, closeEditor, kioskSettings])
+  }, [covered, goToday, setView, defaultView, setSettingsOpen, closeEditor, kioskSettings, hasAmRoutines])
   // while in use: AM on a weekday morning (the app started then), PM at the set time; once each
   useEffect(() => {
     if (covered || !kioskSettings) return

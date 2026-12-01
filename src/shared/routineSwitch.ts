@@ -46,3 +46,15 @@ export function switchNow(i: RoutineSwitchInput & { pmShownOn: string | null }):
   if (tab === 'pm' && i.pmShownOn === i.today) return null
   return tab
 }
+
+/** Mornings with AM routines: until this time, waking the tablet keeps the tab it was on (v0.8.203). */
+export const KEEP_TAB_UNTIL_MIN = 9 * 60
+
+/**
+ * Coming back from the screensaver or sleep before 9:00 on a day with AM routines: stay on the tab
+ * the tablet was on (kids are part-way through their routines) instead of the default screen. The
+ * first wake of the morning still lands on AM (`landingTab` decides that first).
+ */
+export function keepTabOnWake(nowMinutes: number, hasAmRoutinesToday: boolean): boolean {
+  return hasAmRoutinesToday && nowMinutes < KEEP_TAB_UNTIL_MIN
+}

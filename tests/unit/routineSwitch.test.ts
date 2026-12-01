@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { landingTab, switchNow, type RoutineSwitchInput } from '../../src/shared/routineSwitch'
+import { keepTabOnWake, landingTab, switchNow, type RoutineSwitchInput } from '../../src/shared/routineSwitch'
 
 const at = (h: number, m = 0): number => h * 60 + m
 const base: RoutineSwitchInput = {
@@ -42,5 +42,14 @@ describe('AM / PM tab switching (v0.8.200)', () => {
     expect(switchNow({ ...base, nowMinutes: at(18, 30), pmShownOn: null })).toBe('pm')
     expect(switchNow({ ...base, nowMinutes: at(19), pmShownOn: '2026-12-01' })).toBeNull()
     expect(switchNow({ ...base, nowMinutes: at(7), pmShownOn: null })).toBe('am')
+  })
+})
+
+describe('waking before 9:00 on an AM-routine day (v0.8.203)', () => {
+  it('keeps the tab before 9:00 when today has AM routines, not otherwise', () => {
+    expect(keepTabOnWake(at(7, 30), true)).toBe(true)
+    expect(keepTabOnWake(at(8, 59), true)).toBe(true)
+    expect(keepTabOnWake(at(9), true)).toBe(false)
+    expect(keepTabOnWake(at(7, 30), false)).toBe(false)
   })
 })
