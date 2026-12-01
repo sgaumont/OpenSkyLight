@@ -907,6 +907,14 @@ Add unit tests where sensible.
   phones" subfolder). At start `mergePhoneFolder` (companion/photoUpload.ts) moves the old subfolder's files up (never
   overwriting a same-named file) and removes it once empty; kiosk listPhotos still reads it for anything left. Phones
   still only see/fetch/delete their own `phone-…` names (PHONE_PHOTO_RE), never the parent's pictures.
+- v0.8.202: **duplicate photo uploads are skipped** (same picture shared twice, e.g. from Google Photos with another
+  name/size/quality). Upload names stay `phone-<stamp>-<tag>`; sameness is by picture: `pictureFingerprint` (photoUpload.ts,
+  dHash of a 72×64 shrink → 9×8 blocks → 64 bits) and `SAME_PICTURE_BITS` = 3. phonePhotos.add compares against every
+  picture in the folder (the parent's own too), cached in userData/photo-fingerprints.json by path + size + mtime (warmed
+  60 s after start); a match saves nothing and returns `{name: <copy there>, duplicate: true}`. Phone Photos says "N were
+  already in the slideshow, so they were skipped". `PHOTO_EXTENSIONS` moved to photoUpload.ts. Limits: a rotated/cropped/
+  edited copy counts as different; a parent's original with EXIF rotation may not match its upright phone copy.
+  Real-app check: scratchpad dup-e2e.cjs (session da7f19d6, 7 checks).
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

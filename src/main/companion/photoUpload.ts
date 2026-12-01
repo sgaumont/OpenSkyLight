@@ -68,3 +68,67 @@ export function mergePhoneFolder(folder: string): number {
   }
   return moved
 }
+
+/** Files the slideshow shows (the kiosk lists these; duplicates are checked against them). */
+export const PHOTO_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'])
+
+/**
+ * A picture's fingerprint is taken from a FINGERPRINT_W × FINGERPRINT_H shrink of it (any size or
+ * shape is squashed to that), so the same picture gives the same fingerprint whatever its file name,
+ * size or JPEG quality — what Google Photos and the phone's own shrinking change.
+ */
+export const FINGERPRINT_W = 72
+export const FINGERPRINT_H = 64
+/** Fingerprints this close (of 64 bits) are the same picture; burst shots differ by more. */
+export const SAME_PICTURE_BITS = 3
+
+/**
+ * "Difference hash" of a FINGERPRINT_W × FINGERPRINT_H 4-bytes-per-pixel bitmap (BGRA or RGBA):
+ * the brightness of a 9 × 8 grid of 8 × 8 blocks, one bit per neighbour pair (is the left one
+ * brighter?) → 16 hex characters.
+ */
+export function pictureFingerprint(bitmap: Buffer | Uint8Array): string {
+  const cols = 9
+  const rows = 8
+  const bw = FINGERPRINT_W / cols
+  const bh = FINGERPRINT_H / rows
+  if (bitmap.length < FINGERPRINT_W * FINGERPRINT_H * 4) throw new Error('Bitmap too small')
+  const lum: number[] = []
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      let sum = 0
+      for (let y = r * bh; y < (r + 1) * bh; y++) {
+        for (let x = c * bw; x < (c + 1) * bw; x++) {
+          const i = (y * FINGERPRINT_W + x) * 4
+          // the red and blue weights are equal enough that BGRA vs RGBA doesn't matter
+          sum += bitmap[i] + 2 * bitmap[i + 1] + bitmap[i + 2]
+        }
+      }
+      lum.push(sum)
+    }
+  }
+  let bits = 0n
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols - 1; c++) {
+      bits = (bits << 1n) | (lum[r * cols + c] > lum[r * cols + c + 1] ? 1n : 0n)
+    }
+  }
+  return bits.toString(16).padStart(16, '0')
+}
+
+/** How many of the 64 bits differ. */
+export function fingerprintDistance(a: string, b: string): number {
+  let x = BigInt('0x' + a) ^ BigInt('0x' + b)
+  let n = 0
+  while (x > 0n) {
+    n += Number(x & 1n)
+    x >>= 1n
+  }
+  return n
+}
+
+/** The first known picture that is the same as `fp`, or null. */
+export function findSamePicture(fp: string, known: Iterable<{ name: string; fp: string }>): string | null {
+  for (const k of known) if (fingerprintDistance(fp, k.fp) <= SAME_PICTURE_BITS) return k.name
+  return null
+}

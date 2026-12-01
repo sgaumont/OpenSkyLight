@@ -7,6 +7,8 @@ const JPEG_QUALITY = 0.85
 export interface PhonePhoto {
   name: string
   addedAt: string
+  /** the tablet already had this picture (any name or size), so it didn't save it again */
+  duplicate?: boolean
 }
 
 async function json<T>(res: Response): Promise<T> {

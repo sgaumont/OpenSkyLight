@@ -36,7 +36,7 @@ export interface CompanionServerDeps {
   staticRoot: string
   /** Photos added from phones for the slideshow (absent in tests that don't need it). */
   photos?: {
-    add(buf: Buffer): Promise<{ name: string; addedAt: string }>
+    add(buf: Buffer): Promise<{ name: string; addedAt: string; duplicate?: boolean }>
     list(): Promise<{ name: string; addedAt: string }[]>
     thumb(name: string): Buffer | null
     remove(name: string): Promise<boolean>

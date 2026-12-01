@@ -34,12 +34,14 @@ export function PhotosPage({
   async function send(files: File[]): Promise<void> {
     setResult(null)
     let added = 0
+    let already = 0
     const failed: string[] = []
     for (let i = 0; i < files.length; i++) {
       setProgress({ done: i, total: files.length })
       try {
-        await uploadPhoto(await shrinkPhoto(files[i]))
-        added++
+        const sent = await uploadPhoto(await shrinkPhoto(files[i]))
+        if (sent.duplicate) already++
+        else added++
       } catch (err) {
         failed.push(err instanceof Error ? err.message : 'A photo failed')
       }
@@ -47,7 +49,11 @@ export function PhotosPage({
     setProgress(null)
     void queryClient.invalidateQueries({ queryKey: ['phonePhotos'] })
     setResult(
-      [added > 0 ? `Added ${added} ✓ — they'll be on the screensaver next.` : '', failed.length > 0 ? `${failed.length} didn't send (${failed[0]}).` : '']
+      [
+        added > 0 ? `Added ${added} ✓ — they'll be on the screensaver next.` : '',
+        already > 0 ? `${already === 1 ? '1 was' : `${already} were`} already in the slideshow, so ${already === 1 ? 'it was' : 'they were'} skipped.` : '',
+        failed.length > 0 ? `${failed.length} didn't send (${failed[0]}).` : ''
+      ]
         .filter(Boolean)
         .join(' ')
     )

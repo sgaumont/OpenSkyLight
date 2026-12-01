@@ -5,9 +5,8 @@ import { pathToFileURL } from 'node:url'
 import { DateTime } from 'luxon'
 import type { SettingsService } from '../services/settingsService'
 import { isInSleepWindow, stillAwake } from '@shared/sleepWindow'
-import { PHONE_FOLDER } from '../companion/photoUpload'
+import { PHONE_FOLDER, PHOTO_EXTENSIONS } from '../companion/photoUpload'
 
-const PHOTO_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'])
 const IDLE_POLL_MS = 5_000
 const SLEEP_POLL_MS = 5_000
 
