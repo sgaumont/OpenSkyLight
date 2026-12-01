@@ -31,7 +31,7 @@ jobs:
 
       # The Android app (Family Skyview) is built into the tablet app, which hands it out to phones.
       # It must be signed with the same release key every time, or phones refuse the update.
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: microsoft
           java-version: '21'
