@@ -10,6 +10,8 @@
 // It copies the exe in as OpenSkyLight-next.exe (via a .part file, so the tablet never sees half
 // a file), writes next.json (version + SHA-256) LAST, then waits for the tablet to install it:
 // the kiosk swaps itself (src/main/deploy/), keeping the old exe as "…prev.exe" for rollback.
+// It also prints what changed since the tablet's version (the "vX.Y.Z: …" commit subjects), here
+// only: nothing about it goes to the tablet.
 import { execSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { copyFileSync, createReadStream, existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -50,6 +52,14 @@ if (!existsSync(target)) {
   )
 }
 
+// what changed since the version the tablet runs now (just this version's line if it can't be asked)
+const was = await tabletVersion()
+const notes = changesSince(was)
+if (notes.length) {
+  console.log(was ? `What's new since ${was}:` : "What's new:")
+  for (const n of notes) console.log(`  ${n.version}  ${n.text}`)
+}
+
 const sha256 = await new Promise((res, rej) => {
   const h = createHash('sha256')
   createReadStream(exe).on('data', (d) => h.update(d)).on('end', () => res(h.digest('hex'))).on('error', rej)
@@ -66,6 +76,39 @@ renameSync(part, join(target, file))
 // the manifest goes last: the tablet acts on it only once the exe is fully there
 writeFileSync(join(target, 'next.json'), JSON.stringify({ version, file, sha256, force }, null, 2))
 console.log(`Copied in ${((Date.now() - t0) / 1000).toFixed(0)} s. Waiting for the tablet to install it …`)
+
+/** a < b → negative, for "1.2.3" versions */
+function compareVersions(a, b) {
+  const pa = a.split('.').map(Number)
+  const pb = b.split('.').map(Number)
+  for (let i = 0; i < 3; i++) if (pa[i] !== pb[i]) return pa[i] - pb[i]
+  return 0
+}
+
+/**
+ * One line per version after `from` up to this one, oldest first, from commit subjects that start
+ * "vX.Y.Z: " (other commits, like CI changes, aren't listed). No `from` → only this version's line.
+ */
+function changesSince(from) {
+  let subjects
+  try {
+    subjects = execSync('git log --format=%s -n 500', { cwd: root, encoding: 'utf8' }).split(/\r?\n/)
+  } catch {
+    return []
+  }
+  const seen = new Set()
+  const out = []
+  for (const s of subjects) {
+    const m = /^v(\d+\.\d+\.\d+): (.+)$/.exec(s.trim())
+    if (!m || seen.has(m[1])) continue
+    const v = m[1]
+    if (compareVersions(v, version) > 0) continue
+    if (from ? compareVersions(v, from) <= 0 : v !== version) continue
+    seen.add(v)
+    out.push({ version: v, text: m[2] })
+  }
+  return out.reverse().slice(-30)
+}
 
 async function tabletVersion() {
   try {

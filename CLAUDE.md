@@ -872,6 +872,9 @@ Add unit tests where sensible.
   8 s, `UNDO_MS`) with Undo. New companion channels `lists:restore` {id} (clears `deletedAt`) and `listItems:restore`
   {listId, items[{id,text,sortOrder}]} (re-inserts them ticked, same ids, existing ids skipped); `listItems:clearChecked`
   now returns the items it removed. Delete still asks first. Tablet Lists unchanged. Check script verify-undo.mjs.
+- deploy.mjs (after v0.8.196): before copying, prints "What's new since <tablet's version>" in the terminal — the
+  `vX.Y.Z: …` commit subjects after the tablet's version up to this one (other commits skipped; only this version's
+  line when the tablet doesn't answer). Terminal only: the user does NOT want change notes popping up on the tablet.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",
