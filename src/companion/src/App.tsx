@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTabSwipe } from './lib/useTabSwipe'
 import { startBackButton } from './lib/backButton'
-import { SettingsIcon, TabChatIcon, TabListIcon, TabMealIcon, TabPhotoIcon, TabStarIcon } from './components/icons'
+import { SettingsIcon, TabChatIcon, TabListIcon, TabMealIcon, TabPhotoIcon, TabStarIcon, TabTodayIcon } from './components/icons'
 import { getPhoneName } from './lib/phoneName'
 import { DateTime } from 'luxon'
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core'
 import { getToken, setUnauthorizedHandler } from './api/client'
 import { useLiveUpdates } from './api/live'
 import { useChat, usePendingUnlocks, useShopRequests, useToday } from './api/hooks'
+import { TodayPage } from './pages/TodayPage'
 import { ListsPage } from './pages/ListsPage'
 import { MealsPage } from './pages/MealsPage'
 import { ChoresPage } from './pages/ChoresPage'
@@ -20,11 +21,12 @@ import { forgetNativePush, startNativePush } from './api/push'
 import { startShareReceiver } from './api/share'
 import { UpdateBanner } from './components/UpdateBanner'
 
-// no Agenda tab (pages/AgendaPage.tsx is kept, unused, in case it comes back)
-type TabId = 'lists' | 'meals' | 'chores' | 'photos' | 'notes'
+// Today first (OPE-25, v0.8.195): sign-offs, the next events, dinner and countdowns
+type TabId = 'today' | 'lists' | 'meals' | 'chores' | 'photos' | 'notes'
 
 // line icons that fill in on the selected tab (components/icons.tsx)
 const TABS: { id: TabId; label: string; icon: (active: boolean) => ReactNode }[] = [
+  { id: 'today', label: 'Today', icon: (a) => <TabTodayIcon active={a} /> },
   { id: 'chores', label: 'Chores', icon: (a) => <TabStarIcon active={a} /> },
   { id: 'lists', label: 'Lists', icon: (a) => <TabListIcon active={a} /> },
   { id: 'meals', label: 'Meals', icon: (a) => <TabMealIcon active={a} /> },
@@ -33,7 +35,7 @@ const TABS: { id: TabId; label: string; icon: (active: boolean) => ReactNode }[]
 ]
 
 /** The header shows the date only on the tabs where the day matters. */
-const DATED_TABS: TabId[] = ['chores', 'meals']
+const DATED_TABS: TabId[] = ['today', 'chores', 'meals']
 
 /** A tab named in the address (?tab=notes) — where a tapped notification opens the app. */
 function tabFromUrl(): TabId | null {
@@ -41,9 +43,20 @@ function tabFromUrl(): TabId | null {
   return TABS.some((x) => x.id === t) ? (t as TabId) : null
 }
 
+/** The app reopens on the tab it was last on (OPE-25); a notification's tab wins over it. */
+const TAB_KEY = 'osl.tab'
+function lastTab(): TabId | null {
+  try {
+    const t = localStorage.getItem(TAB_KEY)
+    return TABS.some((x) => x.id === t) ? (t as TabId) : null
+  } catch {
+    return null
+  }
+}
+
 export default function App() {
   const [paired, setPaired] = useState(() => getToken() !== null)
-  const [tab, setTab] = useState<TabId>(() => tabFromUrl() ?? 'chores')
+  const [tab, setTab] = useState<TabId>(() => tabFromUrl() ?? lastTab() ?? 'today')
   const [notifications, setNotifications] = useState(false)
   // photos shared from the Gallery (Share → Family Skyview), on their way to the Photos tab's upload
   const [shared, setShared] = useState<{ id: number; files: File[] } | null>(null)
@@ -87,6 +100,13 @@ export default function App() {
       }),
     []
   )
+  useEffect(() => {
+    try {
+      localStorage.setItem(TAB_KEY, tab)
+    } catch {
+      /* private mode: opens on Today next time */
+    }
+  }, [tab])
   const today = useToday()
   // Android app: the status bar's icons follow the phone's light / dark switch while the app is open
   // (at launch Android picks them itself; the app keeps running through a theme change)
@@ -146,7 +166,7 @@ export default function App() {
 
   return (
     <div className="flex h-full flex-col">
-      {/* one slim row: the tab's name (+ the date on Chores and Meals), update chip, settings */}
+      {/* one slim row: the tab's name (+ the date on Today, Chores and Meals), update chip, settings */}
       <header
         className="flex items-center gap-2 pr-2 pl-5 pt-2 pb-1"
         style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}
@@ -183,6 +203,7 @@ export default function App() {
             tab === 'notes' ? 'flex min-h-0 flex-1 flex-col' : ''
           }`}
         >
+          {tab === 'today' && <TodayPage onOpenMeals={() => pick('meals')} />}
           {tab === 'lists' && <ListsPage />}
           {tab === 'meals' && <MealsPage />}
           {tab === 'chores' && <ChoresPage />}
@@ -205,8 +226,8 @@ export default function App() {
           >
             <span className="relative leading-none">
               {t.icon(tab === t.id)}
-              {/* sign-offs and Shop requests wait on the Chores tab; the count shows from every tab */}
-              {t.id === 'chores' && <WaitingBadge today={today} />}
+              {/* sign-offs and Shop requests wait on the Today tab; the count shows from every tab */}
+              {t.id === 'today' && <WaitingBadge today={today} />}
               {/* chat messages from the tablet and other phones since this phone last looked */}
               {t.id === 'notes' && <UnreadBadge open={tab === 'notes'} />}
             </span>
@@ -218,7 +239,7 @@ export default function App() {
   )
 }
 
-/** How many sign-offs and Shop requests wait for a parent (their card is on Chores). Paired only. */
+/** How many sign-offs and Shop requests wait for a parent (their card is on Today). Paired only. */
 function WaitingBadge({ today }: { today: string }) {
   const { data: pending = [] } = usePendingUnlocks(today)
   const { data: requests = [] } = useShopRequests()

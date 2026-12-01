@@ -861,6 +861,13 @@ Add unit tests where sensible.
   failure only logs). That folder is the deploy share, so **`npm run pull-backups`** (scripts/pull-backups.mjs) copies
   new/changed `openskylight-YYYY-MM-DD.db` files to deploy.local `"backups"` or `%USERPROFILE%\OpenSkyLight backups`
   (never deletes there), and deploy.mjs runs it after every successful deploy. `--target` / `--to` override.
+- v0.8.195: **phone app Today tab** (Linear OPE-25; supersedes v0.8.54's "no Agenda"). Tabs: Today · Chores · Lists ·
+  Meals · Photos · Chat. NEW companion pages/TodayPage.tsx: Waiting for you (PendingUnlocksCard, moved off Chores; the
+  waiting badge moved to the Today icon), Coming up (rest of today's events via `withoutEnded` + tomorrow's; an event
+  shows on each day it overlaps, all-day too; "Arrive by" line; read-only), Dinner tonight (tap → Meals), Countdowns
+  (moved out of Chat). The app reopens on the last tab (localStorage `osl.tab`; `?tab=` / a tapped notification wins),
+  first run opens Today. Pushes: approvals, Shop requests, leave and weather open `today` (`PushAlert.tab`); chat
+  stays `notes`, timers `chores`. AgendaPage.tsx deleted. Check script verify-today.mjs (16 checks).
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

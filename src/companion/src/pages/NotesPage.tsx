@@ -5,7 +5,6 @@ import { useChat, useChatSend, usePeople } from '../api/hooks'
 import { EmptyNote, PrimaryButton } from '../components/ui'
 import { currentSubscription } from '../api/push'
 import { getPhoneName } from '../lib/phoneName'
-import { CountdownsCard } from './CountdownsCard'
 
 const AUTHOR_KEY = 'osl.noteAuthor'
 /** ids of the messages this phone sent, so they sit on the right */
@@ -115,7 +114,6 @@ export function NotesPage() {
         className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain pt-1 pb-3"
         data-chat-scroll
       >
-        <CountdownsCard />
         {messages.length === 0 ? (
           <EmptyNote>No messages yet — say hi to the kiosk below.</EmptyNote>
         ) : (

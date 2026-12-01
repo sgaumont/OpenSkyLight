@@ -30,6 +30,17 @@ function Icon({ active, children, label }: { active?: boolean; children: ReactNo
 const shape = (active?: boolean): string => (active ? 'currentColor' : 'none')
 const detail = (active?: boolean): string => (active ? 'var(--color-card)' : 'currentColor')
 
+export function TabTodayIcon({ active }: { active?: boolean }) {
+  return (
+    <Icon active={active}>
+      {/* a calendar page with today's dot */}
+      <rect x="3.5" y="5" width="17" height="15.5" rx="3" fill={shape(active)} />
+      <path d="M8 3v4M16 3v4M3.5 10h17" />
+      <circle cx="12" cy="15" r="1.8" fill={detail(active)} stroke="none" />
+    </Icon>
+  )
+}
+
 export function TabStarIcon({ active }: { active?: boolean }) {
   return (
     <Icon active={active}>

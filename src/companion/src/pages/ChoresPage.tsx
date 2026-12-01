@@ -547,10 +547,8 @@ export function ChoresPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* what's waiting for a parent first (sign-offs, Shop requests: only when there are some), then the kids'
-          balances, the checklists and today's other chores; setup lives in ⚙ Manage at the bottom */}
-      <PendingUnlocksCard people={people} today={today} />
-
+      {/* the kids' balances, the checklists and today's other chores; setup lives in ⚙ Manage at the bottom.
+          What waits for a parent (sign-offs, Shop requests) moved to the Today tab (OPE-25). */}
       <StarsCard people={people} balanceOf={balanceOf} coinsOf={coinsOf} />
 
       {isPending && <EmptyNote>Loading…</EmptyNote>}

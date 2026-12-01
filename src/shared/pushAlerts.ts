@@ -43,7 +43,7 @@ export interface PushAlert {
   channel: PushChannel
   title: string
   body: string
-  tab: 'notes' | 'chores'
+  tab: 'notes' | 'chores' | 'today'
   /** Android only: buttons on the notification */
   actions?: PushAction[]
   /** a family member's own phone doesn't get told about their own message */
@@ -119,7 +119,7 @@ export function dueAlerts(s: PushState): PushAlert[] {
       channel: 'approvals',
       title: `⭐ ${name(a.personId)} finished ${what}`,
       body: 'Waiting for a parent to approve',
-      tab: 'chores',
+      tab: 'today',
       // "Send back" (v0.8.193): not done yet, so the ticks come off and they ask again
       actions: [
         { id: 'approve', label: 'Approve', rpc: 'chores:approveUnlock', req: unlock },
@@ -134,7 +134,7 @@ export function dueAlerts(s: PushState): PushAlert[] {
       channel: 'shop',
       title: `🛒 ${name(q.personId)} wants ${q.rewardTitle}`,
       body: `${q.currency === 'coins' ? '🪙' : '⭐'} ${q.starsSpent}${q.minutes ? ` · ${q.minutes} min` : ''} — waiting for a parent to OK it`,
-      tab: 'chores',
+      tab: 'today',
       actions: [
         { id: 'ok', label: 'OK', rpc: 'rewards:grant', req: { redemptionId: q.id } },
         { id: 'no', label: 'No', rpc: 'rewards:deny', req: { redemptionId: q.id } }
@@ -144,7 +144,7 @@ export function dueAlerts(s: PushState): PushAlert[] {
   for (const l of s.leaves) {
     if (!recent(l.leaveAt)) continue
     // calendar events never make a sound: shown silently (v0.8.191)
-    out.push({ key: `leave:${l.key}`, kind: 'leave', channel: 'leave', title: `🚗 Time to leave for ${l.title}`, body: `${l.driveMinutes} min drive to ${l.location}`, tab: 'notes', silent: true })
+    out.push({ key: `leave:${l.key}`, kind: 'leave', channel: 'leave', title: `🚗 Time to leave for ${l.title}`, body: `${l.driveMinutes} min drive to ${l.location}`, tab: 'today', silent: true })
   }
   for (const t of s.timers) {
     if (!recent(t.endsAt)) continue
@@ -160,7 +160,7 @@ export function dueAlerts(s: PushState): PushAlert[] {
     })
   }
   for (const w of s.weather) {
-    out.push({ key: `weather:${w.id}`, kind: 'weather', channel: 'weather', title: `⚠️ ${w.title}`, body: w.area, tab: 'notes' })
+    out.push({ key: `weather:${w.id}`, kind: 'weather', channel: 'weather', title: `⚠️ ${w.title}`, body: w.area, tab: 'today' })
   }
   return out
 }
