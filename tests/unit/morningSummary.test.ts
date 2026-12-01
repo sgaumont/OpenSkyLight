@@ -28,7 +28,7 @@ describe('morning summary on the screensaver (v0.8.197)', () => {
   const person = (id: string, role: 'child' | 'parent', sortOrder: number): PersonDto => ({ id, name: id, color: '#000', role, sortOrder })
   const chore = (p: Partial<DayChoreDto>): DayChoreDto => ({
     choreId: p.title ?? 'c', title: 'c', icon: null, starsValue: 0, coinsValue: 0, routine: null, completed: false,
-    completedBy: null, mode: 'anyone', assignees: [], doneBy: [], times: 1, claims: [], untilDone: false, doneAt: null, ...p
+    completedBy: null, mode: 'anyone', assignees: [], doneBy: [], times: 1, claims: [], untilDone: false, doneAt: null, timerMinutes: null, ...p
   })
 
   it('lists what each person still has, kids first, and the chores anyone can do', () => {

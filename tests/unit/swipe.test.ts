@@ -20,7 +20,11 @@ describe('swipeStep', () => {
 
 describe('tablet tab swipe (OPE-23)', () => {
   it('steps through the header screens in order, without wrapping', () => {
-    expect(swipeTab('home', 1)).toBe('week')
+    // AM and PM sit between Home and Week (v0.8.200)
+    expect(swipeTab('home', 1)).toBe('am')
+    expect(swipeTab('am', 1)).toBe('pm')
+    expect(swipeTab('pm', 1)).toBe('week')
+    expect(swipeTab('week', -1)).toBe('pm')
     expect(swipeTab('month', 1)).toBe('chats')
     expect(swipeTab('chats', -1)).toBe('month')
     expect(swipeTab('lists', 1)).toBeNull()

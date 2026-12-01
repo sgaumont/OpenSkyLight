@@ -19,6 +19,8 @@ import { guardInput } from '@shared/inputGuard'
 import { ShuffleDeck } from '@shared/shuffleDeck'
 import { showMorningSummary } from '@shared/morningSummary'
 import { MorningSummary } from './MorningSummary'
+import { landingTab, switchNow, type RoutineSwitchInput } from '@shared/routineSwitch'
+import type { AppSettings } from '@shared/types'
 
 const SLIDE_MS = 10_000
 
@@ -30,6 +32,22 @@ const slideDeck = new ShuffleDeck<string>()
 
 /** The day the morning summary was tapped away: it stays away for the rest of that morning. */
 let summaryDismissedOn: string | null = null
+/** The days the tablet put itself on AM / PM (v0.8.200), so each happens once. */
+let amShownOn: string | null = null
+let pmShownOn: string | null = null
+
+function routineInput(settings: AppSettings): RoutineSwitchInput {
+  const now = DateTime.now().setZone(ZONE)
+  return {
+    nowMinutes: now.hour * 60 + now.minute,
+    weekday: now.weekday,
+    today: now.toISODate()!,
+    routines: settings.routines,
+    sleep: settings.sleep,
+    amShownOn
+  }
+}
+
 /** Settings → "Show morning summary": shown now, whatever the time, until the next tap. */
 let summaryForced = false
 
@@ -387,13 +405,33 @@ export function KioskOverlays() {
   const wasCovered = useRef(false)
   useEffect(() => {
     if (wasCovered.current && !covered) {
-      setView(defaultView)
+      // weekdays: the first wake of the morning opens AM, and evenings from the set time open PM (v0.8.200)
+      const tab = kioskSettings ? landingTab(routineInput(kioskSettings)) : null
+      const today = DateTime.now().setZone(ZONE).toISODate()!
+      if (tab === 'am') amShownOn = today
+      if (tab === 'pm') pmShownOn = today
+      setView(tab ?? defaultView)
       goToday()
       setSettingsOpen(false)
       closeEditor()
     }
     wasCovered.current = covered
-  }, [covered, goToday, setView, defaultView, setSettingsOpen, closeEditor])
+  }, [covered, goToday, setView, defaultView, setSettingsOpen, closeEditor, kioskSettings])
+  // while in use: AM on a weekday morning (the app started then), PM at the set time; once each
+  useEffect(() => {
+    if (covered || !kioskSettings) return
+    const check = (): void => {
+      const tab = switchNow({ ...routineInput(kioskSettings), pmShownOn })
+      if (!tab) return
+      const today = DateTime.now().setZone(ZONE).toISODate()!
+      if (tab === 'am') amShownOn = today
+      else pmShownOn = today
+      setView(tab)
+    }
+    check()
+    const t = setInterval(check, 30_000)
+    return () => clearInterval(t)
+  }, [covered, kioskSettings, setView])
   useEffect(() => {
     setSleepingState(sleeping)
   }, [sleeping, setSleepingState])

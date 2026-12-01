@@ -24,6 +24,7 @@ import {
 import { Card, CheckCircle, CoinIcon, CurrencyIcon, EmptyNote, StarIcon, GhostButton, PersonAvatar, PrimaryButton, TextInput, textOn } from '../components/ui'
 import { sortDayChores } from '@shared/choreOrder'
 import { TodoCard } from './TodoCard'
+import { RoutinesCard } from './RoutinesCard'
 import { anchorOnSave, defaultAssignees, scheduleOf, toRecurrence, type ScheduleKind } from '@shared/choreSchedule'
 import { describeRecurrence } from '@shared/recurrence/build'
 import { canAddMore, claimSummary, countLabel, countOf, isCounted } from '@shared/choreCount'
@@ -524,7 +525,8 @@ export function ChoresPage() {
   const { data: allDay = [], isPending } = useChoresDay(today)
   // one-off To do items have their own card (TodoCard); the Today card is the regular chores
   const dayChores = allDay.filter((c) => !c.untilDone)
-  const { data: checklists = [] } = useChecklistsDay(today)
+  // AM / PM routines live on the tablet's own tabs (v0.8.200)
+  const checklists = useChecklistsDay(today).data?.filter((c) => !c.slot) ?? []
   const { data: people = [] } = usePeople()
   const { data: balances = [] } = useBalances()
   const mutations = useChoreMutations()
@@ -692,6 +694,7 @@ export function ChoresPage() {
         </button>
         {setupOpen && (
           <>
+            <RoutinesCard people={people} />
             <RewardsCard />
             <GhostButton onClick={() => setEditingChore('new')}>+ New chore</GhostButton>
             <GhostButton onClick={() => setShowManage((v) => !v)}>
@@ -1165,6 +1168,11 @@ export function PendingUnlocksCard({ people, today }: { people: PersonDto[]; tod
                 · <StarIcon /> {u.stars}
               </span>
             )}
+            {u.coins ? (
+              <span className="ml-1.5 text-ember-deep">
+                · <CoinIcon /> {u.coins}
+              </span>
+            ) : null}
           </span>
           {sendingBack === key ? (
             <span className="flex w-full items-center gap-2" data-send-back-confirm>
@@ -1208,7 +1216,8 @@ function VideoGamesNote() {
 /** Every chore (paused ones dimmed) and checklist; tap one to edit it. */
 function ManageChores({ people, onEditChore }: { people: PersonDto[]; onEditChore: (c: ChoreDto) => void }) {
   const { data: chores = [] } = useChores()
-  const { data: checklists = [] } = useChecklists()
+  // routines have their own card
+  const checklists = useChecklists().data?.filter((c) => !c.slot) ?? []
   const [editingChecklist, setEditingChecklist] = useState<ChecklistDto | 'new' | null>(null)
   const names = (ids: string[]): string =>
     ids

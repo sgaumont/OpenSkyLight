@@ -142,7 +142,8 @@ export function usePendingUnlockCount(): number {
 /** Checklists: a set of chores each person finishes to unlock something, signed off by a parent. */
 export function ChecklistsSection() {
   const { data: people = [] } = usePeople()
-  const { data: checklists = [] } = useChecklists()
+  // AM / PM routines are set up on the phone (v0.8.200)
+  const checklists = useChecklists().data?.filter((c) => !c.slot) ?? []
   const mutations = useChecklistMutations()
   const [editing, setEditing] = useState<ChecklistDto | 'new' | null>(null)
   const [title, setTitle] = useState('')

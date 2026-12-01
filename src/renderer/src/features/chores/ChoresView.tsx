@@ -254,7 +254,8 @@ export function ChoresView() {
   const now = useNowTick()
   const { chores: regular, todos } = splitTodos(dayChores, now)
   const chores = [...regular, ...todos]
-  const { data: checklists = [] } = useChecklistsDay(focusedDate)
+  // AM / PM routines have their own tabs (v0.8.200)
+  const checklists = useChecklistsDay(focusedDate).data?.filter((c) => !c.slot) ?? []
   const { tap, toggle, dialog } = useChoreClaim(focusedDate)
   const setView = useUi((s) => s.setView)
   const day = DateTime.fromISO(focusedDate, { zone: ZONE })

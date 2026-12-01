@@ -889,6 +889,20 @@ Add unit tests where sensible.
   Check script verify-morning-button.mjs.
 - v0.8.199: morning summary "For anyone" lists every chore, comma-separated and wrapping (user: lots of room in the
   column); was 4 then "+N more". `MAX_ANYONE` = 20 keeps the card on screen.
+- v0.8.200: **kids' AM / PM routines** (mockup https://claude.ai/artifact/KTPufRfCvqk2FCKnxj86Ju). A routine = a checklist
+  for ONE kid with DB v18 `chore_checklists.slot` ('am'|'pm'), `coins` (paid on approval: ledger coins, refId = the unlock id;
+  un-ticking an approved one reverses them) and `due_time`; steps = checklist items with `icon` (emoji, Win10-safe list
+  `ROUTINE_ICONS` in shared/routineIcons.ts) and `chores.timer_minutes`. Next migration v19. Plain checklist editors leave the
+  routine fields alone (update sets them only when sent). Parent sign-off as checklists (Approve / Send back, phone Waiting
+  card shows the coins, push). Tablet: header Home · AM · PM · Week · Month · Chat · Lists (view kinds 'am'/'pm', swipe order
+  too); features/routines/RoutinesView.tsx = a column per kid, big emoji tiles (done = kid colour + ✓, next outlined), a
+  step with a timer opens a countdown ring (no sound) → Done!, Approve/Send back under the column (parent PIN). Routines are
+  left out of the Chores screen, the Chores tile and Settings → Chores checklists; the morning summary counts AM only.
+  Switching (shared/routineSwitch.ts, KioskOverlays): weekdays only, `settings.routines` {autoSwitch, pmAt '18:30'} in
+  Settings → General → Kids' routines: the first wake of the morning (sleep end or 4:00 → noon) lands on AM once; at pmAt it
+  switches to PM once while in use, and every wake after pmAt lands on PM. Phone: Chores → ⚙ Manage → Routines
+  (pages/RoutinesCard.tsx): AM/PM per kid, template steps, emoji picker, timer, ↑↓, done-by, days, coins, Copy from <kid>.
+  Check script verify-routines.mjs (22 checks).
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

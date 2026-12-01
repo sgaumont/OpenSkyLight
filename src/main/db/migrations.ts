@@ -380,6 +380,15 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE chores ADD COLUMN until_done INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE chores ADD COLUMN done_at TEXT;
+  `,
+  // v18: kids' AM / PM routines (v0.8.200). A routine is a checklist for one kid with a slot
+  // ('am' | 'pm'), coins paid when a parent approves it, and a done-by time; its steps (checklist
+  // items) can carry a timer. Every checklist so far is a plain one (slot NULL, 0 coins).
+  `
+  ALTER TABLE chore_checklists ADD COLUMN slot TEXT;
+  ALTER TABLE chore_checklists ADD COLUMN coins INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE chore_checklists ADD COLUMN due_time TEXT;
+  ALTER TABLE chores ADD COLUMN timer_minutes INTEGER;
   `
 ]
 

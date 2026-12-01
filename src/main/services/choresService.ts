@@ -253,7 +253,8 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
         times,
         claims: done,
         untilDone: row.untilDone,
-        doneAt: row.doneAt
+        doneAt: row.doneAt,
+        timerMinutes: row.timerMinutes ?? null
       }
     }
     const who = (assignees ?? parseIds(row.assignees)).filter((p) => live.has(p))
@@ -273,7 +274,8 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
       times,
       claims: done.filter((d) => who.includes(d)),
       untilDone: row.untilDone,
-      doneAt: row.doneAt
+      doneAt: row.doneAt,
+      timerMinutes: row.timerMinutes ?? null
     }
   }
 
@@ -452,15 +454,16 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
       // a To do un-ticked is back on the list
       if (chore.untilDone) tx.update(chores).set({ doneAt: null }).where(eq(chores.id, choreId)).run()
       if (chore.checklistId) {
-        tx.delete(checklistUnlocks)
-          .where(
-            and(
-              eq(checklistUnlocks.checklistId, chore.checklistId),
-              eq(checklistUnlocks.personId, completion.personId),
-              eq(checklistUnlocks.dueDate, date)
-            )
-          )
-          .run()
+        const gone = and(
+          eq(checklistUnlocks.checklistId, chore.checklistId),
+          eq(checklistUnlocks.personId, completion.personId),
+          eq(checklistUnlocks.dueDate, date)
+        )
+        // an approved routine's coins go back with it (v0.8.200; refId = the unlock)
+        for (const u of tx.select().from(checklistUnlocks).where(gone).all()) {
+          if (u.status === 'approved') reverse(tx, u.id, completion.personId, `Un-ticked: ${checklistRow(chore.checklistId)?.title ?? chore.title}`)
+        }
+        tx.delete(checklistUnlocks).where(gone).run()
       }
       // a round that no longer holds is withdrawn (and its controllers taken back if paid)
       if (chore.mode === 'videogames') syncRounds(tx, completion.personId, date)
@@ -477,7 +480,10 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
       assignees: parseIds(row.assignees),
       recurrence: row.scheduleRrule ? parseRRuleString(row.scheduleRrule, deviceTz()) : null,
       anchorDate: anchorOf(row),
-      items: checklistItems(row.id).map((i) => ({ id: i.id, title: i.title }))
+      items: checklistItems(row.id).map((i) => ({ id: i.id, title: i.title, icon: i.icon, timerMinutes: i.timerMinutes ?? null })),
+      slot: row.slot ?? null,
+      coins: row.coins,
+      dueTime: row.dueTime ?? null
     }
   }
 
@@ -500,12 +506,13 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
       if (!keep.has(row.id)) db.update(chores).set({ deletedAt: now }).where(eq(chores.id, row.id)).run()
     }
     items.forEach((item, sortOrder) => {
+      const extra = { icon: item.icon ?? null, timerMinutes: item.timerMinutes ?? null }
       if (item.id && current.some((r) => r.id === item.id)) {
-        db.update(chores).set({ title: item.title, sortOrder }).where(eq(chores.id, item.id)).run()
+        db.update(chores).set({ title: item.title, sortOrder, ...extra }).where(eq(chores.id, item.id)).run()
       } else {
         // items earn no stars of their own: the checklist's prize is the reward
         db.insert(chores)
-          .values({ id: uuidv7(), title: item.title, starsValue: 0, mode: 'each', checklistId, sortOrder, active: true, createdAt: now })
+          .values({ id: uuidv7(), title: item.title, starsValue: 0, mode: 'each', checklistId, sortOrder, active: true, createdAt: now, ...extra })
           .run()
       }
     })
@@ -522,7 +529,10 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
           assignees: JSON.stringify(input.assignees),
           scheduleRrule: input.recurrence ? buildRRuleString(input.recurrence, zone) : null,
           dueDate: input.anchorDate ?? DateTime.now().setZone(zone).toISODate()!,
-          createdAt: isoUtc(DateTime.utc())
+          createdAt: isoUtc(DateTime.utc()),
+          slot: input.slot ?? null,
+          coins: input.coins ?? 0,
+          dueTime: input.dueTime ?? null
         })
         .run()
       syncItems(id, input.items)
@@ -539,7 +549,11 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
           title: input.title,
           assignees: JSON.stringify(input.assignees),
           scheduleRrule: input.recurrence ? buildRRuleString(input.recurrence, zone) : null,
-          ...(input.anchorDate ? { dueDate: input.anchorDate } : {})
+          ...(input.anchorDate ? { dueDate: input.anchorDate } : {}),
+          // routine fields only when sent: the plain checklist editors leave them as they are
+          ...(input.slot !== undefined ? { slot: input.slot } : {}),
+          ...(input.coins !== undefined ? { coins: input.coins } : {}),
+          ...(input.dueTime !== undefined ? { dueTime: input.dueTime } : {})
         })
         .where(eq(choreChecklists.id, input.id))
         .run()
@@ -574,6 +588,9 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
         return {
           checklistId: row.id,
           title: row.title,
+          slot: row.slot ?? null,
+          coins: row.coins,
+          dueTime: row.dueTime ?? null,
           items,
           people: who.map((personId) => {
             const unlock = unlocks.find((u) => u.checklistId === row.id && u.personId === personId)
@@ -593,7 +610,8 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
         checklistId: checklistUnlocks.checklistId,
         title: choreChecklists.title,
         personId: checklistUnlocks.personId,
-        date: checklistUnlocks.dueDate
+        date: checklistUnlocks.dueDate,
+        coins: choreChecklists.coins
       })
       .from(checklistUnlocks)
       .innerJoin(choreChecklists, eq(choreChecklists.id, checklistUnlocks.checklistId))
@@ -602,7 +620,8 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
       )
       .orderBy(asc(checklistUnlocks.unlockedAt))
       .all()
-      .map((u): PendingUnlockDto => ({ ...u, kind: 'checklist' }))
+      // a routine's coins ride along (plain checklists pay none)
+      .map(({ coins, ...u }): PendingUnlockDto => ({ ...u, kind: 'checklist', ...(coins > 0 ? { coins } : {}) }))
       .concat(
         db
           .select()
@@ -624,12 +643,12 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
       )
   }
 
-  /** A parent signs off: the prize is unlocked for that person today. */
+  /** A parent signs off: the prize is unlocked for that person today (a routine also pays its coins). */
   function approveUnlock(checklistId: string, personId: string, date: string, round?: number): void {
     if (checklistId === VIDEO_GAMES_SET_ID) return approveVideoGames(personId, date, round ?? 1)
-    const result = db
-      .update(checklistUnlocks)
-      .set({ status: 'approved', approvedAt: isoUtc(DateTime.utc()) })
+    const [unlock] = db
+      .select()
+      .from(checklistUnlocks)
       .where(
         and(
           eq(checklistUnlocks.checklistId, checklistId),
@@ -638,8 +657,27 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
           eq(checklistUnlocks.status, 'pending')
         )
       )
-      .run()
-    if (result.changes === 0) throw notFound('Unlock')
+      .all()
+    if (!unlock) throw notFound('Unlock')
+    const checklist = checklistRow(checklistId)
+    const now = isoUtc(DateTime.utc())
+    db.transaction((tx) => {
+      tx.update(checklistUnlocks).set({ status: 'approved', approvedAt: now }).where(eq(checklistUnlocks.id, unlock.id)).run()
+      if (checklist && checklist.coins > 0) {
+        tx.insert(starLedger)
+          .values({
+            id: uuidv7(),
+            personId,
+            delta: checklist.coins,
+            reason: 'chore',
+            refId: unlock.id,
+            createdAt: now,
+            note: `${checklist.title} — approved`,
+            currency: 'coins'
+          })
+          .run()
+      }
+    })
   }
 
   /**
@@ -846,7 +884,8 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
         times: timesOf(t),
         claims: (done.get(t.id) ?? []).filter((d) => who.includes(d)),
         untilDone: false,
-        doneAt: null
+        doneAt: null,
+        timerMinutes: null
       }
     })
     return {

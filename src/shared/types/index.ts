@@ -149,7 +149,7 @@ export interface EventDeleteInput {
   occurrenceStart?: string
 }
 
-export type CalendarViewKind = 'home' | 'day' | 'week' | 'month' | 'agenda' | 'chores' | 'lists' | 'chats' | 'shop'
+export type CalendarViewKind = 'home' | 'day' | 'week' | 'month' | 'agenda' | 'chores' | 'lists' | 'chats' | 'shop' | 'am' | 'pm'
 
 export type HomeTileType =
   | 'todayEvents'
@@ -310,7 +310,12 @@ export interface DayChoreDto {
   untilDone: boolean
   /** when the To do was ticked (it shows ticked for TODO_UNDO_MS, then disappears) */
   doneAt: string | null
+  /** a routine step's countdown in minutes; null = none */
+  timerMinutes: number | null
 }
+
+/** A kid's morning or evening routine (v0.8.200): a checklist shown on the tablet's AM / PM tab. */
+export type RoutineSlot = 'am' | 'pm'
 
 /** A set of chores each assignee must finish on a day to unlock something (e.g. video game time). */
 export interface ChecklistDto {
@@ -320,7 +325,12 @@ export interface ChecklistDto {
   /** null = one day only, on anchorDate */
   recurrence: RecurrenceInput | null
   anchorDate: string
-  items: { id: string; title: string }[]
+  items: { id: string; title: string; icon: string | null; timerMinutes: number | null }[]
+  /** set = an AM / PM routine (one kid, coins on approval) */
+  slot: RoutineSlot | null
+  coins: number
+  /** "HH:MM" to be done by */
+  dueTime: string | null
 }
 
 export interface ChecklistInput {
@@ -329,7 +339,11 @@ export interface ChecklistInput {
   recurrence: RecurrenceInput | null
   anchorDate?: string
   /** the full item list: an id keeps (and renames) that item, no id adds one, missing ids are removed */
-  items: { id?: string; title: string }[]
+  items: { id?: string; title: string; icon?: string | null; timerMinutes?: number | null }[]
+  /** routines only (left out = unchanged on update, plain checklist on create) */
+  slot?: RoutineSlot | null
+  coins?: number
+  dueTime?: string | null
 }
 
 /** locked = items left; pending = all done, waiting for a parent; approved = unlocked */
@@ -344,6 +358,10 @@ export interface DayChecklistDto {
   /** 'videogames': the day's Video Games set, paying `stars` per finished round once approved */
   kind?: 'checklist' | 'videogames'
   stars?: number
+  /** an AM / PM routine (shown on its tab, not with the other checklists) */
+  slot?: RoutineSlot | null
+  coins?: number
+  dueTime?: string | null
 }
 
 export interface PendingUnlockDto {
@@ -355,6 +373,8 @@ export interface PendingUnlockDto {
   /** Video Games: which finished round (1st, 2nd… time through the set that day) */
   round?: number
   stars?: number
+  /** a routine's coins, paid on approval */
+  coins?: number
 }
 
 export interface CountdownDto {
@@ -544,6 +564,8 @@ export interface AppSettings {
   theme: 'light' | 'dark' | 'auto'
   weather: { lat: number; lon: number; label: string } | null
   sleep: { enabled: boolean; start: string; end: string }
+  /** AM / PM tabs (v0.8.200): on weekdays the first wake of the morning opens AM, and at pmAt it switches to PM */
+  routines: { autoSwitch: boolean; pmAt: string }
   screensaver: { folder: string | null; idleMinutes: number }
   launchOnStartup: boolean
   homeLayout: HomeTile[]
@@ -590,6 +612,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'auto',
   weather: null,
   sleep: { enabled: false, start: '21:30', end: '06:30' },
+  routines: { autoSwitch: true, pmAt: '18:30' },
   screensaver: { folder: null, idleMinutes: 10 },
   launchOnStartup: false,
   homeLayout: DEFAULT_HOME_LAYOUT,

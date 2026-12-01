@@ -23,7 +23,7 @@ function useNow(): DateTime {
 const SHOW_PERSON_FILTER = false
 
 /** Screens without dates: no period label or ‹ › arrows, and the kids' badges get more room. */
-const NO_PAGING: CalendarViewKind[] = ['home', 'lists', 'chats', 'shop']
+const NO_PAGING: CalendarViewKind[] = ['home', 'am', 'pm', 'lists', 'chats', 'shop']
 
 /** narrow layouts (the 10" kiosk at 115%+ text): slightly smaller round buttons to leave room */
 const NARROW_ICON = 'max-[1300px]:h-11 max-[1300px]:w-11'
@@ -169,6 +169,9 @@ export function Header() {
         onChange={setView}
         options={[
           { value: 'home', label: 'Home' },
+          // kids' morning and bedtime routines (v0.8.200)
+          { value: 'am', label: <span data-am-tab>AM</span> },
+          { value: 'pm', label: <span data-pm-tab>PM</span> },
           { value: 'week', label: 'Week' },
           { value: 'month', label: 'Month' },
           {

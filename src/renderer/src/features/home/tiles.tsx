@@ -475,7 +475,8 @@ export function ChoresProgressTile() {
   // a tile left up overnight must move on to the new day's chores
   const todayKey = useTodayKey()
   const { data: day = [] } = useChoresDay(todayKey)
-  const { data: checklists = [] } = useChecklistsDay(todayKey)
+  // AM / PM routines have their own tabs (v0.8.200)
+  const checklists = useChecklistsDay(todayKey).data?.filter((c) => !c.slot) ?? []
   const { data: people = [] } = usePeople()
   const peopleById = new Map(people.map((p) => [p.id, p]))
   const { tap, dialog } = useChoreClaim(todayKey)

@@ -19,7 +19,7 @@ export function swipeStep(dx: number, dy: number, ms: number): 1 | -1 | null {
 }
 
 /** The tablet header's screen selector, left to right — what a sideways swipe steps through (OPE-23). */
-export const SWIPE_TABS: CalendarViewKind[] = ['home', 'week', 'month', 'chats', 'lists']
+export const SWIPE_TABS: CalendarViewKind[] = ['home', 'am', 'pm', 'week', 'month', 'chats', 'lists']
 
 /** The tab a swipe lands on: no wrap-around, and nothing from a screen outside the selector (Shop, Chores…). */
 export function swipeTab(view: CalendarViewKind, step: 1 | -1): CalendarViewKind | null {

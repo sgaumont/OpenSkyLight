@@ -147,7 +147,8 @@ function WeatherMealsSection({ today }: { today: string }) {
 
 function ChoresSection({ today }: { today: string }) {
   const { data: chores = [] } = useChoresDay(today)
-  const { data: checklists = [] } = useChecklistsDay(today)
+  // the bedtime routine isn't due in the morning (v0.8.200)
+  const checklists = useChecklistsDay(today).data?.filter((c) => c.slot !== 'pm') ?? []
   const { data: people = [] } = usePeople()
   const { data: countdowns = [] } = useCountdowns()
   const due = choresDue(chores, checklists, people)

@@ -106,7 +106,13 @@ export const choreChecklists = sqliteTable('chore_checklists', {
   dueDate: text('due_date'),
   sortOrder: integer('sort_order').notNull().default(0),
   createdAt: text('created_at').notNull(),
-  deletedAt: text('deleted_at')
+  deletedAt: text('deleted_at'),
+  /** a kid's AM / PM routine (v18); null = a plain checklist */
+  slot: text('slot', { enum: ['am', 'pm'] }),
+  /** coins paid when a parent approves it (v18) */
+  coins: integer('coins').notNull().default(0),
+  /** "HH:MM" to be done by (v18), shown on the routine */
+  dueTime: text('due_time')
 })
 
 export const chores = sqliteTable('chores', {
@@ -135,7 +141,9 @@ export const chores = sqliteTable('chores', {
   /** a one-off To do (v17): due every day from due_date until done, then gone */
   untilDone: integer('until_done', { mode: 'boolean' }).notNull().default(false),
   /** when a To do was ticked off (UTC ISO); null while it's still to do */
-  doneAt: text('done_at')
+  doneAt: text('done_at'),
+  /** a routine step's own countdown, in minutes (v18); null = none */
+  timerMinutes: integer('timer_minutes')
 })
 
 export const checklistUnlocks = sqliteTable('checklist_unlocks', {

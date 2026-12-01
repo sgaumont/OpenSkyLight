@@ -18,6 +18,7 @@ import { AgendaView } from './features/calendar/AgendaView'
 import { ChoresView } from './features/chores/ChoresView'
 import { ListsView } from './features/lists/ListsView'
 import { ChatsView } from './features/notes/ChatsView'
+import { RoutinesView } from './features/routines/RoutinesView'
 import { ShopView } from './features/shop/ShopView'
 import { EventEditor } from './features/calendar/EventEditor'
 import { SettingsSheet } from './features/settings/SettingsSheet'
@@ -85,11 +86,13 @@ export default function App() {
           {view === 'agenda' && <AgendaView />}
           {view === 'chores' && <ChoresView />}
           {view === 'chats' && <ChatsView />}
+          {view === 'am' && <RoutinesView slot="am" />}
+          {view === 'pm' && <RoutinesView slot="pm" />}
           {view === 'shop' && <ShopView />}
           {view === 'lists' && <ListsView />}
         </div>
       </main>
-      {view !== 'chores' && view !== 'lists' && view !== 'home' && view !== 'chats' && view !== 'shop' && <Fab />}
+      {view !== 'chores' && view !== 'lists' && view !== 'home' && view !== 'chats' && view !== 'shop' && view !== 'am' && view !== 'pm' && <Fab />}
       <EventEditor />
       <SettingsSheet />
       <OskTray />

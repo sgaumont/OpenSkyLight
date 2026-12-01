@@ -1592,6 +1592,42 @@ function SleepSection() {
   )
 }
 
+/** AM / PM tabs (v0.8.200): weekday switching, and when PM takes over. Routines are set up on the phone. */
+function RoutinesSection() {
+  const { data: settings } = useSettings()
+  const mutation = useSettingsMutation()
+  if (!settings) return null
+  const routines = settings.routines ?? DEFAULT_SETTINGS.routines
+  return (
+    <div data-routines-settings>
+      <FieldLabel>Kids' routines (AM / PM)</FieldLabel>
+      <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
+        <div className="flex items-center gap-3">
+          <span className="flex-1 text-base font-semibold text-ink-soft">
+            On weekdays, open AM the first time the screen wakes in the morning, and switch to PM in the evening.
+          </span>
+          <Toggle
+            checked={routines.autoSwitch}
+            onChange={(autoSwitch) => mutation.mutate({ routines: { ...routines, autoSwitch } })}
+            label="Switch to AM and PM by itself"
+          />
+        </div>
+        {routines.autoSwitch && (
+          <div className="grid grid-cols-2 gap-4">
+            <TimeField
+              label="Switch to PM at"
+              minutes={hhMmToMinutes(routines.pmAt)}
+              timeFormat={settings.timeFormat}
+              onChange={(m) => mutation.mutate({ routines: { ...routines, pmAt: minutesToHhMm(m) } })}
+            />
+          </div>
+        )}
+        <span className="text-sm font-semibold text-ink-faint">Each kid's steps and coins are set up in Family Skyview: Chores → ⚙ Manage → Routines.</span>
+      </div>
+    </div>
+  )
+}
+
 /** "today 3:02 am", "Mon 3:02 am", "Oct 12, 3:02 am" */
 function backupWhen(iso: string): string {
   const t = DateTime.fromISO(iso).setZone(ZONE)
@@ -1723,6 +1759,8 @@ function TextSizeStepper({ value, onChange, label }: { value: number; onChange: 
 
 const TEXT_SIZE_TABS: { view: CalendarViewKind; label: string }[] = [
   { view: 'home', label: 'Home' },
+  { view: 'am', label: 'AM' },
+  { view: 'pm', label: 'PM' },
   { view: 'day', label: 'Day' },
   { view: 'week', label: 'Week' },
   { view: 'month', label: 'Month' },
@@ -1833,6 +1871,7 @@ function GeneralTab() {
       <ClothingSection />
       <ScreensaverSection />
       <SleepSection />
+      <RoutinesSection />
       <CountdownsSection />
       <BackupSection />
       <ParentalLockSection />

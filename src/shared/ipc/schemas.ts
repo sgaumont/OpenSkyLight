@@ -86,7 +86,7 @@ export const occurrenceQuerySchema = z.object({
 })
 
 const textSizePct = z.number().int().min(TEXT_SIZE_MIN).max(TEXT_SIZE_MAX)
-const viewKind = z.enum(['home', 'day', 'week', 'month', 'agenda', 'chores', 'lists', 'chats', 'shop'])
+const viewKind = z.enum(['home', 'day', 'week', 'month', 'agenda', 'chores', 'lists', 'chats', 'shop', 'am', 'pm'])
 
 const homeTileSchema = z.object({
   id: z.string().min(1).max(80),
@@ -161,6 +161,7 @@ export const settingsPatchSchema = z.object({
       theme: z.enum(['light', 'dark', 'auto']).optional(),
       weather: z.object({ lat: z.number(), lon: z.number(), label: z.string() }).nullable().optional(),
       sleep: z.object({ enabled: z.boolean(), start: z.string(), end: z.string() }).optional(),
+      routines: z.object({ autoSwitch: z.boolean(), pmAt: z.string().regex(/^\d{2}:\d{2}$/) }).optional(),
       screensaver: z.object({ folder: z.string().nullable(), idleMinutes: z.number().int().min(1).max(120) }).optional(),
       launchOnStartup: z.boolean().optional(),
       companion: z.object({ enabled: z.boolean(), port: z.number().int().min(1024).max(65535) }).optional(),
@@ -243,7 +244,21 @@ const checklistFields = {
   assignees: assignees.min(1),
   recurrence: recurrenceSchema.nullable(),
   anchorDate: isoDate.optional(),
-  items: z.array(z.object({ id: id.optional(), title: z.string().trim().min(1).max(120) })).min(1).max(20)
+  items: z
+    .array(
+      z.object({
+        id: id.optional(),
+        title: z.string().trim().min(1).max(120),
+        icon: z.string().trim().max(16).nullable().optional(),
+        timerMinutes: z.number().int().min(1).max(60).nullable().optional()
+      })
+    )
+    .min(1)
+    .max(20),
+  // routines (v0.8.200)
+  slot: z.enum(['am', 'pm']).nullable().optional(),
+  coins: z.number().int().min(0).max(999).optional(),
+  dueTime: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional()
 }
 export const checklistCreateSchema = z.object(checklistFields)
 export const checklistUpdateSchema = z.object({ id, ...checklistFields })
