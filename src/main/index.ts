@@ -26,6 +26,7 @@ import { createBackupService } from './backup/backupService'
 import { createNotesService } from './services/notesService'
 import { createCountdownsService } from './services/countdownsService'
 import { createBinService } from './services/binService'
+import { createCallHub } from './calls/callHub'
 import { createTravelService } from './services/travelService'
 import { createNotifyService } from './services/notifyService'
 import { createFcm } from './services/fcmSender'
@@ -163,6 +164,14 @@ if (!gotLock) {
       if (channel === 'push:dataChanged') companion.push((payload as { domain: string }).domain)
     })
 
+    // voice calls (v0.8.214): tablet <-> one phone; the hub relays signals, the audio goes direct
+    const callHub = createCallHub({
+      toKiosk: (signal, phone) => broadcast('push:call', { signal, phone }),
+      toPhone: (phoneId, signal) => companion.pushCall(phoneId, signal),
+      phones: () => companion.phones()
+    })
+    companion.setCallHandler({ onSignal: callHub.fromPhone, onPhoneGone: callHub.phoneGone })
+
     const eventsService = createEventService(db, deviceTz)
     // "Leave by" drive times for upcoming events (Google Routes API)
     const travel = createTravelService({
@@ -216,7 +225,8 @@ if (!gotLock) {
       companion,
       travel,
       notify,
-      bins: createBinService({ db, settings, onChange: () => broadcast('push:dataChanged', { domain: 'bins' }) })
+      bins: createBinService({ db, settings, onChange: () => broadcast('push:dataChanged', { domain: 'bins' }) }),
+      calls: { phones: () => companion.phones(), send: (to, signal) => callHub.fromKiosk(to, signal) }
     }
     channelTable = buildChannelTable(services)
     registerIpcHandlers(services, channelTable)

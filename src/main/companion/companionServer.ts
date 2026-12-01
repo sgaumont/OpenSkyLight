@@ -9,6 +9,8 @@ import type { CompanionTokens } from './companionTokens'
 import { pickLanAddresses } from './lanAddress'
 import { MAX_PHOTO_BYTES } from './photoUpload'
 import { createTailscaleHttps, NO_TAILSCALE, type TailscaleHttps } from './tailscaleHttps'
+import { PHONE_ID_RE, type CallPhone, type CallSignal } from '@shared/calls'
+import { callSignalSchema } from '@shared/ipc/schemas'
 
 const MAX_BODY_BYTES = 64 * 1024
 const AUTH_FAIL_LIMIT = 30 // failures per IP per minute → 429
@@ -62,8 +64,23 @@ export function createCompanionServer(deps: CompanionServerDeps) {
   let boundPort: number | null = null
   let lastError: string | null = null
   const authFails = new Map<string, { count: number; windowStart: number }>()
-  // phones listening on /api/events for "something changed" (instant refresh instead of the 20s poll)
-  const listeners = new Set<ServerResponse>()
+  // phones listening on /api/events for "something changed" (instant refresh instead of the 20s poll);
+  // each says which phone it is (X-Phone-Id / X-Phone-Name, v0.8.214) so a call can reach just that one
+  const listeners = new Map<ServerResponse, CallPhone | null>()
+  let calls: { onSignal: (phone: CallPhone, s: CallSignal) => void; onPhoneGone: (id: string) => void } | null = null
+
+  /** The phone an /api/events or /api/call request comes from, or null (an older app sends none). */
+  function phoneOf(req: IncomingMessage): CallPhone | null {
+    const id = String(req.headers['x-phone-id'] ?? '')
+    if (!PHONE_ID_RE.test(id)) return null
+    let name = 'Phone'
+    try {
+      name = decodeURIComponent(String(req.headers['x-phone-name'] ?? '')).trim().slice(0, 40) || 'Phone'
+    } catch {
+      // a badly encoded name: keep "Phone"
+    }
+    return { id, name }
+  }
   let heartbeat: NodeJS.Timeout | null = null
 
   function rateLimited(ip: string): boolean {
@@ -256,13 +273,15 @@ export function createCompanionServer(deps: CompanionServerDeps) {
       'X-Accel-Buffering': 'no'
     })
     res.write(': connected\n\n')
-    listeners.add(res)
+    const phone = phoneOf(req)
+    listeners.set(res, phone)
     // a comment every 25s keeps phones and Wi-Fi/Tailscale paths from dropping an idle stream
     heartbeat ??= setInterval(() => {
-      for (const l of listeners) l.write(': ping\n\n')
+      for (const l of listeners.keys()) l.write(': ping\n\n')
     }, 25_000)
     req.on('close', () => {
       listeners.delete(res)
+      if (phone) calls?.onPhoneGone(phone.id)
       if (listeners.size === 0 && heartbeat) {
         clearInterval(heartbeat)
         heartbeat = null
@@ -303,7 +322,46 @@ export function createCompanionServer(deps: CompanionServerDeps) {
   /** Tell every listening phone that a data domain changed (they refetch). */
   function push(domain: string): void {
     const line = `data: ${JSON.stringify({ domain })}\n\n`
-    for (const l of listeners) l.write(line)
+    for (const l of listeners.keys()) l.write(line)
+  }
+
+  /** A call signal for one phone's open app; false when that phone isn't listening. */
+  function pushCall(phoneId: string, signal: CallSignal): boolean {
+    const line = `data: ${JSON.stringify({ call: signal })}\n\n`
+    let sent = false
+    for (const [res, phone] of listeners) {
+      if (phone?.id !== phoneId) continue
+      res.write(line)
+      sent = true
+    }
+    return sent
+  }
+
+  /** The phones with the app open now (one entry per phone, newest name). */
+  function phones(): CallPhone[] {
+    const byId = new Map<string, CallPhone>()
+    for (const phone of listeners.values()) if (phone) byId.set(phone.id, phone)
+    return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name))
+  }
+
+  /** POST /api/call: a phone's call signal (invite / accept / decline / end). */
+  async function handleCall(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (!authorize(req, res)) return
+    const phone = phoneOf(req)
+    const raw = await readBody(req)
+    let parsed: unknown = null
+    try {
+      parsed = raw ? JSON.parse(raw) : null
+    } catch {
+      parsed = null
+    }
+    const signal = callSignalSchema.safeParse(parsed)
+    if (!phone || !signal.success || !calls) {
+      sendJson(res, 400, { ok: false, error: { code: 'INVALID', message: 'Not a call signal' } })
+      return
+    }
+    calls.onSignal(phone, signal.data)
+    sendJson(res, 200, { ok: true, data: null })
   }
 
   function onRequest(req: IncomingMessage, res: ServerResponse): void {
@@ -316,7 +374,7 @@ export function createCompanionServer(deps: CompanionServerDeps) {
       if (req.method === 'OPTIONS') {
         res.writeHead(204, {
           'Access-Control-Allow-Methods': 'GET, POST, DELETE',
-          'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+          'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Phone-Id, X-Phone-Name',
           'Access-Control-Max-Age': '600'
         })
         res.end()
@@ -329,6 +387,10 @@ export function createCompanionServer(deps: CompanionServerDeps) {
     }
     if (url === '/api/events' && req.method === 'GET') {
       handleEvents(req, res)
+      return
+    }
+    if (url === '/api/call' && req.method === 'POST') {
+      void handleCall(req, res)
       return
     }
     if (url === '/api/health' && req.method === 'GET') {
@@ -393,7 +455,7 @@ export function createCompanionServer(deps: CompanionServerDeps) {
   }
 
   function stop(): void {
-    for (const l of listeners) l.end()
+    for (const l of listeners.keys()) l.end()
     listeners.clear()
     if (heartbeat) clearInterval(heartbeat)
     heartbeat = null
@@ -452,7 +514,22 @@ export function createCompanionServer(deps: CompanionServerDeps) {
     deps.tokens.revokeAll()
   }
 
-  return { applySettings, getStatus, secure, issueToken, unpairAll, push, stop, shutdown: stop }
+  return {
+    applySettings,
+    getStatus,
+    secure,
+    issueToken,
+    unpairAll,
+    push,
+    pushCall,
+    phones,
+    /** who handles the phones' call signals (the call hub, wired in index.ts) */
+    setCallHandler(h: typeof calls): void {
+      calls = h
+    },
+    stop,
+    shutdown: stop
+  }
 }
 
 export type CompanionServer = ReturnType<typeof createCompanionServer>

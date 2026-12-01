@@ -21,6 +21,7 @@ import { ChatsView } from './features/notes/ChatsView'
 import { RoutinesView } from './features/routines/RoutinesView'
 import { BinBanner } from './features/bins/Bins'
 import { SummaryButton } from './features/kiosk/SummaryButton'
+import { CallOverlay } from './features/calls/Calls'
 import { ShopView } from './features/shop/ShopView'
 import { EventEditor } from './features/calendar/EventEditor'
 import { SettingsSheet } from './features/settings/SettingsSheet'
@@ -99,6 +100,8 @@ export default function App() {
       {view !== 'chores' && view !== 'lists' && view !== 'home' && view !== 'chats' && view !== 'shop' && view !== 'am' && view !== 'pm' && <Fab />}
       {/* ☀️ / 🌙 bottom-left: brings back the morning or evening summary in its hours (v0.8.213) */}
       <SummaryButton />
+      {/* voice calls with the phones (v0.8.214): over everything, the sleep screen too */}
+      <CallOverlay />
       <EventEditor />
       <SettingsSheet />
       <OskTray />

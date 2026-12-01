@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { getToken } from './client'
 import { forgetCurrentBase, kioskFetch } from './base'
+import { phoneCalls, phoneHeaders, TABLET } from './calls'
 
 /** Retry delay after the stream drops (kiosk restarting, Wi-Fi ↔ Tailscale hand-off). */
 const RETRY_MS = 3000
@@ -29,7 +30,8 @@ export function useLiveUpdates(enabled: boolean): void {
         ctrl = new AbortController()
         try {
           const res = await kioskFetch('/api/events', {
-            headers: { Authorization: `Bearer ${getToken() ?? ''}` },
+            // which phone this is, so the tablet can call it (v0.8.214)
+            headers: { Authorization: `Bearer ${getToken() ?? ''}`, ...phoneHeaders() },
             signal: ctrl.signal,
             cache: 'no-store'
           })
@@ -48,7 +50,21 @@ export function useLiveUpdates(enabled: boolean): void {
             while ((end = buf.indexOf('\n\n')) >= 0) {
               const block = buf.slice(0, end)
               buf = buf.slice(end + 2)
-              if (block.split('\n').some((line) => line.startsWith('data:'))) refresh()
+              const data = block
+                .split('\n')
+                .filter((line) => line.startsWith('data:'))
+                .map((line) => line.slice(5).trim())
+                .join('')
+              if (!data) continue
+              // a call signal from the tablet goes to the call screen; anything else means "refetch"
+              let call: unknown = null
+              try {
+                call = (JSON.parse(data) as { call?: unknown }).call ?? null
+              } catch {
+                call = null
+              }
+              if (call) void phoneCalls.receive(call as Parameters<typeof phoneCalls.receive>[0], TABLET)
+              else refresh()
             }
           }
         } catch {

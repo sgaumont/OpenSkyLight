@@ -1,3 +1,4 @@
+import { CALL_RING_MS, CALL_TIMEOUT_MS } from '@shared/calls'
 /**
  * A gentle repeating chime via the Web Audio API — no bundled sound file. Each loop is
  * reference-counted, so several ringing timers share one; loops share the audio context.
@@ -79,3 +80,11 @@ export const NOTE_CHIME_MS = 6_000
 const noteChime = chimeLoop(NOTE_CHIME_MS, 1.2, CHAT_RINGS)
 export const startNoteChime = noteChime.start
 export const stopNoteChime = noteChime.stop
+
+/**
+ * An incoming voice call (v0.8.214, user's rule): rings every 3 s for up to 30 s; the call hub ends an
+ * unanswered call then ("No answer"), which stops it.
+ */
+const callRing = chimeLoop(CALL_RING_MS, 1.2, Math.ceil(CALL_TIMEOUT_MS / CALL_RING_MS))
+export const startCallRing = callRing.start
+export const stopCallRing = callRing.stop

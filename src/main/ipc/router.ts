@@ -31,6 +31,7 @@ import type { CompanionServer } from '../companion/companionServer'
 import type { TravelService } from '../services/travelService'
 import type { NotifyService } from '../services/notifyService'
 import type { BinService } from '../services/binService'
+import type { CallPhone, CallSignal } from '@shared/calls'
 
 export interface Services {
   settings: SettingsService
@@ -59,6 +60,8 @@ export interface Services {
   travel: TravelService
   notify: NotifyService
   bins: BinService
+  /** voice calls (v0.8.214) */
+  calls: { phones: () => CallPhone[]; send: (to: string, signal: CallSignal) => void }
 }
 
 /**
@@ -378,6 +381,8 @@ export function buildChannelTable(services: Services): ChannelTable {
 
   handle('meals:getRange', s.mealsRangeSchema, (req) => services.meals.getRange(req.start, req.end))
   handle('meals:set', s.mealSetSchema, (req) => services.meals.set(req.date, req.slot, req.text))
+  handle('call:phones', null, () => services.calls.phones())
+  handle('call:send', s.callSendSchema, (req) => services.calls.send(req.to, req.signal))
   handle('bins:status', null, () => services.bins.status())
   handle('bins:takenOut', s.binTakenOutSchema, (req) => services.bins.takenOut(req.date, req.personId))
   handle('bins:setUrl', s.binUrlSchema, (req) => services.bins.setUrl(req.url))

@@ -5,6 +5,7 @@ import { BigButton } from '../../components/ui'
 import { OskInput, useOskHeight } from '../../components/Osk'
 import { ZONE } from '../../stores/uiStore'
 import { Bubble, QUICK_REPLIES } from './NoteOverlay'
+import { CallPhoneButton } from '../calls/Calls'
 
 const MAX_LENGTH = 280
 
@@ -38,6 +39,10 @@ export function ChatsView() {
   }
   return (
     <div className="flex h-full flex-col px-5 pb-4" style={osk ? { paddingBottom: osk + 12 } : undefined} data-chats-view>
+      {/* voice calls (v0.8.214): pick a phone with the app open */}
+      <div className="mb-3 flex justify-end">
+        <CallPhoneButton />
+      </div>
       <div className="min-h-0 flex-1 overflow-y-auto rounded-3xl bg-card px-6 py-5 shadow-card">
         {messages.length === 0 ? (
           <p className="py-16 text-center text-xl font-bold text-ink-faint">No messages yet — say hi to the phones below</p>

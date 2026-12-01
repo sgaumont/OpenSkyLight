@@ -21,6 +21,7 @@ const ALLOWED_INVOKE_PREFIXES = [
   'chat:',
   'countdowns:',
   'bins:',
+  'call:',
   'travel:',
   'screensaver:',
   'backup:',

@@ -70,4 +70,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- updating itself from the APK the tablet hands out (Android asks the user once) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- voice calls with the tablet (v0.8.214): the microphone, and routing the call audio -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 </manifest>

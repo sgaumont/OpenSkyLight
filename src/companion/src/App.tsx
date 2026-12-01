@@ -20,6 +20,7 @@ import { NotificationsSheet } from './pages/NotificationsSheet'
 import { forgetNativePush, startNativePush } from './api/push'
 import { startShareReceiver } from './api/share'
 import { UpdateBanner } from './components/UpdateBanner'
+import { CallScreen, CallTabletButton } from './components/CallScreen'
 
 // Today first (OPE-25, v0.8.195): sign-offs, the next events, dinner and countdowns
 type TabId = 'today' | 'lists' | 'meals' | 'chores' | 'photos' | 'notes'
@@ -178,6 +179,8 @@ export default function App() {
         </span>
         {/* Android app: a newer version is on the tablet (a small chip, not a card) */}
         <UpdateBanner />
+        {/* voice call to the tablet (v0.8.214) */}
+        <CallTabletButton />
         <button
           type="button"
           onClick={() => setNotifications(true)}
@@ -188,6 +191,7 @@ export default function App() {
         </button>
       </header>
       {notifications && <NotificationsSheet onClose={() => setNotifications(false)} />}
+      <CallScreen />
       {/* the kids' running timers, one slim line each on every tab; tap one to change it */}
       <TimersStrip />
 

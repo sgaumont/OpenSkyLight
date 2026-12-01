@@ -963,6 +963,24 @@ Add unit tests where sensible.
   (`summaryWindow`, ignores dismissal), tap = `showSummaryNow(kind)` (forced summary, doesn't count as dismissal).
   Settings → Photo screensaver: a second row "Evening summary: shows by itself from … until …" + Show evening summary.
   Check script verify-evening.mjs (11 checks).
+- v0.8.214: **voice calls, step 1** (tablet ⇄ one phone, phone's app OPEN; no phone-to-phone, user's choice). WebRTC audio
+  direct between the two (no STUN/TURN: home Wi-Fi or Tailscale), non-trickle (invite = whole offer, accept = whole answer).
+  Signals (shared/calls.ts `CallSignal` invite|accept|decline|end{reason}) go through main's `calls/callHub.ts`: one call
+  at a time (second caller = busy), relays, ends an unanswered call after `CALL_TIMEOUT_MS` 30 s as 'no-answer' to both
+  (line free at once), a phone whose stream closes while ringing = 'unavailable'. Phone side: each phone sends
+  `X-Phone-Id` (random, localStorage `osl.phoneId`) + `X-Phone-Name` on /api/events; companionServer keeps a
+  Map<res, CallPhone>, `phones()`, `pushCall(id, signal)` (`data: {"call":…}`), and POST /api/call (zod
+  `callSignalSchema`). Tablet: IPC `call:phones` / `call:send`, push `push:call`, prefix 'call:' (contract + preload).
+  Shared client logic lives in the PHONE app: companion lib/callPeer.ts (mic, RTCPeerConnection, `data-call-link` on
+  <html> = connection state) + lib/callStore.ts (zustand vanilla store: idle/outgoing/incoming/connecting/active +
+  `ended` text); the tablet imports it by relative path (src/shared has no DOM types). Ring: every 3 s (`CALL_RING_MS`)
+  until answered or the 30 s timeout (tablet `startCallRing` in lib/alarm.ts; phone WebAudio tone + vibrate). Tablet UI
+  features/calls/Calls.tsx: `CallOverlay` (z-[95], over the screensaver and sleep screen too) and Chat → "Call a phone"
+  picker (phones with the app open). Phone: header 📞 `CallTabletButton` + full-screen `CallScreen` (Android back
+  declines / hangs up). Android manifest: RECORD_AUDIO + MODIFY_AUDIO_SETTINGS (Capacitor asks at the first call).
+  The browser web app needs a secure origin (Tailscale https) for the mic. Not yet: ringing a phone whose app is closed
+  (step 2, FCM call notification) and staying on the call with the screen off (step 3, a foreground service).
+  Check script verify-calls.mjs (19 checks; Chromium --use-fake-device-for-media-stream).
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",
