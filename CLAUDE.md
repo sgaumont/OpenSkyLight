@@ -1120,8 +1120,8 @@ Add unit tests where sensible.
   voice for 2+, `room.add` refuses in a video call, Add buttons hidden in video calls. Checks: tests callRoom.test.ts +
   callHub group cases; scratchpad verify-group.mjs (29: tablet + 3 phone web apps in their own Electron partitions =
   separate phone ids; with tablet + Mom muted Dad hears exactly 0 — his own mic is not sent back) + verify-quality 17/17.
-- v0.8.222: "Call a phone" picker simplified (user): **Everyone** row on top (🎥 greyed with "Video for everyone is coming
-  next" until group video lands — `data-call-everyone-video` disabled; 📞 `data-call-everyone-voice`), then each phone =
+- v0.8.222: "Call a phone" picker simplified (user): **Everyone** row on top (just the word, no names — user; 🎥 greyed
+  until group video lands — `data-call-everyone-video` disabled; 📞 `data-call-everyone-voice`), then each phone =
   name + 🎥 + 📞. No tick boxes / picked bar any more (a group grows with Add someone). verify-group.mjs 30/30 (now: Dad
   one-to-one → tablet adds Mom → …, and Everyone at the end; call:phones lists phones by name).
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an

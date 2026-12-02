@@ -523,11 +523,7 @@ export function CallPhoneButton() {
           )}
           {phones.length > 1 && (
             <div className="flex min-h-[92px] items-center gap-4 rounded-[18px] bg-sun-soft py-2.5 pr-3.5 pl-6" data-call-everyone>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-[26px] font-extrabold">Everyone</span>
-                <span className="text-lg font-bold text-ink-soft">{namesList(everyone.map((p) => p.name))}</span>
-                <span className="text-base font-bold text-ink-soft">Video for everyone is coming next</span>
-              </span>
+              <span className="min-w-0 flex-1 text-[26px] font-extrabold">Everyone</span>
               <PickButton label="Video call everyone" onClick={() => start(everyone, true)} data={{ 'data-call-everyone-video': '' }} disabled>
                 <CameraGlyph size={34} />
               </PickButton>
