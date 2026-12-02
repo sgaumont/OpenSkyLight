@@ -113,4 +113,32 @@ export interface CallQualityReport {
   /** windows that had a glitch (all of them; `glitches` keeps the last 60) */
   glitchCount: number
   glitches: CallQualityGlitch[]
+  /** the Android app only (v0.8.218): how Android runs the call's sound, read a few seconds in */
+  device?: PhoneAudio
+}
+
+/**
+ * How Android runs a call's sound on the phone (v0.8.218), from the app's native side. The WebView
+ * either uses Chrome's own echo canceller (then `echo` above has numbers) or hands the job to the
+ * phone (`aecAvailable`: the mic opens as VOICE_COMMUNICATION with the phone's canceller attached,
+ * which only works with the audio in IN_COMMUNICATION mode and the call played as voice).
+ */
+export interface PhoneAudio {
+  /** e.g. "samsung SM-S911W" */
+  model: string
+  /** Android API level */
+  sdk: number
+  /** the WebView's version (Chrome's) */
+  webview: string
+  /** AudioManager mode: NORMAL, IN_COMMUNICATION, IN_CALL, RINGTONE… */
+  mode: string
+  /** where call sound goes: SPEAKER, EARPIECE, BLUETOOTH, WIRED… ("" = Android didn't say) */
+  route: string
+  speakerphone: boolean
+  /** the phone offers a built-in echo canceller (Chrome then uses it instead of its own) */
+  aecAvailable: boolean
+  /** the app's open microphones: source (VOICE_COMMUNICATION / CAMCORDER / MIC…) and the effects on them */
+  mics: { source: string; effects: string[]; silenced: boolean }[]
+  /** what's playing on the phone right now, as usages (VOICE_COMMUNICATION, MEDIA…) */
+  players: string[]
 }

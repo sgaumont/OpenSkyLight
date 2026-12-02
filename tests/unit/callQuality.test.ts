@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { QualityMeter } from '../../src/shared/callQuality'
-import { createCallQualityLog } from '../../src/main/calls/callQuality'
+import { createCallQualityLog, deviceLine } from '../../src/main/calls/callQuality'
 import { callQualitySchema } from '../../src/shared/ipc/schemas'
-import type { CallQualityReport } from '../../src/shared/calls'
+import type { CallQualityReport, PhoneAudio } from '../../src/shared/calls'
 
 /** A Chromium-like getStats() snapshot of a video call; counters are cumulative, like the real ones. */
 function snapshot(o: {
@@ -139,7 +139,34 @@ describe('call quality meter (v0.8.217)', () => {
     expect(callQualitySchema.safeParse({ ...report, seconds: -1 }).success).toBe(false)
     expect(callQualitySchema.safeParse({ ...report, glitches: Array(61).fill(report.glitches[0]) }).success).toBe(false)
   })
+
+  it("the phone app's sound setup rides along, bounded (v0.8.218)", () => {
+    const m = new QualityMeter('abcd1234', true)
+    m.add(snapshot({ packets: 0 }), 0)
+    const report = { ...m.report(true), side: 'phone' as const, device: PHONE }
+    const parsed = callQualitySchema.safeParse(report)
+    expect(parsed.success).toBe(true)
+    expect(parsed.success && parsed.data.device).toEqual(PHONE)
+    expect(callQualitySchema.safeParse({ ...report, device: { ...PHONE, model: 'x'.repeat(81) } }).success).toBe(false)
+    expect(callQualitySchema.safeParse({ ...report, device: { ...PHONE, players: Array(13).fill('MEDIA') } }).success).toBe(false)
+    expect(callQualitySchema.safeParse({ ...report, device: { ...PHONE, mics: [{ source: 'MIC', effects: Array(9).fill('NS'), silenced: false }] } }).success).toBe(false)
+    expect(deviceLine(PHONE)).toBe(
+      'Google Pixel 8 sdk=35 webview=142.0.7444.51 mode=IN_COMMUNICATION route=SPEAKER aec=yes mic=VOICE_COMMUNICATION[AEC (Acoustic Echo Canceler)+NS] play=VOICE_COMMUNICATION,MEDIA'
+    )
+  })
 })
+
+const PHONE: PhoneAudio = {
+  model: 'Google Pixel 8',
+  sdk: 35,
+  webview: '142.0.7444.51',
+  mode: 'IN_COMMUNICATION',
+  route: 'SPEAKER',
+  speakerphone: false,
+  aecAvailable: true,
+  mics: [{ source: 'VOICE_COMMUNICATION', effects: ['AEC (Acoustic Echo Canceler)', 'NS'], silenced: false }],
+  players: ['VOICE_COMMUNICATION', 'MEDIA']
+}
 
 describe('call quality log (v0.8.217)', () => {
   const report = (sid: string, side: 'tablet' | 'phone', seconds: number): CallQualityReport => ({

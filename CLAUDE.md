@@ -1053,6 +1053,25 @@ Add unit tests where sensible.
   logged) → **`GET /api/call-quality`** on the companion port, no token like /api/health (numbers and times only):
   `curl http://<tablet>:8420/api/call-quality`. When the tablet hangs up, the phone's last report is its 10 s one.
   Check script verify-quality.mjs (17 checks, tablet + phone web app, fake devices) + verify-red.mjs.
+- v0.8.218: **the phone kept ringing through a call** (user: "keeps ringing in the background after the call is
+  accepted", tablet → phone). Answer tapped on the notification before the invite reached the app (cold start /
+  frozen app) makes nativeCall.ts's store subscriber answer INSIDE callStore's `set(incoming)`; `receive` then called
+  `transport.ring.start()` and the app's WebAudio ring looped every 3 s until hang-up (the phone's mic sent it to the
+  tablet too). `receive` now starts the ring only if the view is still that incoming call. `phoneRing().stop()` also
+  closes its AudioContext (it held a media-usage output open through the call and after). **Echo** (user hears
+  their own voice back from the tablet speaker in video calls): the 0.8.217 reports showed the phone's mic sending the
+  tablet's voice back (phone mic avg ≈ 0.2 in an empty room) and the phone's `echo` null — Chromium uses the phone's
+  BUILT-IN echo canceller when `AcousticEchoCanceler.isAvailable()` (then IN_COMMUNICATION mode; only outputs opened
+  after that play as VOICE_COMMUNICATION) and skips its own AEC3; the emulator has none, so it runs AEC3 (echo stats
+  present, NORMAL mode, CAMCORDER mic, MEDIA playback) and can't show the real phone's path. Diagnostics for the next
+  real call: plugin `FamilySkyviewCall.audioState()` (call/CallAudioState.java: model, sdk, WebView version, audio
+  mode, communication route, speakerphone, aecAvailable, the app's mics = source + effects on them (API 29+), playing
+  usages with counts) → companion `setDeviceAudioProbe` (callStats.ts, read at the 3rd sample = 6 s in) → report
+  `device?: PhoneAudio` (shared/calls.ts; zod bounded) → main logs it on final reports (`deviceLine`). Checks:
+  emulator scratchpad verify-ring-after-answer.mjs (answer intent before the invite, call id pinned by stubbing
+  Math.random/Date.now in the tablet: ring oscillators 4 → 16 before, 0 after) + verify-ring-normal.mjs (rings while
+  incoming, quiet after Answer) + verify-quality.mjs (17). The echo itself is NOT fixed yet: read
+  `/api/call-quality` → phone `device` after a real call.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

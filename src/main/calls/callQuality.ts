@@ -1,4 +1,10 @@
-import type { CallQualityReport } from '@shared/calls'
+import type { CallQualityReport, PhoneAudio } from '@shared/calls'
+
+/** the phone's sound setup in one line (v0.8.218): "Pixel 8 mode=IN_COMMUNICATION aec=yes mic=VOICE_COMMUNICATION[AEC+NS] play=VOICE_COMMUNICATION" */
+export function deviceLine(d: PhoneAudio): string {
+  const mics = d.mics.map((m) => `${m.source}[${m.effects.join('+')}]${m.silenced ? '(silenced)' : ''}`).join(',')
+  return `${d.model} sdk=${d.sdk} webview=${d.webview} mode=${d.mode} route=${d.route || '?'}${d.speakerphone ? '+speakerphone' : ''} aec=${d.aecAvailable ? 'yes' : 'no'} mic=${mics || 'none'} play=${d.players.join(',') || 'none'}`
+}
 
 /** How many reports are kept (both ends of the last few calls). */
 export const CALL_QUALITY_KEEP = 12
@@ -20,7 +26,8 @@ export function createCallQualityLog(keep = CALL_QUALITY_KEEP) {
         const a = r.audioIn
         console.log(
           `[calls] quality ${r.side} ${r.video ? 'video' : 'voice'} ${r.seconds}s codec=${r.codec || '?'} lost=${a.lost}/${a.packets} ` +
-            `concealed=${a.concealedMs}ms playout=${a.playoutMs}ms glitches=${r.glitchCount} rtt=${r.rttMs.avg}ms`
+            `concealed=${a.concealedMs}ms playout=${a.playoutMs}ms glitches=${r.glitchCount} rtt=${r.rttMs.avg}ms` +
+            (r.device ? ` | ${deviceLine(r.device)}` : '')
         )
       }
     },

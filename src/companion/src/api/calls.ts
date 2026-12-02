@@ -87,6 +87,10 @@ function phoneRing(): { start: () => void; stop: () => void } {
       if (loop) clearInterval(loop)
       loop = null
       navigator.vibrate?.(0)
+      // v0.8.218: let go of the sound output too (it stayed open, as a media stream, through the
+      // call and after it), and a tone still sounding stops at once
+      void ctx?.close().catch(() => undefined)
+      ctx = null
     }
   }
 }

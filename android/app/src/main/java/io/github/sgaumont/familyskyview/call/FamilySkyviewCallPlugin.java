@@ -26,6 +26,7 @@ import io.github.sgaumont.familyskyview.MainActivity;
  *   end()                  the call is over: stop everything, the app stops showing over the lock screen
  *   fullScreenAllowed() → { allowed }   Android 14+: may the incoming call cover the lock screen?
  *   openFullScreenSettings()            the system page to allow it
+ *   audioState() → PhoneAudio           how Android runs the call's sound (call-quality report)
  * Events:
  *   'callAction' { action: 'answer'|'show'|'decline'|'hangup', id }   from the notification / its screen;
  *                kept until a listener takes it, so a cold start (app opened by Answer) still gets it
@@ -126,6 +127,12 @@ public class FamilySkyviewCallPlugin extends Plugin {
         JSObject o = new JSObject();
         o.put("allowed", allowed);
         call.resolve(o);
+    }
+
+    /** How Android runs the call's sound right now (v0.8.218): see CallAudioState. */
+    @PluginMethod
+    public void audioState(PluginCall call) {
+        call.resolve(CallAudioState.read(getContext()));
     }
 
     @PluginMethod

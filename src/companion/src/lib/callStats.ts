@@ -1,4 +1,5 @@
 import { QualityMeter, type CallQuality, type Stat } from '@shared/callQuality'
+import type { PhoneAudio } from '@shared/calls'
 
 /**
  * Call quality during a call (v0.8.217), for callPeer.ts (phone app + tablet): samples getStats()
@@ -22,6 +23,18 @@ export function takeRemoteQuality(m: { q?: unknown }): void {
   if (q && typeof q === 'object' && typeof q.sid === 'string') qualitySink?.(q, 'other')
 }
 
+/**
+ * The Android app's look at how the phone runs the call's sound (v0.8.218, nativeCall.ts sets it):
+ * read once a few seconds into each call and sent with every report after that.
+ */
+export type DeviceAudioProbe = () => Promise<PhoneAudio | null>
+let deviceProbe: DeviceAudioProbe | null = null
+export function setDeviceAudioProbe(probe: DeviceAudioProbe | null): void {
+  deviceProbe = probe
+}
+/** the probe runs at this sample (6 s in: the mic and the speaker are both going by then) */
+const PROBE_AT_SAMPLE = 3
+
 const sessionId = (): string => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)
 
 /**
@@ -34,7 +47,9 @@ export function watchQuality(pc: RTCPeerConnection, video: boolean, send: (msg: 
   let timer: ReturnType<typeof setInterval> | null = null
   let samples = 0
   let stopped = false
-  const share = (q: CallQuality): void => {
+  let device: PhoneAudio | null = null
+  const share = (report: CallQuality): void => {
+    const q: CallQuality = device ? { ...report, device } : report
     qualitySink?.(q, 'here')
     try {
       send(JSON.stringify({ q }))
@@ -51,6 +66,10 @@ export function watchQuality(pc: RTCPeerConnection, video: boolean, send: (msg: 
       const sendCodec = audio?.getParameters().codecs?.[0]?.mimeType
       meter.add(stats.values() as Iterable<Stat>, Date.now(), sendCodec)
       samples += 1
+      if (samples === PROBE_AT_SAMPLE && deviceProbe) {
+        device = await deviceProbe().catch(() => null)
+        if (stopped) return
+      }
       if (samples % REPORT_EVERY === 0) share(meter.report(false))
     } catch {
       // the connection closed mid-read

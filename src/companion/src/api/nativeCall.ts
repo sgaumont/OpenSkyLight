@@ -1,4 +1,6 @@
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+import type { PhoneAudio } from '@shared/calls'
+import { setDeviceAudioProbe } from '../lib/callStats'
 import type { CallView } from '../lib/callStore'
 import { isNativeApp, mirrorToNative } from './base'
 import { NativePush } from './nativePush'
@@ -17,6 +19,8 @@ interface FamilySkyviewCall {
   ongoing(o: { id: string; from: string }): Promise<void>
   end(): Promise<void>
   fullScreenAllowed(): Promise<{ allowed: boolean }>
+  /** how Android runs the call's sound right now (v0.8.218, for the call-quality report) */
+  audioState(): Promise<PhoneAudio>
   openFullScreenSettings(): Promise<void>
   addListener(
     event: 'callAction',
@@ -56,6 +60,9 @@ export function startNativeCalls(): Promise<void> {
 function begin(): Promise<void> {
   // the notification's Decline (app closed) posts as this phone
   mirrorToNative('osl.phoneId', getPhoneId())
+
+  // the call-quality report says how the phone runs the call's sound (echo cancelling, v0.8.218)
+  setDeviceAudioProbe(() => NativeCall.audioState())
 
   // Answer tapped on the ringing notification: answer as soon as the invite is here (a cold start
   // gets it a moment later, when the event stream connects)

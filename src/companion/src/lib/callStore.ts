@@ -146,7 +146,11 @@ export function createCallStore(transport: CallTransport) {
           return
         }
         set({ kind: 'incoming', id: signal.id, party, offer: signal.sdp, video: !!signal.video })
-        transport.ring.start()
+        // v0.8.218: it may be answered already: Answer tapped on the phone's notification before the
+        // invite got here answers inside that set() (the native glue's subscriber), and a ring
+        // started now would go on for the whole call
+        const now = store.getState().view
+        if (now.kind === 'incoming' && now.id === signal.id) transport.ring.start()
         return
       }
       if (v.kind === 'idle' || v.id !== signal.id) return
