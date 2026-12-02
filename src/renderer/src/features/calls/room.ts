@@ -1,10 +1,11 @@
 import { createStore } from 'zustand/vanilla'
 import { HOME_MEMBER_ID, MAX_ROOM_PHONES, type CallPhone, type CallPhoneEntry, type CallSignal } from '@shared/calls'
-import { addablePhones, mixPlan, roomInfoFor, type RoomLeg } from '@shared/callRoom'
+import { addablePhones, mixPlan, roomInfoFor, videoTilesFor, type RoomLeg } from '@shared/callRoom'
 import { ipcInvoke } from '../../api/client'
 import { startCallRing, stopCallRing } from '../../lib/alarm'
 // one leg per phone is the same call logic the phone app uses (one copy, in the companion's lib)
 import { createCallStore, type CallController, type CallState, type CallView } from '../../../../companion/src/lib/callStore'
+import { createCompositor, type CompositeScene, type Compositor } from './compositor'
 
 /**
  * The tablet's call (v0.8.221): a room of up to MAX_ROOM_PHONES legs, one per phone, each an
@@ -13,6 +14,8 @@ import { createCallStore, type CallController, type CallState, type CallView } f
  * other phones, never its own voice (mix-minus), so every phone keeps its one connection and its
  * own echo canceller; the tablet plays every phone through each leg's own <audio>. Every phone is
  * told who's on the call over its "ctl" channel ({ room }), and can ask to add someone ({ add }).
+ * Group video (v0.8.223): the same idea for pictures — each phone is sent a drawing of everyone
+ * else (compositor.ts) instead of the tablet's camera.
  */
 
 export interface RoomLegView {
@@ -29,6 +32,8 @@ export interface RoomState {
   video: boolean
   /** we muted ourselves (the whole room hears nothing from the tablet) */
   muted: boolean
+  /** video calls (v0.8.223): our camera is on (every leg follows it) */
+  camera: boolean
   /** member ids talking right now (HOME_MEMBER_ID and phone ids; group calls only) */
   talking: string[]
   /** when the first leg connected */
@@ -138,6 +143,7 @@ export function createRoom() {
     legs: [],
     video: false,
     muted: false,
+    camera: true,
     talking: [],
     since: null,
     ended: null,
@@ -146,6 +152,9 @@ export function createRoom() {
   }))
   const legs = new Map<string, Leg>()
   let mixer: Mixer | null = null
+  let compositor: Compositor | null = null
+  /** the group picture each leg was last given (so it isn't swapped in again on every change) */
+  const sentVideo = new Map<string, MediaStreamTrack>()
   let ticker: ReturnType<typeof setInterval> | null = null
   let lastTalk = new Map<string, number>()
   let phonesAt = 0
@@ -227,6 +236,65 @@ export function createRoom() {
     }
   }
 
+  /** the tablet's own camera (any leg's: they all capture the same one) */
+  function homeCamera(): MediaStreamTrack | null {
+    for (const l of legs.values()) {
+      const t = l.ctl.store.getState().media?.local?.getVideoTracks()[0]
+      if (t && t.readyState === 'live') return t
+    }
+    return null
+  }
+
+  /** a leg that's on the call and has its media (it can be sent a picture) */
+  const sendable = (l: Leg): boolean => viewOf(l).kind === 'active' && !!l.ctl.store.getState().media
+
+  /** what the compositor draws now: every camera, and who each connected phone sees */
+  function scene(): CompositeScene {
+    const s = store.getState()
+    const pictures = new Map<string, MediaStreamTrack>()
+    const cameras = new Map<string, boolean>()
+    for (const l of legs.values()) {
+      const media = l.ctl.store.getState().media
+      const track = media?.remote.getVideoTracks()[0]
+      if (viewOf(l).kind !== 'active' || !media || !track) continue
+      pictures.set(l.phone.id, track)
+      cameras.set(l.phone.id, media.remoteCamera)
+    }
+    const home = homeCamera()
+    if (home) pictures.set(HOME_MEMBER_ID, home)
+    const rl = roomLegs()
+    const talking = new Set(s.talking)
+    const recipients = [...legs.values()]
+      .filter(sendable)
+      .map((l) => ({ id: l.phone.id, tiles: videoTilesFor(l.phone.id, rl, { muted: s.muted, camera: s.camera }, talking, cameras) }))
+    return { pictures, recipients }
+  }
+
+  /**
+   * Group video (v0.8.223): with two or more phones on a video call (ringing ones count: they show
+   * as "Ringing…"), every connected phone is sent its drawing of everyone else instead of the
+   * tablet's camera; back to one phone, the camera again.
+   */
+  function recompose(): void {
+    const ready = [...legs.values()].filter(sendable)
+    if (store.getState().video && legs.size >= 2 && ready.length > 0) {
+      compositor ??= createCompositor(scene)
+      compositor.refresh()
+      for (const l of ready) {
+        const track = compositor.trackFor(l.phone.id)
+        if (!track || sentVideo.get(l.phone.id) === track) continue
+        sentVideo.set(l.phone.id, track)
+        void l.ctl.sendVideo(track)
+      }
+      for (const id of sentVideo.keys()) if (!legs.has(id)) sentVideo.delete(id)
+    } else if (compositor) {
+      for (const l of legs.values()) if (sentVideo.has(l.phone.id)) void l.ctl.sendVideo(null)
+      sentVideo.clear()
+      compositor.close()
+      compositor = null
+    }
+  }
+
   function newLeg(phone: CallPhone): Leg {
     const leg: Leg = { phone, muted: false, unsub: () => undefined, ctl: null as unknown as CallController }
     leg.ctl = createCallStore({
@@ -249,7 +317,7 @@ export function createRoom() {
       legs.delete(leg.phone.id)
       const text = s.ended?.text
       if (legs.size === 0) {
-        store.setState({ ended: text ? { text, at: Date.now() } : null, notice: null, muted: false, video: false })
+        store.setState({ ended: text ? { text, at: Date.now() } : null, notice: null, muted: false, video: false, camera: true })
       } else if (text) {
         store.setState({ notice: { text: `${leg.phone.name}: ${text}`, at: Date.now() } })
       }
@@ -257,7 +325,13 @@ export function createRoom() {
       // a phone that joins a muted tablet hears it muted too
       leg.ctl.toggleMute()
     }
-    if (s.view !== prev.view || s.media !== prev.media) remix()
+    // a leg that joins while our camera is off starts with it off too (v0.8.223)
+    const rs = store.getState()
+    if (rs.video && s.view.kind !== 'idle' && s.media?.local && s.media.cameraOn !== rs.camera) leg.ctl.toggleCamera()
+    if (s.view !== prev.view || s.media !== prev.media) {
+      remix()
+      recompose()
+    }
     publish()
   }
 
@@ -278,9 +352,7 @@ export function createRoom() {
     call(phones: CallPhone[], video = false): void {
       if (legs.size > 0 || phones.length === 0) return
       const list = phones.slice(0, MAX_ROOM_PHONES)
-      // group calls are voice for now (group video is the next step)
-      if (list.length > 1) video = false
-      store.setState({ video, ended: null, notice: null, muted: false })
+      store.setState({ video, ended: null, notice: null, muted: false, camera: true })
       for (const p of list) {
         const others = list.filter((o) => o.id !== p.id).map((o) => o.name)
         void newLeg(p).ctl.call(p, video, others)
@@ -291,9 +363,8 @@ export function createRoom() {
     /** ring another phone into the call that's on (the tablet's Add, or a phone asked) */
     add(phone: CallPhone): void {
       if (legs.size === 0 || legs.has(phone.id) || legs.size >= MAX_ROOM_PHONES) return
-      // group calls are voice for now (group video is the next step)
-      if (store.getState().video) return
       if (!addablePhones(roomLegs(), [phone]).length) return
+      // they join the way the call is: a video call rings them for video (v0.8.223)
       const others = [...legs.values()].map((l) => l.phone.name)
       void newLeg(phone).ctl.call(phone, store.getState().video, others)
       publish()
@@ -304,7 +375,7 @@ export function createRoom() {
       if (signal.t === 'invite') {
         // a phone calls Home (main says "busy" while the tablet is on a call)
         if (legs.size > 0) return
-        store.setState({ video: !!signal.video, ended: null, notice: null, muted: false })
+        store.setState({ video: !!signal.video, ended: null, notice: null, muted: false, camera: true })
         const leg = newLeg(phone)
         await leg.ctl.receive(signal, phone)
         return
@@ -339,7 +410,16 @@ export function createRoom() {
       }
       publish()
     },
-    /** the one leg's own controller (camera, flip; a one-to-one call's screen) */
+    /** video calls (v0.8.223): our camera off / on, for every phone on the call */
+    toggleCamera(): void {
+      const camera = !store.getState().camera
+      store.setState({ camera })
+      for (const l of legs.values()) {
+        const m = l.ctl.store.getState().media
+        if (m?.local && m.cameraOn !== camera) l.ctl.toggleCamera()
+      }
+    },
+    /** the one leg's own controller (flip; a one-to-one call's screen) */
     controllerFor(phoneId: string): CallController | null {
       return legs.get(phoneId)?.ctl ?? null
     },

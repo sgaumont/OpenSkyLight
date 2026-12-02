@@ -1128,6 +1128,32 @@ Add unit tests where sensible.
   v0.8.197/213 behaviour): `SUMMARIES_ON = false` in kiosk/KioskOverlays.tsx makes the screensaver keep its usual cards,
   and hides the ☀️/🌙 `SummaryButton` (App.tsx) and Settings' "Show morning/evening summary" rows. Code kept; flip the
   flag to bring them back. Check: scratchpad verify-nosummary.mjs (5, page.clock 7:30 am / 8 pm).
+- v0.8.223: **group video calls** (step 2 of group calls; user's mockup pages "Group calls" →
+  https://claude.ai/artifact/NdoGKXp4t9cjXkFPs2SUew#page-group). Same star as voice: every phone keeps its ONE connection
+  to the tablet, no renegotiation, phones need nothing new media-wise. The tablet DRAWS each connected phone a picture of
+  everyone else — renderer `features/calls/compositor.ts`: one 544×992 portrait canvas per phone (`COMPOSITE_W/H`),
+  `captureStream(15)`, `contentHint 'detail'`, swapped into that leg's video sender by NEW `CallPeer.sendVideo(track)`
+  (replaceTrack; null = back to the camera; callStore `sendVideo`). Layout = shared `compositeLayout` (Home big on top
+  ≈58%, the others below in 2 columns, an odd last one centred); who = shared `videoTilesFor` (roomInfoFor's members —
+  Home first, never the recipient — + camera on/off). Drawn in: cover-cropped camera (portrait sources keep the top),
+  or initial circle + "Camera off" / dashed "Ringing X…", name pill (red crossed mic when muted), green ring when
+  talking. Cameras play in hidden muted <video>s (video track only) in a 2 px `data-call-compositor` box; `scene()` is
+  read every frame. room.ts `recompose()` (next to `remix()`): video room + ≥2 legs (ringing ones show) + ≥1 connected →
+  composite; back to one leg → `sendVideo(null)` + close. Room state `camera` + `toggleCamera()` (every leg follows;
+  a leg joining while it's off starts off); 1:1 VideoCall's Camera button uses it too. Unblocked: `room.call` keeps
+  video for 2+, `room.add` in video calls, Add on the tablet's 1:1 VideoCall and the phone's 1:1 video screen, picker
+  Everyone 🎥 enabled. callPeer: an offerer without a camera adds `sendrecv` (was recvonly) so a picture can still be
+  sent; `flipCamera` doesn't replace a group picture (`sendingOwn`). Tablet `GroupVideoCall` (Calls.tsx): `data-call-grid`,
+  2 columns ≤4 pictures / 3 for 5, each picture spans 2 half-columns so a short last row is centred; `PhoneTile` (picture
+  `object-contain`, Camera off / Connecting… / Ringing + Stop ringing, `data-call-member` + `data-member-state`),
+  `HomeTile` "You (Home)" (mirrored); Mute · Camera · Add someone · End for all. Phone `GroupVideoScreen`
+  (CallScreen.tsx, `data-call-group-video`): "Group call · time", the picture `object-contain`, ours 92 px top-right,
+  sr-only member list (`data-call-members`), Mute · Camera · Flip · Add · Leave as `compact` buttons (56 px in 64 px —
+  also used by the 1:1 video screen when 5 buttons). Checks: tests callRoom (videoTilesFor, compositeLayout); scratchpad
+  verify-groupvideo.mjs (37: pixel checks on each phone's received picture — a camera-off phone is a "Camera off" tile
+  for the others but never in its own picture; tablet camera off; mix-minus silence; back to 1:1 = the tablet's camera
+  again; phone Add; Everyone video = three 544×992 pictures at ~15 fps) + verify-group 30/30 + verify-quality 17/17.
+  Old phone apps (≤0.8.222) on a group video call show the picture full-screen cropped (their one-to-one layout).
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

@@ -45,6 +45,11 @@ export interface CallPeer {
    * mix for that phone); null goes back to the microphone.
    */
   sendAudio(track: MediaStreamTrack | null): Promise<void>
+  /**
+   * Group video (v0.8.223, the tablet): send this picture instead of our camera (the tablet's
+   * drawing of everyone else for that phone); null goes back to the camera. No renegotiation.
+   */
+  sendVideo(track: MediaStreamTrack | null): Promise<void>
   /** a message on the call's "ctl" channel (dropped while it isn't open) */
   sendCtl(msg: Record<string, unknown>): void
   close(): void
@@ -118,12 +123,15 @@ async function open(opts: PeerOptions, role: 'offer' | 'answer'): Promise<{ pc: 
   for (const track of mic.getAudioTracks()) audioSender = pc.addTrack(track, local)
   let cam = firstCam
   let videoSender: RTCRtpSender | null = null
+  /** the camera goes out (false while the tablet sends a group picture instead, v0.8.223) */
+  let sendingOwn = true
   if (cam) {
     local.addTrack(cam)
     videoSender = pc.addTrack(cam, local)
   } else if (opts.video && role === 'offer') {
-    // no camera here, but we still want to see theirs
-    pc.addTransceiver('video', { direction: 'recvonly' })
+    // no camera here, but we still want to see theirs (v0.8.223: sendrecv with no track sends
+    // nothing, and lets the tablet send a group picture on it later)
+    videoSender = pc.addTransceiver('video', { direction: 'sendrecv' }).sender
   }
 
   const remote = new MediaStream()
@@ -240,7 +248,8 @@ async function open(opts: PeerOptions, role: 'offer' | 'answer'): Promise<{ pc: 
         return false
       }
       fresh.enabled = cameraOn
-      await videoSender.replaceTrack(fresh)
+      // a group picture keeps going out; the new camera is used once it's back to one-to-one
+      if (sendingOwn) await videoSender.replaceTrack(fresh)
       local.removeTrack(old)
       local.addTrack(fresh)
       cam = fresh
@@ -251,6 +260,11 @@ async function open(opts: PeerOptions, role: 'offer' | 'answer'): Promise<{ pc: 
     async sendAudio(track) {
       if (closed || !audioSender) return
       await audioSender.replaceTrack(track ?? micTrack).catch(() => undefined)
+    },
+    async sendVideo(track) {
+      if (closed || !videoSender) return
+      sendingOwn = !track
+      await videoSender.replaceTrack(track ?? cam).catch(() => undefined)
     },
     sendCtl(msg) {
       if (ctl?.readyState === 'open') ctl.send(JSON.stringify(msg))

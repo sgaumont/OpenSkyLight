@@ -168,6 +168,11 @@ export function createCallStore(transport: CallTransport) {
       await peer?.sendAudio(track)
     },
 
+    /** the tablet (v0.8.223): send this phone a group picture instead of the camera (null = the camera) */
+    async sendVideo(track: MediaStreamTrack | null): Promise<void> {
+      await peer?.sendVideo(track)
+    },
+
     /** video calls: our camera off / on */
     toggleCamera(): void {
       const m = store.getState().media

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addablePhones, asRoomInfo, mixPlan, namesList, roomInfoFor, type RoomLeg } from '../../src/shared/callRoom'
+import { addablePhones, asRoomInfo, compositeLayout, mixPlan, namesList, roomInfoFor, videoTilesFor, type RoomLeg, type TileRect } from '../../src/shared/callRoom'
 import { HOME_MEMBER_ID, MAX_ROOM_PHONES } from '../../src/shared/calls'
 
 const dad: RoomLeg = { id: 'phone-dad-0001', name: 'Dad', state: 'on', muted: false }
@@ -53,5 +53,49 @@ describe('group calls: the room (v0.8.221)', () => {
     expect(namesList(['Dad'])).toBe('Dad')
     expect(namesList(['Dad', 'Mom'])).toBe('Dad and Mom')
     expect(namesList(['Dad', 'Mom', 'Grandma'])).toBe('Dad, Mom and Grandma')
+  })
+
+  it('group video: each phone sees Home first and the others, never itself, with cameras on or off (v0.8.223)', () => {
+    const cameras = new Map([
+      [dad.id, true],
+      [mom.id, false],
+      // a ringing phone has no picture yet, whatever it last said
+      [gma.id, true]
+    ])
+    const tiles = videoTilesFor(dad.id, [dad, mom, gma], { muted: true, camera: true }, new Set([mom.id]), cameras)
+    expect(tiles).toEqual([
+      { id: HOME_MEMBER_ID, name: 'Home', state: 'on', muted: true, talking: false, camera: true },
+      { id: mom.id, name: 'Mom', state: 'on', muted: true, talking: true, camera: false },
+      { id: gma.id, name: 'Grandma', state: 'ringing', muted: false, talking: false, camera: false }
+    ])
+    expect(videoTilesFor(mom.id, [dad, mom], { muted: false, camera: false }, new Set(), cameras).map((t) => [t.name, t.camera])).toEqual([
+      ['Home', false],
+      ['Dad', true]
+    ])
+  })
+
+  it('group video layout: Home big on top, the others below in two columns, all inside the picture', () => {
+    const inside = (r: TileRect): boolean => r.x >= 0 && r.y >= 0 && r.x + r.w <= 544 && r.y + r.h <= 992
+    expect(compositeLayout(0, 544, 992, 12)).toEqual([])
+    expect(compositeLayout(1, 544, 992, 12)).toEqual([{ x: 0, y: 0, w: 544, h: 992 }])
+    // Home + one phone: two full-width rows, Home the taller
+    const two = compositeLayout(2, 544, 992, 12)
+    expect(two[0]).toMatchObject({ x: 0, y: 0, w: 544 })
+    expect(two[1]).toMatchObject({ x: 0, w: 544, y: two[0].h + 12 })
+    expect(two[0].h).toBeGreaterThan(two[1].h)
+    // Home + two: side by side below
+    const three = compositeLayout(3, 544, 992, 12)
+    expect(three[1].y).toBe(three[2].y)
+    expect(three[2].x).toBe(three[1].w + 12)
+    // Home + three (four phones on the call): 2 + 1, the last one centred
+    const four = compositeLayout(4, 544, 992, 12)
+    expect(four[3].y).toBeGreaterThan(four[1].y)
+    expect(four[3].x + four[3].w / 2).toBeCloseTo(272, 0)
+    for (const rects of [two, three, four]) {
+      expect(rects.every(inside)).toBe(true)
+      // no two faces overlap
+      for (const [i, a] of rects.entries())
+        for (const b of rects.slice(i + 1)) expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(true)
+    }
   })
 })

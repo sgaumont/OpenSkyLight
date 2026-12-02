@@ -2,8 +2,8 @@ import { HOME_MEMBER_ID, MAX_ROOM_PHONES, type CallPhone, type RoomInfo } from '
 
 /**
  * Group calls (v0.8.221), the parts that need no browser: who each phone is told is on the call,
- * who could still be added, and what each phone hears. The tablet's room (renderer
- * features/calls/room.ts) uses them.
+ * who could still be added, and what each phone hears — and (v0.8.223, group video) who each
+ * phone sees and where. The tablet's room (renderer features/calls/room.ts) uses them.
  */
 
 /** One phone on (or being rung for) the tablet's call. */
@@ -53,6 +53,66 @@ export function mixPlan(connected: string[]): Record<string, string[]> {
   const plan: Record<string, string[]> = {}
   for (const id of connected) plan[id] = [HOME_MEMBER_ID, ...connected.filter((other) => other !== id)]
   return plan
+}
+
+/** One face in a group video picture (v0.8.223): a member, and whether their camera is on. */
+export interface VideoTile {
+  id: string
+  name: string
+  state: 'ringing' | 'on'
+  muted: boolean
+  talking: boolean
+  /** their camera is on (a ringing phone: false) */
+  camera: boolean
+}
+
+/**
+ * Group video (v0.8.223): what one phone's picture shows — the same people its room info lists
+ * (Home first, then the other phones, never itself), each with their camera on or off.
+ */
+export function videoTilesFor(
+  recipientId: string,
+  legs: RoomLeg[],
+  home: { muted: boolean; camera: boolean },
+  talking: ReadonlySet<string>,
+  cameras: ReadonlyMap<string, boolean>
+): VideoTile[] {
+  return roomInfoFor(recipientId, legs, home, talking, []).members.map((m) => ({
+    ...m,
+    camera: m.id === HOME_MEMBER_ID ? home.camera : m.state === 'on' && cameras.get(m.id) === true
+  }))
+}
+
+export interface TileRect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+/**
+ * Where each face goes in a phone's group video picture (v0.8.223, the user's mockup): Home
+ * (tiles[0]) big across the top, the others below in two columns (one alone: full width; an odd
+ * last one: centred). `w`×`h` is the whole picture, `gap` the space between faces.
+ */
+export function compositeLayout(count: number, w: number, h: number, gap: number): TileRect[] {
+  if (count <= 0) return []
+  if (count === 1) return [{ x: 0, y: 0, w, h }]
+  const others = count - 1
+  const homeH = Math.round((h - gap) * 0.58)
+  const rects: TileRect[] = [{ x: 0, y: 0, w, h: homeH }]
+  const cols = others === 1 ? 1 : 2
+  const rows = Math.ceil(others / cols)
+  const top = homeH + gap
+  const tileW = Math.floor((w - gap * (cols - 1)) / cols)
+  const tileH = Math.floor((h - top - gap * (rows - 1)) / rows)
+  for (let i = 0; i < others; i++) {
+    const row = Math.floor(i / cols)
+    const col = i % cols
+    const lastAlone = cols === 2 && others % 2 === 1 && i === others - 1
+    rects.push({ x: lastAlone ? Math.round((w - tileW) / 2) : col * (tileW + gap), y: top + row * (tileH + gap), w: tileW, h: tileH })
+  }
+  return rects
 }
 
 /** "Dad", "Dad and Mom", "Dad, Mom and Grandma" */

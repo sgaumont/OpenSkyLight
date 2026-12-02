@@ -4,6 +4,7 @@ import type { RoomInfo } from '@shared/calls'
 import { phoneCalls, TABLET, usePhoneCall } from '../api/calls'
 import { useBackHandler } from '../lib/backButton'
 import type { PeerMedia } from '../lib/callPeer'
+import type { CallView } from '../lib/callStore'
 import { BottomSheet } from './ui'
 import { VideoView } from './VideoView'
 
@@ -81,16 +82,31 @@ export function CallTabletButton() {
   )
 }
 
-function RoundButton({ label, bg, pressed, onClick, children }: { label: string; bg: string; pressed?: boolean; onClick: () => void; children: ReactNode }) {
+/** `compact` (v0.8.223): a 56 px circle in a 64 px column, so five fit across a 390 px phone */
+function RoundButton({
+  label,
+  bg,
+  pressed,
+  compact = false,
+  onClick,
+  children
+}: {
+  label: string
+  bg: string
+  pressed?: boolean
+  compact?: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={label}
       aria-pressed={pressed}
-      className="pressable flex w-18 flex-col items-center gap-2 text-xs font-extrabold whitespace-nowrap [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]"
+      className={`pressable flex flex-col items-center text-xs font-extrabold whitespace-nowrap [text-shadow:0_1px_3px_rgba(0,0,0,0.6)] ${compact ? 'w-16 gap-1.5' : 'w-18 gap-2'}`}
     >
-      <span className={`flex h-16 w-16 items-center justify-center rounded-full ${bg}`}>{children}</span>
+      <span className={`flex items-center justify-center rounded-full ${compact ? 'h-14 w-14' : 'h-16 w-16'} ${bg}`}>{children}</span>
       {label}
     </button>
   )
@@ -151,9 +167,14 @@ export function CallScreen() {
   const theirs = !!pictures && view.kind === 'active' && pictures.remoteCamera && pictures.remote.getVideoTracks().length > 0
   const ours = pictures?.local && pictures.cameraOn ? pictures.local : null
   const mirror = pictures?.facing === 'user'
-  // v0.8.221: a group call (the tablet says who else is on it); voice only for now
-  const group = view.kind === 'active' && !view.video && !!room && room.members.length >= 2
-  const canAdd = view.kind === 'active' && !view.video && !!room && room.addable.length > 0
+  // v0.8.221: a group call (the tablet says who else is on it); v0.8.223: video ones too
+  const group = view.kind === 'active' && !!room && room.members.length >= 2
+  const canAdd = view.kind === 'active' && !!room && room.addable.length > 0
+  if (group && view.kind === 'active' && view.video && room && media) {
+    return <GroupVideoScreen view={view} media={media} room={room} now={now} />
+  }
+  // five buttons (a video call that can grow) need the narrower ones
+  const compact = [view.kind === 'active', !!pictures?.local, !!(pictures?.canFlip && pictures.cameraOn), canAdd, true].filter(Boolean).length >= 5
   return (
     <div
       className="fixed inset-0 z-[60] flex flex-col items-center justify-between overflow-hidden bg-[#1f2a3d] px-6 text-white"
@@ -208,25 +229,26 @@ export function CallScreen() {
           </RoundButton>
         </div>
       ) : (
-        <div className="relative z-10 flex w-full max-w-sm justify-center gap-3">
+        <div className={`relative z-10 flex ${compact ? '-mx-3 w-[calc(100%+1.5rem)] justify-between px-0.5' : 'w-full max-w-sm justify-center gap-3'}`}>
           {view.kind === 'active' && (
             <RoundButton
               label={view.muted ? 'Unmute' : 'Mute'}
               bg={view.muted ? 'bg-white text-[#1f2a3d]' : 'bg-white/20'}
               pressed={view.muted}
+              compact={compact}
               onClick={() => phoneCalls.toggleMute()}
             >
               <MicGlyph off={view.muted} />
             </RoundButton>
           )}
-          {pictures?.local && <CameraButtons media={pictures} />}
+          {pictures?.local && <CameraButtons media={pictures} compact={compact} />}
           {canAdd && (
-            <RoundButton label="Add" bg="bg-white/20" onClick={() => setAdding(true)}>
+            <RoundButton label="Add" bg="bg-white/20" compact={compact} onClick={() => setAdding(true)}>
               <AddPersonGlyph />
             </RoundButton>
           )}
           {/* in a group call only this phone leaves; the call goes on */}
-          <RoundButton label={group ? 'Leave' : 'Hang up'} bg="bg-[#e5484d]" onClick={() => phoneCalls.hangUp()}>
+          <RoundButton label={group ? 'Leave' : 'Hang up'} bg="bg-[#e5484d]" compact={compact} onClick={() => phoneCalls.hangUp()}>
             <PhoneGlyph size={32} down />
           </RoundButton>
         </div>
@@ -302,22 +324,91 @@ function AddSheet({ room, onClose }: { room: RoomInfo; onClose: () => void }) {
   )
 }
 
-function CameraButtons({ media }: { media: PeerMedia }) {
+function CameraButtons({ media, compact = false }: { media: PeerMedia; compact?: boolean }) {
   return (
     <>
       <RoundButton
         label={media.cameraOn ? 'Camera off' : 'Camera on'}
         bg={media.cameraOn ? 'bg-white/20' : 'bg-white text-[#1f2a3d]'}
         pressed={!media.cameraOn}
+        compact={compact}
         onClick={() => phoneCalls.toggleCamera()}
       >
         <CameraGlyph off={!media.cameraOn} />
       </RoundButton>
       {media.canFlip && media.cameraOn && (
-        <RoundButton label="Flip" bg="bg-white/20" onClick={() => void phoneCalls.flipCamera()}>
+        <RoundButton label="Flip" bg="bg-white/20" compact={compact} onClick={() => void phoneCalls.flipCamera()}>
           <FlipGlyph />
         </RoundButton>
       )}
     </>
+  )
+}
+
+/**
+ * A group video call on the phone (v0.8.223, the user's mockup). The tablet draws everyone else
+ * into the one picture it sends (Home big on top, the other phones below, names / Muted / the
+ * talking ring included), so this screen shows that picture whole, ours in its corner, and Mute /
+ * Camera / Flip / Add / Leave. Who's on it is also listed for screen readers.
+ */
+function GroupVideoScreen({ view, media, room, now }: { view: Extract<CallView, { kind: 'active' }>; media: PeerMedia; room: RoomInfo; now: number }) {
+  const [adding, setAdding] = useState(false)
+  const picture = media.remote.getVideoTracks().length > 0 ? media.remote : null
+  const ours = media.local && media.cameraOn ? media.local : null
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex flex-col gap-2.5 bg-[#0f0d0a] px-3 text-white"
+      style={{ paddingTop: 'max(1rem, env(safe-area-inset-top))', paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
+      data-call-screen="active"
+      data-call-video="on"
+      data-call-group-video
+    >
+      <div className="flex items-baseline gap-2.5 px-1">
+        <h1 className="text-lg font-extrabold">Group call</h1>
+        <p className="text-[15px] font-bold text-[#cfc6b6] tabular-nums" data-call-status>
+          {mmss(now - view.since)}
+        </p>
+      </div>
+      <ul className="sr-only" data-call-members>
+        {room.members.map((m) => (
+          <li key={m.id} data-call-member={m.id}>
+            {m.name}
+            {m.state === 'ringing' ? ', ringing' : m.muted ? ', muted' : m.talking ? ', talking' : ''}
+          </li>
+        ))}
+      </ul>
+      <div className="relative min-h-0 flex-1">
+        {picture && <VideoView stream={picture} label="Everyone on the call" className="absolute inset-0 h-full w-full !bg-transparent !object-contain" />}
+        {ours && (
+          <VideoView
+            stream={ours}
+            mirror={media.facing === 'user'}
+            label="Your camera"
+            className="absolute top-2.5 right-2.5 z-10 aspect-[3/4] w-[92px] rounded-[14px] shadow-float ring-2 ring-white/60"
+          />
+        )}
+      </div>
+      <div className="flex justify-evenly px-0.5 pt-1.5">
+        <RoundButton
+          label={view.muted ? 'Unmute' : 'Mute'}
+          bg={view.muted ? 'bg-white text-[#1f2a3d]' : 'bg-white/20'}
+          pressed={view.muted}
+          compact
+          onClick={() => phoneCalls.toggleMute()}
+        >
+          <MicGlyph size={26} off={view.muted} />
+        </RoundButton>
+        {media.local && <CameraButtons media={media} compact />}
+        {room.addable.length > 0 && (
+          <RoundButton label="Add" bg="bg-white/20" compact onClick={() => setAdding(true)}>
+            <AddPersonGlyph size={26} />
+          </RoundButton>
+        )}
+        <RoundButton label="Leave" bg="bg-[#e5484d]" compact onClick={() => phoneCalls.hangUp()}>
+          <PhoneGlyph size={28} down />
+        </RoundButton>
+      </div>
+      {adding && <AddSheet room={room} onClose={() => setAdding(false)} />}
+    </div>
   )
 }

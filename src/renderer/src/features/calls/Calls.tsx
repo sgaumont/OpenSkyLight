@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useStore } from 'zustand'
+import { createStore } from 'zustand/vanilla'
 import { useQuery } from '@tanstack/react-query'
-import { MAX_ROOM_PHONES, type CallPhone, type CallSignal } from '@shared/calls'
+import { HOME_MEMBER_ID, MAX_ROOM_PHONES, type CallPhone, type CallSignal } from '@shared/calls'
 import { addablePhones, namesList } from '@shared/callRoom'
 import { ipcInvoke } from '../../api/client'
 import { Dialog } from '../../components/ui'
@@ -10,7 +11,7 @@ import type { CallController, CallState } from '../../../../companion/src/lib/ca
 import type { PeerMedia } from '../../../../companion/src/lib/callPeer'
 import { setCallQualitySink } from '../../../../companion/src/lib/callStats'
 import { VideoView } from '../../../../companion/src/components/VideoView'
-import { createRoom, type RoomState } from './room'
+import { createRoom, type RoomLegView, type RoomState } from './room'
 
 /**
  * The tablet's calls (v0.8.214; v0.8.221 group calls): signals go through main's call hub, one leg
@@ -25,6 +26,9 @@ setCallQualitySink((q, from) => {
 })
 
 const useRoom = <T,>(pick: (s: RoomState) => T): T => useStore(tabletRoom.store, pick)
+
+/** a call store that never has anything (a hook needs some store while there's no leg) */
+const EMPTY_CALL = createStore<CallState>(() => ({ view: { kind: 'idle' }, ended: null, media: null, room: null }))
 
 const mmss = (ms: number): string => {
   const s = Math.max(0, Math.floor(ms / 1000))
@@ -62,11 +66,13 @@ function AddPersonGlyph({ size = 38 }: { size?: number }) {
 /**
  * The call pop-up (v0.8.214): over every screen, the screensaver and the sleep screen (z-[95]),
  * while a call rings, connects or is on; then a short "No answer" / "Call ended" line. One phone:
- * the one-to-one screens; two or more (v0.8.221): the group screen.
+ * the one-to-one screens; two or more (v0.8.221): the group screen (v0.8.223: a grid of
+ * pictures on a video call).
  */
 export function CallOverlay() {
   const legs = useRoom((s) => s.legs)
   const ended = useRoom((s) => s.ended)
+  const video = useRoom((s) => s.video)
   // signals from phones, relayed by main
   useEffect(
     () =>
@@ -97,14 +103,13 @@ export function CallOverlay() {
     const ctl = tabletRoom.controllerFor(legs[0].phone.id)
     return ctl ? <SingleCall key={legs[0].phone.id} ctl={ctl} /> : null
   }
-  return <GroupCall />
+  return video ? <GroupVideoCall /> : <GroupCall />
 }
 
 /** A call with one phone: the same screens as before group calls. */
 function SingleCall({ ctl }: { ctl: CallController }) {
   const view = useStore(ctl.store, (s) => s.view)
   const media = useStore(ctl.store, (s) => s.media)
-  const video = useRoom((s) => s.video)
   const phones = useRoom((s) => s.phones)
   const [adding, setAdding] = useState(false)
   const now = useNow(view.kind === 'active')
@@ -124,8 +129,8 @@ function SingleCall({ ctl }: { ctl: CallController }) {
           : mmss(now - view.since)
   // a video call that's past ringing here: the whole screen (v0.8.216)
   if (view.video && view.kind !== 'incoming' && media) return <VideoCall ctl={ctl} view={view} media={media} status={status} />
-  // v0.8.221: a voice call can grow into a group call (group video comes later)
-  const canAdd = view.kind === 'active' && !video && addablePhones([{ id: view.party.id, name: view.party.name, state: 'on', muted: false }], phones).length > 0
+  // v0.8.221: a call can grow into a group call (v0.8.223: video ones too, in VideoCall)
+  const canAdd = view.kind === 'active' && addablePhones([{ id: view.party.id, name: view.party.name, state: 'on', muted: false }], phones).length > 0
   return (
     <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/55 backdrop-blur-sm" data-call-overlay={view.kind}>
       <div className="flex w-[560px] flex-col items-center gap-8 rounded-[32px] bg-[#1f2a3d] px-10 pt-12 pb-10 text-white shadow-float">
@@ -192,9 +197,13 @@ function VideoCall({
   media: PeerMedia
   status: string
 }) {
+  const phones = useRoom((s) => s.phones)
+  const [adding, setAdding] = useState(false)
   const theirs = view.kind === 'active' && media.remoteCamera && media.remote.getVideoTracks().length > 0
   const ours = media.local && media.cameraOn ? media.local : null
   const muted = view.kind === 'active' && view.muted
+  // v0.8.223: a video call grows into a group video call
+  const canAdd = view.kind === 'active' && addablePhones([{ id: view.party.id, name: view.party.name, state: 'on', muted: false }], phones).length > 0
   return (
     <div className="fixed inset-0 z-[95] overflow-hidden bg-[#10161f] text-white" data-call-overlay={view.kind} data-call-video="on">
       {theirs ? (
@@ -244,7 +253,7 @@ function VideoCall({
             color={media.cameraOn ? 'rgba(255,255,255,0.2)' : '#ffffff'}
             dark={!media.cameraOn}
             pressed={!media.cameraOn}
-            onClick={() => ctl.toggleCamera()}
+            onClick={() => tabletRoom.toggleCamera()}
           >
             <CameraGlyph size={40} off={!media.cameraOn} />
           </RoundButton>
@@ -256,10 +265,227 @@ function VideoCall({
             </svg>
           </RoundButton>
         )}
+        {canAdd && (
+          <RoundButton label="Add someone" color="rgba(255,255,255,0.2)" onClick={() => setAdding(true)}>
+            <AddPersonGlyph />
+          </RoundButton>
+        )}
         <RoundButton label="Hang up" color="#e5484d" onClick={() => tabletRoom.hangUpAll()}>
           <PhoneGlyph size={40} down />
         </RoundButton>
       </div>
+      {adding && <AddSheet onClose={() => setAdding(false)} />}
+    </div>
+  )
+}
+
+/** a phone's tile in the tablet's group video grid (v0.8.223): its picture, or why there isn't one */
+function PhoneTile({
+  leg,
+  ctl,
+  color,
+  talking,
+  place
+}: {
+  leg: RoomLegView
+  ctl: CallController
+  color: string
+  talking: boolean
+  place: React.CSSProperties
+}) {
+  const media = useStore(ctl.store, (s) => s.media)
+  const ringing = leg.kind === 'outgoing' || leg.kind === 'incoming'
+  const picture = leg.kind === 'active' && !!media?.remoteCamera && media.remote.getVideoTracks().length > 0 ? media.remote : null
+  return (
+    <figure
+      className={`relative m-0 flex min-h-0 flex-col items-center justify-center gap-3 overflow-hidden rounded-3xl ${
+        ringing ? 'border-2 border-dashed border-[#5a5045] bg-[#1c1813]' : 'bg-[#262019]'
+      }`}
+      style={{ ...place, ...(talking && !ringing ? { boxShadow: 'inset 0 0 0 4px #4cc38a' } : {}) }}
+      data-call-member={leg.phone.id}
+      data-member-state={ringing ? 'ringing' : leg.kind}
+    >
+      {picture ? (
+        <VideoView stream={picture} label={`${leg.phone.name}'s camera`} className="absolute inset-0 h-full w-full !object-contain" />
+      ) : (
+        <>
+          <span
+            aria-hidden
+            className={`flex h-28 w-28 items-center justify-center rounded-full text-5xl font-extrabold ${ringing ? 'opacity-70' : ''}`}
+            style={{ backgroundColor: color }}
+          >
+            {leg.phone.name.trim().charAt(0).toUpperCase()}
+          </span>
+          {ringing ? (
+            <>
+              <span className="text-[22px] font-extrabold">Ringing {leg.phone.name}…</span>
+              <button
+                type="button"
+                className="pressable min-h-12 rounded-full border-2 border-[#5a5045] px-5 text-lg font-extrabold"
+                onClick={() => tabletRoom.drop(leg.phone.id)}
+              >
+                Stop ringing
+              </button>
+            </>
+          ) : (
+            <span className="text-xl font-bold text-[#cfc6b6]">{leg.kind === 'connecting' ? 'Connecting…' : 'Camera off'}</span>
+          )}
+        </>
+      )}
+      {/* a talking ring over the picture too (the inset shadow sits under a <video>) */}
+      {talking && picture && <span aria-hidden className="pointer-events-none absolute inset-0 rounded-3xl shadow-[inset_0_0_0_4px_#4cc38a]" />}
+      {!ringing && (
+        <figcaption className="absolute bottom-3.5 left-4 flex items-center gap-2 rounded-full bg-black/55 py-1.5 pr-3.5 pl-3 text-xl font-extrabold">
+          {leg.muted && (
+            <span className="text-[#ff8a7a]" role="img" aria-label="Muted">
+              <MicGlyph off size={20} />
+            </span>
+          )}
+          {leg.phone.name}
+        </figcaption>
+      )}
+    </figure>
+  )
+}
+
+/** our own picture in the group video grid: "You (Home)" */
+function HomeTile({ ctl, talking, place }: { ctl: CallController | null; talking: boolean; place: React.CSSProperties }) {
+  const camera = useRoom((s) => s.camera)
+  const muted = useRoom((s) => s.muted)
+  // every leg captures the same camera: `ctl` is one of them
+  const local = useStore(ctl?.store ?? EMPTY_CALL, (s) => s.media?.local ?? null)
+  return (
+    <figure
+      className="relative m-0 flex min-h-0 flex-col items-center justify-center gap-3 overflow-hidden rounded-3xl bg-[#4a3d2f]"
+      style={place}
+      data-call-member="home"
+      data-member-state="active"
+    >
+      {camera && local ? (
+        <VideoView stream={local} mirror label="Your camera" className="absolute inset-0 h-full w-full" />
+      ) : (
+        <>
+          <span aria-hidden className="flex h-28 w-28 items-center justify-center rounded-full bg-[#d95b3a] text-5xl font-extrabold">
+            H
+          </span>
+          <span className="text-xl font-bold text-[#cfc6b6]">Camera off</span>
+        </>
+      )}
+      {talking && <span aria-hidden className="pointer-events-none absolute inset-0 rounded-3xl shadow-[inset_0_0_0_4px_#4cc38a]" />}
+      <figcaption className="absolute bottom-3.5 left-4 flex items-center gap-2 rounded-full bg-black/55 py-1.5 pr-3.5 pl-3 text-xl font-extrabold">
+        {muted && (
+          <span className="text-[#ff8a7a]" role="img" aria-label="Muted">
+            <MicGlyph off size={20} />
+          </span>
+        )}
+        You (Home)
+      </figcaption>
+    </figure>
+  )
+}
+
+/**
+ * A group video call on the tablet (v0.8.223, the user's mockup): a grid with every phone's
+ * picture (or "Camera off" / "Ringing…" + Stop ringing) and ours last; Mute, Camera, Add someone,
+ * End for all. Each phone is sent its own drawing of everyone else (compositor.ts).
+ */
+function GroupVideoCall() {
+  const legs = useRoom((s) => s.legs)
+  const muted = useRoom((s) => s.muted)
+  const camera = useRoom((s) => s.camera)
+  const talking = useRoom((s) => s.talking)
+  const since = useRoom((s) => s.since)
+  const notice = useRoom((s) => s.notice)
+  const phones = useRoom((s) => s.phones)
+  const [adding, setAdding] = useState(false)
+  const now = useNow(true)
+  useEffect(() => {
+    if (!notice) return
+    const t = setTimeout(() => tabletRoom.clearNotice(), 4_000)
+    return () => clearTimeout(t)
+  }, [notice])
+  const canAdd =
+    addablePhones(
+      legs.map((l) => ({ id: l.phone.id, name: l.phone.name, state: 'on', muted: false })),
+      phones
+    ).length > 0
+  // our own picture comes from a connected leg if there is one (all capture the same camera)
+  const homeLeg = (legs.find((l) => l.kind === 'active') ?? legs[0])?.phone.id ?? null
+  // the phones + us: 2 columns up to 4 pictures, 3 for 5
+  const count = legs.length + 1
+  const cols = count <= 4 ? 2 : 3
+  const rows = Math.ceil(count / cols)
+  // each picture spans two half-columns, so a short last row can sit in the middle (3 = 2 + 1 centred)
+  const lastRow = (rows - 1) * cols
+  const shift = cols - (count - lastRow)
+  const place = (i: number): React.CSSProperties => ({ gridColumn: i === lastRow && shift > 0 ? `${shift + 1} / span 2` : 'span 2' })
+  return (
+    <div
+      className="fixed inset-0 z-[95] flex flex-col gap-4 bg-[#0f0d0a] px-8 pt-6 pb-7 text-white"
+      data-call-overlay="group"
+      data-call-video="on"
+      data-call-group={legs.length}
+    >
+      <div className="flex items-baseline gap-4">
+        <span className="font-display text-3xl font-semibold">Group call</span>
+        <span className="truncate text-2xl font-bold text-[#cfc6b6] tabular-nums" data-call-status>
+          {namesList(legs.map((l) => l.phone.name))} · {since ? mmss(now - since) : 'Calling…'}
+        </span>
+      </div>
+      <div
+        className="grid min-h-0 flex-1 gap-4"
+        style={{ gridTemplateColumns: `repeat(${cols * 2}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}
+        data-call-grid
+      >
+        {legs.map((l, i) => {
+          const ctl = tabletRoom.controllerFor(l.phone.id)
+          return ctl ? (
+            <PhoneTile
+              key={l.phone.id}
+              leg={l}
+              ctl={ctl}
+              color={MEMBER_COLORS[i % MEMBER_COLORS.length]}
+              talking={l.kind === 'active' && talking.includes(l.phone.id)}
+              place={place(i)}
+            />
+          ) : null
+        })}
+        <HomeTile key={homeLeg ?? 'none'} ctl={homeLeg ? tabletRoom.controllerFor(homeLeg) : null} talking={talking.includes(HOME_MEMBER_ID)} place={place(legs.length)} />
+      </div>
+      {notice && (
+        <p className="self-center rounded-2xl bg-white/10 px-5 py-2 text-xl font-bold" role="status" data-call-notice>
+          {notice.text}
+        </p>
+      )}
+      <div className="flex justify-center gap-12">
+        <RoundButton
+          label={muted ? 'Unmute' : 'Mute'}
+          color={muted ? '#ffffff' : 'rgba(255,255,255,0.15)'}
+          dark={muted}
+          pressed={muted}
+          onClick={() => tabletRoom.toggleMute()}
+        >
+          <MicGlyph off={muted} />
+        </RoundButton>
+        <RoundButton
+          label={camera ? 'Camera off' : 'Camera on'}
+          color={camera ? 'rgba(255,255,255,0.15)' : '#ffffff'}
+          dark={!camera}
+          pressed={!camera}
+          onClick={() => tabletRoom.toggleCamera()}
+        >
+          <CameraGlyph size={40} off={!camera} />
+        </RoundButton>
+        {canAdd && (
+          <RoundButton label="Add someone" color="rgba(255,255,255,0.15)" onClick={() => setAdding(true)}>
+            <AddPersonGlyph />
+          </RoundButton>
+        )}
+        <RoundButton label="End for all" color="#e5484d" onClick={() => tabletRoom.hangUpAll()}>
+          <PhoneGlyph size={40} down />
+        </RoundButton>
+      </div>
+      {adding && <AddSheet onClose={() => setAdding(false)} />}
     </div>
   )
 }
@@ -370,7 +596,7 @@ function GroupCall() {
   )
 }
 
-/** "Add to the call" (v0.8.221): the phones not on it yet; each joins the way the call is (voice). */
+/** "Add to the call" (v0.8.221): the phones not on it yet; each joins the way the call is (voice or video). */
 function AddSheet({ onClose }: { onClose: () => void }) {
   const legs = useRoom((s) => s.legs)
   const phones = useRoom((s) => s.phones)
@@ -481,7 +707,7 @@ function PickButton({
 
 /**
  * "📞 Call a phone" (Chat screen). v0.8.222 (user's layout): "Everyone" on top, then each phone —
- * a name with 🎥 video and 📞 voice beside it. Everyone's video waits for group video (next step).
+ * a name with 🎥 video and 📞 voice beside it. v0.8.223: Everyone's 🎥 starts a group video call.
  */
 export function CallPhoneButton() {
   const [open, setOpen] = useState(false)
@@ -524,7 +750,7 @@ export function CallPhoneButton() {
           {phones.length > 1 && (
             <div className="flex min-h-[92px] items-center gap-4 rounded-[18px] bg-sun-soft py-2.5 pr-3.5 pl-6" data-call-everyone>
               <span className="min-w-0 flex-1 text-[26px] font-extrabold">Everyone</span>
-              <PickButton label="Video call everyone" onClick={() => start(everyone, true)} data={{ 'data-call-everyone-video': '' }} disabled>
+              <PickButton label="Video call everyone" onClick={() => start(everyone, true)} data={{ 'data-call-everyone-video': '' }}>
                 <CameraGlyph size={34} />
               </PickButton>
               <PickButton label="Call everyone" onClick={() => start(everyone)} data={{ 'data-call-everyone-voice': '' }}>
