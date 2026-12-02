@@ -1072,6 +1072,14 @@ Add unit tests where sensible.
   Math.random/Date.now in the tablet: ring oscillators 4 → 16 before, 0 after) + verify-ring-normal.mjs (rings while
   incoming, quiet after Answer) + verify-quality.mjs (17). The echo itself is NOT fixed yet: read
   `/api/call-quality` → phone `device` after a real call.
+- v0.8.219: **echo + crackle in video calls fixed at the cause.** The 0.8.218 `device` data (Pixel 11, WebView 158,
+  IN_COMMUNICATION, mic VOICE_COMMUNICATION + AEC + NS in both calls): a VOICE call played as `VOICE_COMMUNICATION` and
+  the phone's mic stayed silent (0.0005) while the user talked; a VIDEO call played as `MEDIA×2` and the mic sent the
+  tablet's voice back (0.23) — the Pixel's canceller only cancels voice-usage sound. The crackle "on both ends" was that
+  echo being chopped (0 packets lost, no concealment). Cause: the muted <video> elements were given the whole stream
+  (audio tracks included) and started their own sound outputs. Now `VideoView` gets `new MediaStream([videoTrack])`
+  (keyed on the track: a camera flip swaps it inside the same stream), and callPeer's <audio> plays a `heard` stream of
+  the audio tracks only. Emulator video call: players MEDIA×2 → MEDIA (one output, like voice). verify-quality.mjs 17/17.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

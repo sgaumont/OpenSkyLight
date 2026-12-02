@@ -116,9 +116,11 @@ async function open(opts: PeerOptions, role: 'offer' | 'answer'): Promise<{ pc: 
   }
 
   const remote = new MediaStream()
+  // the call's sound only (v0.8.219): its own stream of the audio tracks, no picture
+  const heard = new MediaStream()
   const speaker = new Audio()
   speaker.autoplay = true
-  speaker.srcObject = remote
+  speaker.srcObject = heard
   let facing: Facing = 'user'
   let cameraOn = !!cam
   let remoteCamera = opts.video
@@ -127,6 +129,7 @@ async function open(opts: PeerOptions, role: 'offer' | 'answer'): Promise<{ pc: 
 
   pc.ontrack = (e) => {
     if (!remote.getTracks().includes(e.track)) remote.addTrack(e.track)
+    if (e.track.kind === 'audio' && !heard.getTracks().includes(e.track)) heard.addTrack(e.track)
     void speaker.play().catch(() => {})
     emit()
   }
