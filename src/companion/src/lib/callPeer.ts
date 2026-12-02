@@ -40,6 +40,13 @@ export interface CallPeer {
   setCamera(on: boolean): void
   /** front ↔ back camera; false when it couldn't switch */
   flipCamera(): Promise<boolean>
+  /**
+   * Group calls (v0.8.221, the tablet): send this sound instead of our microphone (the tablet's
+   * mix for that phone); null goes back to the microphone.
+   */
+  sendAudio(track: MediaStreamTrack | null): Promise<void>
+  /** a message on the call's "ctl" channel (dropped while it isn't open) */
+  sendCtl(msg: Record<string, unknown>): void
   close(): void
 }
 
@@ -49,6 +56,8 @@ export interface PeerOptions {
   onLost: () => void
   /** the picture side changed (streams, camera on/off) */
   onMedia: (media: PeerMedia) => void
+  /** any other "ctl" message from the other end (group calls, v0.8.221: room / muted / add) */
+  onCtl?: (msg: Record<string, unknown>) => void
 }
 
 export class NoMicrophoneError extends Error {}
@@ -104,7 +113,9 @@ async function open(opts: PeerOptions, role: 'offer' | 'answer'): Promise<{ pc: 
   const pc = new RTCPeerConnection({ iceServers: [] })
   // one local stream (sound + picture), so the other side gets them together
   const local = new MediaStream(mic.getAudioTracks())
-  for (const track of mic.getAudioTracks()) pc.addTrack(track, local)
+  const micTrack = mic.getAudioTracks()[0] ?? null
+  let audioSender: RTCRtpSender | null = null
+  for (const track of mic.getAudioTracks()) audioSender = pc.addTrack(track, local)
   let cam = firstCam
   let videoSender: RTCRtpSender | null = null
   if (cam) {
@@ -146,11 +157,13 @@ async function open(opts: PeerOptions, role: 'offer' | 'answer'): Promise<{ pc: 
     ch.onmessage = (e) => {
       try {
         const m = JSON.parse(String(e.data)) as { cam?: unknown; q?: unknown }
+        if (!m || typeof m !== 'object') return
         if (typeof m.cam === 'boolean') {
           remoteCamera = m.cam
           emit()
         }
         takeRemoteQuality(m)
+        if (m.cam === undefined && m.q === undefined) opts.onCtl?.(m as Record<string, unknown>)
       } catch {
         // not ours
       }
@@ -234,6 +247,13 @@ async function open(opts: PeerOptions, role: 'offer' | 'answer'): Promise<{ pc: 
       if (ok) facing = next
       emit()
       return ok
+    },
+    async sendAudio(track) {
+      if (closed || !audioSender) return
+      await audioSender.replaceTrack(track ?? micTrack).catch(() => undefined)
+    },
+    sendCtl(msg) {
+      if (ctl?.readyState === 'open') ctl.send(JSON.stringify(msg))
     },
     close() {
       closed = true

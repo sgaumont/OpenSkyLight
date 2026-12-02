@@ -13,8 +13,11 @@ export const CALL_TIMEOUT_MS = 30_000
 export type CallEndReason = 'declined' | 'no-answer' | 'hung-up' | 'busy' | 'unavailable' | 'failed'
 
 export type CallSignal =
-  /** video (v0.8.216): a video call; both ends start with their camera on */
-  | { t: 'invite'; id: string; sdp: string; video?: boolean }
+  /**
+   * video (v0.8.216): a video call; both ends start with their camera on. `with` (v0.8.221): a
+   * group call, the names of the others the tablet is calling too ("with Dad and Grandma").
+   */
+  | { t: 'invite'; id: string; sdp: string; video?: boolean; with?: string[] }
   | { t: 'accept'; id: string; sdp: string }
   | { t: 'decline'; id: string }
   | { t: 'end'; id: string; reason: CallEndReason }
@@ -29,6 +32,35 @@ export interface CallPhone {
 export interface CallPhoneEntry extends CallPhone {
   /** the app is open (connected) right now */
   online: boolean
+}
+
+/**
+ * Group calls (v0.8.221): the tablet calls several phones at once (or adds one to a call). Every
+ * phone still has one connection, to the tablet; the tablet sends each phone a mix of its own
+ * microphone and the other phones (never that phone's own voice), and tells each phone who's on
+ * the call over the call's "ctl" data channel ({ room: RoomInfo }). A phone asks to add someone
+ * with { add: phoneId } and says it muted with { muted: boolean } on the same channel.
+ */
+export const MAX_ROOM_PHONES = 4
+
+/** The tablet itself, as a member of a group call (the phones show it as "Home"). */
+export const HOME_MEMBER_ID = 'home'
+
+export interface RoomMember {
+  /** a phone's id, or HOME_MEMBER_ID */
+  id: string
+  name: string
+  /** still ringing, or on the call */
+  state: 'ringing' | 'on'
+  muted: boolean
+  /** talking right now */
+  talking: boolean
+}
+
+/** What the tablet tells each phone on the call: everyone else on it, and who could be added. */
+export interface RoomInfo {
+  members: RoomMember[]
+  addable: CallPhone[]
 }
 
 /** What each end says when a call ends. */

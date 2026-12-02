@@ -81,6 +81,40 @@ describe('voice call hub (v0.8.214)', () => {
     expect(hub.current()).toBeNull()
   })
 
+  it('group call (v0.8.221): the tablet rings several phones; each leg ends on its own', () => {
+    hub.fromKiosk(mom.id, { t: 'invite', id: 'grp-mom', sdp: SDP, with: ["Dad's phone"] })
+    hub.fromKiosk(dad.id, { t: 'invite', id: 'grp-dad', sdp: SDP, with: ["Mom's phone"] })
+    expect(hub.legs().map((l) => l.id)).toEqual(['grp-mom', 'grp-dad'])
+    expect(toPhone.find((x) => x.id === mom.id)?.signal).toEqual({ t: 'invite', id: 'grp-mom', sdp: SDP, with: ["Dad's phone"] })
+    hub.fromPhone(dad, { t: 'accept', id: 'grp-dad', sdp: 'a' })
+    expect(toKiosk.at(-1)).toEqual({ signal: { t: 'accept', id: 'grp-dad', sdp: 'a' }, phone: dad })
+    // Mom never answers: only her leg ends
+    vi.advanceTimersByTime(30_000)
+    expect(toKiosk.at(-1)?.signal).toEqual({ t: 'end', id: 'grp-mom', reason: 'no-answer' })
+    expect(hub.legs().map((l) => [l.id, l.status])).toEqual([['grp-dad', 'active']])
+    // a phone calling Home meanwhile hears busy
+    hub.fromPhone(mom, { t: 'invite', id: 'mom-calls', sdp: SDP })
+    expect(toPhone.at(-1)).toEqual({ id: mom.id, signal: { t: 'end', id: 'mom-calls', reason: 'busy' } })
+    // the tablet adds Mom again (a new leg), then Dad leaves
+    hub.fromKiosk(mom.id, { t: 'invite', id: 'grp-mom2', sdp: SDP })
+    hub.fromPhone(dad, { t: 'end', id: 'grp-dad', reason: 'hung-up' })
+    expect(hub.legs().map((l) => l.id)).toEqual(['grp-mom2'])
+  })
+
+  it('group call: one leg per phone, at most 4 phones', () => {
+    const more: CallPhone[] = [3, 4, 5].map((n) => ({ id: `phone-more-000${n}`, name: `Phone ${n}` }))
+    online = [mom, dad, ...more]
+    hub.fromKiosk(mom.id, { t: 'invite', id: 'leg-1', sdp: SDP })
+    hub.fromKiosk(mom.id, { t: 'invite', id: 'leg-1b', sdp: SDP })
+    expect(toKiosk.at(-1)?.signal).toEqual({ t: 'end', id: 'leg-1b', reason: 'busy' })
+    hub.fromKiosk(dad.id, { t: 'invite', id: 'leg-2', sdp: SDP })
+    hub.fromKiosk(more[0].id, { t: 'invite', id: 'leg-3', sdp: SDP })
+    hub.fromKiosk(more[1].id, { t: 'invite', id: 'leg-4', sdp: SDP })
+    hub.fromKiosk(more[2].id, { t: 'invite', id: 'leg-5', sdp: SDP })
+    expect(toKiosk.at(-1)?.signal).toEqual({ t: 'end', id: 'leg-5', reason: 'busy' })
+    expect(hub.legs()).toHaveLength(4)
+  })
+
   it("ignores signals for another call or from the wrong phone", () => {
     hub.fromKiosk(mom.id, { t: 'invite', id: 'call-9', sdp: SDP })
     hub.fromPhone(dad, { t: 'accept', id: 'call-9', sdp: 'x' })

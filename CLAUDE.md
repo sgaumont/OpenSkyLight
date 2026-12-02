@@ -1096,6 +1096,30 @@ Add unit tests where sensible.
   RMS, and Windows' input meter started maxed and sank. The user fixed it in Windows (mic level/processing too high) and
   turned Dolby off for the speakers. If it comes back, likely Chrome raising the Windows mic volume again: disable
   feature `WebRtcAllowInputVolumeAdjustment` in main (app.commandLine) and/or a per-2 s mic-level trace in the report.
+- v0.8.221: **group calls, step 1: voice** (user's mockup https://claude.ai/artifact/NdoGKXp4t9cjXkFPs2SUew, pages "Call a
+  phone" + "Group calls"; user's rules: the tablet is ALWAYS in the call — no phone-to-phone calls (they use WhatsApp);
+  the tablet starts them, phones can add people). Up to `MAX_ROOM_PHONES` = 4. Every phone keeps ONE connection, to the
+  tablet. Tablet: renderer `features/calls/room.ts` `createRoom()` = one leg per phone, each an ordinary one-to-one
+  `createCallStore` (+ callPeer); `tabletRoom` replaces `tabletCalls`. One leg = the old one-to-one screens (SingleCall /
+  VideoCall in Calls.tsx; Mute/Hang up go through the room); two or more = `GroupCall` (circle per phone, green ring =
+  talking, Muted / Ringing… + Stop, Mute, Add someone, **End for all** = every leg). Sound: with ≥2 legs connected, a
+  WebAudio mixer (own mic capture + each leg's remote track, an AnalyserNode each) builds a mix-minus per phone (shared
+  `mixPlan`: Home + the other phones, never itself) and swaps it into that leg with `CallPeer.sendAudio(track)`
+  (replaceTrack; null = back to the mic) — no renegotiation, phones unchanged media-wise; the tablet still plays each
+  phone through its leg's own <audio> (which also keeps remote tracks audible to WebAudio). Talking = RMS > 0.03, held
+  700 ms. Room info → each phone over the "ctl" channel `{room: RoomInfo}` (members: Home first + other phones with
+  ringing/on, muted, talking; addable = phones not on it, from `call:phones`), on every change + every 3 s; a phone sends
+  `{muted}` on mute and `{add: phoneId}` from its Add sheet (`CallPeer.sendCtl`, `PeerOptions.onCtl`, callStore
+  `room`/`add`/`sendCtl`/`sendAudio`, transport `onCtl`; shared/callRoom.ts `asRoomInfo` checks it). Invite gains
+  `with?: string[]` ("with Dad and Grandma" on the phone's incoming screen; zod ≤8×60). Hub (main/calls/callHub.ts):
+  a Map of legs, one per phone, each with its own ring/timeout/push/end; a phone calling Home while the tablet is on any
+  call = busy; `legs()` (+ `current()` = the oldest, tests). Picker (Calls.tsx `CallPhoneButton`): row = tick · name ·
+  🎥 · 📞 (no "App closed" line, user), "Everyone" row (voice), tick 2+ → bar "Call Dad and Mom" + Voice (1 ticked: Video
+  too). Phone CallScreen: group view ("Group call", member circles, Add sheet = `BottomSheet`, Leave instead of Hang up);
+  a one-to-one voice call with the tablet also shows Add. **Group video is NOT built yet** (step 2): `room.call` forces
+  voice for 2+, `room.add` refuses in a video call, Add buttons hidden in video calls. Checks: tests callRoom.test.ts +
+  callHub group cases; scratchpad verify-group.mjs (29: tablet + 3 phone web apps in their own Electron partitions =
+  separate phone ids; with tablet + Mom muted Dad hears exactly 0 — his own mic is not sent back) + verify-quality 17/17.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

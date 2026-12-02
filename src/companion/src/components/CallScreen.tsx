@@ -1,7 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { namesList } from '@shared/callRoom'
+import type { RoomInfo } from '@shared/calls'
 import { phoneCalls, TABLET, usePhoneCall } from '../api/calls'
 import { useBackHandler } from '../lib/backButton'
 import type { PeerMedia } from '../lib/callPeer'
+import { BottomSheet } from './ui'
 import { VideoView } from './VideoView'
 
 const mmss = (ms: number): string => {
@@ -32,6 +35,15 @@ function FlipGlyph({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M4 9a8 8 0 0 1 14.5-3.5L20 7M20 3v4h-4M20 15a8 8 0 0 1-14.5 3.5L4 17M4 21v-4h4" />
+    </svg>
+  )
+}
+
+function AddPersonGlyph({ size = 30 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <circle cx="10" cy="8" r="3.5" />
+      <path d="M3 20c.7-3.6 3.4-5.6 7-5.6s6.3 2 7 5.6M19 8v6M16 11h6" />
     </svg>
   )
 }
@@ -94,6 +106,8 @@ export function CallScreen() {
   const view = usePhoneCall((s) => s.view)
   const ended = usePhoneCall((s) => s.ended)
   const media = usePhoneCall((s) => s.media)
+  const room = usePhoneCall((s) => s.room)
+  const [adding, setAdding] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     if (view.kind !== 'active') return
@@ -137,6 +151,9 @@ export function CallScreen() {
   const theirs = !!pictures && view.kind === 'active' && pictures.remoteCamera && pictures.remote.getVideoTracks().length > 0
   const ours = pictures?.local && pictures.cameraOn ? pictures.local : null
   const mirror = pictures?.facing === 'user'
+  // v0.8.221: a group call (the tablet says who else is on it); voice only for now
+  const group = view.kind === 'active' && !view.video && !!room && room.members.length >= 2
+  const canAdd = view.kind === 'active' && !view.video && !!room && room.addable.length > 0
   return (
     <div
       className="fixed inset-0 z-[60] flex flex-col items-center justify-between overflow-hidden bg-[#1f2a3d] px-6 text-white"
@@ -163,16 +180,24 @@ export function CallScreen() {
             {view.video ? <CameraGlyph size={52} /> : <PhoneGlyph size={52} />}
           </span>
         )}
-        <h1 className={`font-display font-semibold [text-shadow:0_1px_4px_rgba(0,0,0,0.6)] ${theirs ? 'text-2xl' : 'text-4xl'}`}>{view.party.name}</h1>
+        <h1 className={`font-display font-semibold [text-shadow:0_1px_4px_rgba(0,0,0,0.6)] ${theirs ? 'text-2xl' : 'text-4xl'}`}>
+          {group ? 'Group call' : view.party.name}
+        </h1>
         <p className="text-lg font-bold text-white/80 tabular-nums [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]" data-call-status>
           {status}
         </p>
+        {view.kind === 'incoming' && view.with && view.with.length > 0 && (
+          <p className="text-center text-base font-bold" data-call-with>
+            with {namesList(view.with)}
+          </p>
+        )}
         {pictures && view.kind === 'active' && !pictures.remoteCamera && (
           <p className="text-base font-bold text-white/70" data-remote-camera-off>
             {view.party.name}'s camera is off
           </p>
         )}
       </div>
+      {group && room && <GroupMembers room={room} />}
       {view.kind === 'incoming' ? (
         <div className="relative z-10 flex w-full max-w-xs justify-between">
           <RoundButton label="Decline" bg="bg-[#e5484d]" onClick={() => phoneCalls.decline()}>
@@ -195,12 +220,85 @@ export function CallScreen() {
             </RoundButton>
           )}
           {pictures?.local && <CameraButtons media={pictures} />}
-          <RoundButton label="Hang up" bg="bg-[#e5484d]" onClick={() => phoneCalls.hangUp()}>
+          {canAdd && (
+            <RoundButton label="Add" bg="bg-white/20" onClick={() => setAdding(true)}>
+              <AddPersonGlyph />
+            </RoundButton>
+          )}
+          {/* in a group call only this phone leaves; the call goes on */}
+          <RoundButton label={group ? 'Leave' : 'Hang up'} bg="bg-[#e5484d]" onClick={() => phoneCalls.hangUp()}>
             <PhoneGlyph size={32} down />
           </RoundButton>
         </div>
       )}
+      {adding && room && <AddSheet room={room} onClose={() => setAdding(false)} />}
     </div>
+  )
+}
+
+const MEMBER_COLORS = ['#d95b3a', '#3f8f6a', '#b86b9c', '#4d6fa8', '#b8742c']
+
+/** everyone else on a group call (v0.8.221): Home first; a green ring while they talk */
+function GroupMembers({ room }: { room: RoomInfo }) {
+  return (
+    <div className="relative z-10 grid w-full max-w-sm grid-cols-2 gap-x-4 gap-y-6" data-call-members>
+      {room.members.map((m, i) => {
+        const ringing = m.state === 'ringing'
+        return (
+          <div key={m.id} className="flex min-w-0 flex-col items-center gap-2" data-call-member={m.id}>
+            <span
+              aria-hidden
+              className={`flex h-20 w-20 items-center justify-center rounded-full text-3xl font-extrabold ${ringing ? 'border-2 border-dashed border-white/40 text-white/60' : ''}`}
+              style={
+                ringing
+                  ? undefined
+                  : { backgroundColor: MEMBER_COLORS[i % MEMBER_COLORS.length], boxShadow: m.talking ? '0 0 0 4px #1f2a3d, 0 0 0 8px #4cc38a' : undefined }
+              }
+            >
+              {m.name.trim().charAt(0).toUpperCase()}
+            </span>
+            <span className="max-w-full truncate text-base font-extrabold">{m.name}</span>
+            <span className="text-xs font-bold text-white/75">
+              {ringing ? 'Ringing…' : m.muted ? <span className="text-[#ff9d90]">Muted</span> : m.talking ? <span className="text-[#4cc38a]">Talking</span> : ' '}
+            </span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/** "Add to the call" (v0.8.221): the tablet rings that phone and connects it to everyone */
+function AddSheet({ room, onClose }: { room: RoomInfo; onClose: () => void }) {
+  return (
+    <BottomSheet onClose={onClose} label="Add to the call">
+      <div className="flex flex-col gap-3 text-ink" data-call-add-sheet>
+        <div>
+          <h2 className="text-xl font-extrabold">Add to the call</h2>
+          <p className="text-sm font-bold text-ink-soft">On the call: {namesList(room.members.map((m) => m.name))}</p>
+        </div>
+        {room.addable.map((p) => (
+          <div key={p.id} className="flex min-h-16 items-center gap-3 rounded-2xl bg-panel py-2 pr-2 pl-4">
+            <span className="min-w-0 flex-1 truncate text-lg font-extrabold">{p.name}</span>
+            <button
+              type="button"
+              aria-label={`Add ${p.name} to the call`}
+              onClick={() => {
+                phoneCalls.add(p.id)
+                onClose()
+              }}
+              className="pressable flex min-h-12 items-center gap-2 rounded-full bg-[#2b7a4b] pr-[18px] pl-3.5 text-base font-extrabold text-white"
+              data-call-add={p.id}
+            >
+              <AddPersonGlyph size={22} />
+              Add
+            </button>
+          </div>
+        ))}
+        {room.addable.length === 0 && <p className="py-3 text-center text-base font-bold text-ink-soft">Everyone is on the call already.</p>}
+        <p className="text-xs font-bold text-ink-soft">Home rings them and connects them to everyone.</p>
+      </div>
+    </BottomSheet>
   )
 }
 

@@ -1,5 +1,6 @@
 import { createStore } from 'zustand/vanilla'
-import { END_TEXT, type CallPhone, type CallSignal } from '@shared/calls'
+import { END_TEXT, type CallPhone, type CallSignal, type RoomInfo } from '@shared/calls'
+import { asRoomInfo } from '@shared/callRoom'
 import { makeAnswer, makeOffer, NoMicrophoneError, type CallPeer, type PeerMedia } from './callPeer'
 
 /** Who's on the other end (the tablet, or a phone, from the tablet's side). */
@@ -9,7 +10,8 @@ export type CallParty = CallPhone
 export type CallView =
   | { kind: 'idle' }
   | { kind: 'outgoing'; id: string; party: CallParty; video: boolean }
-  | { kind: 'incoming'; id: string; party: CallParty; offer: string; video: boolean }
+  /** `with` (v0.8.221): a group call, the others the tablet is calling too */
+  | { kind: 'incoming'; id: string; party: CallParty; offer: string; video: boolean; with?: string[] }
   | { kind: 'connecting'; id: string; party: CallParty; video: boolean }
   | { kind: 'active'; id: string; party: CallParty; since: number; muted: boolean; video: boolean }
 
@@ -19,12 +21,16 @@ export interface CallState {
   ended: { text: string; at: number } | null
   /** the streams and camera state while a call has them (the call screen's pictures) */
   media: PeerMedia | null
+  /** the phone, on a call with the tablet (v0.8.221): who else is on it, who could be added */
+  room: RoomInfo | null
 }
 
 export interface CallTransport {
   /** send a signal to `to` (the phone's id from the tablet; ignored on the phone, it always goes to the tablet) */
   send: (to: string, signal: CallSignal) => Promise<void>
   ring: { start: () => void; stop: () => void }
+  /** the tablet (v0.8.221): a phone's "ctl" message about the group call (muted / add) */
+  onCtl?: (msg: Record<string, unknown>, callId: string) => void
 }
 
 const newId = (): string => Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
@@ -34,7 +40,7 @@ const newId = (): string => Math.random().toString(36).slice(2, 10) + Date.now()
  * tablet, only the transport differs. One call at a time; a second invite is answered "busy".
  */
 export function createCallStore(transport: CallTransport) {
-  const store = createStore<CallState>(() => ({ view: { kind: 'idle' }, ended: null, media: null }))
+  const store = createStore<CallState>(() => ({ view: { kind: 'idle' }, ended: null, media: null, room: null }))
   let peer: CallPeer | null = null
   let accept: ((sdp: string) => Promise<void>) | null = null
 
@@ -49,12 +55,26 @@ export function createCallStore(transport: CallTransport) {
       if (v.kind !== 'idle' && v.id === id) store.setState({ media })
     }
 
+  /** a "ctl" message for the call that's on now: the tablet's room info, else the transport's */
+  const ctlFor =
+    (id: string) =>
+    (msg: Record<string, unknown>): void => {
+      const v = store.getState().view
+      if (v.kind === 'idle' || v.id !== id) return
+      if ('room' in msg) {
+        const room = asRoomInfo(msg.room)
+        if (room) store.setState({ room })
+        return
+      }
+      transport.onCtl?.(msg, id)
+    }
+
   function cleanup(endedText?: string): void {
     transport.ring.stop()
     peer?.close()
     peer = null
     accept = null
-    store.setState({ media: null })
+    store.setState({ media: null, room: null })
     set({ kind: 'idle' }, endedText)
   }
 
@@ -69,17 +89,24 @@ export function createCallStore(transport: CallTransport) {
   return {
     store,
 
-    async call(party: CallParty, video = false): Promise<void> {
+    /** `withNames` (v0.8.221, the tablet): a group call, the others it is calling too */
+    async call(party: CallParty, video = false, withNames?: string[]): Promise<void> {
       if (store.getState().view.kind !== 'idle') return
       const id = newId()
       set({ kind: 'outgoing', id, party, video })
       try {
-        const offer = await makeOffer({ video, onLost: lost, onMedia: mediaFor(id) })
+        const offer = await makeOffer({ video, onLost: lost, onMedia: mediaFor(id), onCtl: ctlFor(id) })
         // hung up while the microphone was starting
         if (store.getState().view.kind !== 'outgoing') return offer.peer.close()
         peer = offer.peer
         accept = offer.accept
-        await transport.send(party.id, { t: 'invite', id, sdp: offer.sdp, ...(video ? { video: true } : {}) })
+        await transport.send(party.id, {
+          t: 'invite',
+          id,
+          sdp: offer.sdp,
+          ...(video ? { video: true } : {}),
+          ...(withNames?.length ? { with: withNames } : {})
+        })
       } catch (e) {
         cleanup(e instanceof NoMicrophoneError ? e.message : END_TEXT.failed)
       }
@@ -91,7 +118,7 @@ export function createCallStore(transport: CallTransport) {
       transport.ring.stop()
       set({ kind: 'connecting', id: v.id, party: v.party, video: v.video })
       try {
-        const answer = await makeAnswer(v.offer, { video: v.video, onLost: lost, onMedia: mediaFor(v.id) })
+        const answer = await makeAnswer(v.offer, { video: v.video, onLost: lost, onMedia: mediaFor(v.id), onCtl: ctlFor(v.id) })
         if (store.getState().view.kind !== 'connecting') return answer.peer.close()
         peer = answer.peer
         await transport.send(v.party.id, { t: 'accept', id: v.id, sdp: answer.sdp })
@@ -120,7 +147,25 @@ export function createCallStore(transport: CallTransport) {
       const v = store.getState().view
       if (v.kind !== 'active') return
       peer?.setMuted(!v.muted)
+      // group calls (v0.8.221): the tablet shows the others that we're muted
+      peer?.sendCtl({ muted: !v.muted })
       set({ ...v, muted: !v.muted })
+    },
+
+    /** the phone (v0.8.221): ask the tablet to ring another phone into this call */
+    add(phoneId: string): void {
+      if (store.getState().view.kind !== 'active') return
+      peer?.sendCtl({ add: phoneId })
+    },
+
+    /** the tablet (v0.8.221): a message to this phone on the call's "ctl" channel */
+    sendCtl(msg: Record<string, unknown>): void {
+      peer?.sendCtl(msg)
+    },
+
+    /** the tablet (v0.8.221): send this phone a mix instead of the microphone (null = the microphone) */
+    async sendAudio(track: MediaStreamTrack | null): Promise<void> {
+      await peer?.sendAudio(track)
     },
 
     /** video calls: our camera off / on */
@@ -145,7 +190,14 @@ export function createCallStore(transport: CallTransport) {
           void transport.send(party.id, { t: 'end', id: signal.id, reason: 'busy' }).catch(() => {})
           return
         }
-        set({ kind: 'incoming', id: signal.id, party, offer: signal.sdp, video: !!signal.video })
+        set({
+          kind: 'incoming',
+          id: signal.id,
+          party,
+          offer: signal.sdp,
+          video: !!signal.video,
+          ...(signal.with?.length ? { with: signal.with.slice(0, 8) } : {})
+        })
         // v0.8.218: it may be answered already: Answer tapped on the phone's notification before the
         // invite got here answers inside that set() (the native glue's subscriber), and a ring
         // started now would go on for the whole call

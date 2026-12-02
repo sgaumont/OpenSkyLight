@@ -352,7 +352,7 @@ export const noteKioskAddSchema = z.object({ text: z.string().trim().min(1).max(
 const sdp = z.string().min(10).max(48_000)
 const callId = z.string().regex(/^[A-Za-z0-9_-]{6,64}$/)
 export const callSignalSchema = z.discriminatedUnion('t', [
-  z.object({ t: z.literal('invite'), id: callId, sdp, video: z.boolean().optional() }),
+  z.object({ t: z.literal('invite'), id: callId, sdp, video: z.boolean().optional(), with: z.array(z.string().max(60)).max(8).optional() }),
   z.object({ t: z.literal('accept'), id: callId, sdp }),
   z.object({ t: z.literal('decline'), id: callId }),
   z.object({ t: z.literal('end'), id: callId, reason: z.enum(['declined', 'no-answer', 'hung-up', 'busy', 'unavailable', 'failed']) })
