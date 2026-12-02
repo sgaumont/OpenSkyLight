@@ -1091,6 +1091,11 @@ Add unit tests where sensible.
   ringing only USAGE_NOTIFICATION_RINGTONE/MediaPlayer plays, no page oscillators; on the call one AAudio output,
   notification gone, picture on; verify-ring-after-answer + verify-quality 17/17. Confirm on the real phone:
   phone `device.players` = VOICE_COMMUNICATION and phone mic ≈ 0 while only the tablet talks.
+  **Confirmed 2026-12-02** (players VOICE_COMMUNICATION, no echo at the tablet). The leftover "phone crackles for the
+  first 5–10 s" was the Surface's mic, not the app: the network was clean (0 lost), the tablet's sent level ran 0.2–0.36
+  RMS, and Windows' input meter started maxed and sank. The user fixed it in Windows (mic level/processing too high) and
+  turned Dolby off for the speakers. If it comes back, likely Chrome raising the Windows mic volume again: disable
+  feature `WebRtcAllowInputVolumeAdjustment` in main (app.commandLine) and/or a per-2 s mic-level trace in the report.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",
