@@ -451,14 +451,27 @@ function RoundButton({
   )
 }
 
-/** a round 72 px call button in the picker (mockup: name · camera · phone) */
-function PickButton({ label, onClick, data, children }: { label: string; onClick: () => void; data: Record<string, string>; children: React.ReactNode }) {
+/** a round 72 px call button in the picker, greyed out when it can't be used yet */
+function PickButton({
+  label,
+  onClick,
+  data,
+  disabled,
+  children
+}: {
+  label: string
+  onClick: () => void
+  data: Record<string, string>
+  disabled?: boolean
+  children: React.ReactNode
+}) {
   return (
     <button
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="pressable flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-full bg-[#2b7a4b] text-white"
+      disabled={disabled}
+      className="pressable flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-full bg-[#2b7a4b] text-white disabled:bg-ink-faint/40 disabled:text-white/80"
       {...data}
     >
       {children}
@@ -466,36 +479,12 @@ function PickButton({ label, onClick, data, children }: { label: string; onClick
   )
 }
 
-function Tick({ on, label, onClick, disabled }: { on: boolean; label: string; onClick: () => void; disabled?: boolean }) {
-  return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={on}
-      aria-label={label}
-      onClick={onClick}
-      disabled={disabled}
-      className={`pressable flex h-11 w-11 shrink-0 items-center justify-center rounded-full disabled:opacity-40 ${
-        on ? 'bg-[#2b7a4b] text-white' : 'border-[3px] border-ink-faint bg-card'
-      }`}
-    >
-      {on && (
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="M5 12.5l4.5 4.5L19 7.5" />
-        </svg>
-      )}
-    </button>
-  )
-}
-
 /**
- * "📞 Call a phone" (Chat screen). v0.8.221 (the user's mockup): each phone is a row — tick box,
- * name, then 🎥 video and 📞 voice for just that phone; "Everyone" calls every phone at once; tick
- * two or more and a bar calls them together (group calls are voice for now).
+ * "📞 Call a phone" (Chat screen). v0.8.222 (user's layout): "Everyone" on top, then each phone —
+ * a name with 🎥 video and 📞 voice beside it. Everyone's video waits for group video (next step).
  */
 export function CallPhoneButton() {
   const [open, setOpen] = useState(false)
-  const [picked, setPicked] = useState<string[]>([])
   const busy = useRoom((s) => s.legs.length > 0)
   const { data: phones = [] } = useQuery({
     queryKey: ['callPhones'],
@@ -503,19 +492,14 @@ export function CallPhoneButton() {
     enabled: open,
     refetchInterval: open ? 2_000 : false
   })
-  const close = (): void => {
-    setOpen(false)
-    setPicked([])
-  }
   const start = (list: CallPhone[], video = false): void => {
-    close()
+    setOpen(false)
     tabletRoom.call(
       list.map((p) => ({ id: p.id, name: p.name })),
       video
     )
   }
-  const pickedPhones = phones.filter((p) => picked.includes(p.id))
-  const toggle = (id: string): void => setPicked((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]))
+  const everyone = phones.slice(0, MAX_ROOM_PHONES)
   return (
     <>
       <button
@@ -530,88 +514,40 @@ export function CallPhoneButton() {
         </span>
         Call a phone
       </button>
-      <Dialog open={open} onClose={close} title="Call a phone">
-        {phones.length > 1 && (
-          <p className="-mt-2 mb-4 text-lg font-bold text-ink-soft">
-            {picked.length ? `${picked.length} picked · tap a name again to untick it` : 'Tick names to call several at once'}
-          </p>
-        )}
+      <Dialog open={open} onClose={() => setOpen(false)} title="Call a phone">
         <div className="flex flex-col gap-3" data-call-picker>
           {phones.length === 0 && (
             <p className="py-4 text-center text-xl font-bold text-ink-soft">
               No phones yet. Open Family Skyview on a phone once and it shows up here.
             </p>
           )}
-          {phones.length > 1 && picked.length === 0 && (
-            <div className="flex min-h-[92px] items-center gap-4 rounded-[18px] bg-sun-soft py-2.5 pr-3.5 pl-4" data-call-everyone>
-              <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-sun text-ink">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="9" cy="8" r="3.2" />
-                  <path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5" />
-                  <circle cx="17" cy="9" r="2.5" />
-                  <path d="M16.5 13.6c2.4.3 4 1.9 4.5 4.4" />
-                </svg>
-              </span>
+          {phones.length > 1 && (
+            <div className="flex min-h-[92px] items-center gap-4 rounded-[18px] bg-sun-soft py-2.5 pr-3.5 pl-6" data-call-everyone>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-[26px] font-extrabold">Everyone</span>
-                <span className="truncate text-lg font-bold text-ink-soft">{namesList(phones.slice(0, MAX_ROOM_PHONES).map((p) => p.name))}</span>
+                <span className="text-lg font-bold text-ink-soft">{namesList(everyone.map((p) => p.name))}</span>
+                <span className="text-base font-bold text-ink-soft">Video for everyone is coming next</span>
               </span>
-              <PickButton label="Call everyone" onClick={() => start(phones.slice(0, MAX_ROOM_PHONES))} data={{ 'data-call-everyone-voice': '' }}>
+              <PickButton label="Video call everyone" onClick={() => start(everyone, true)} data={{ 'data-call-everyone-video': '' }} disabled>
+                <CameraGlyph size={34} />
+              </PickButton>
+              <PickButton label="Call everyone" onClick={() => start(everyone)} data={{ 'data-call-everyone-voice': '' }}>
                 <PhoneGlyph size={32} />
               </PickButton>
             </div>
           )}
-          {phones.map((p) => {
-            const on = picked.includes(p.id)
-            return (
-              <div
-                key={p.id}
-                className={`flex min-h-[92px] items-center gap-4 rounded-[18px] border-2 py-2.5 pr-3.5 pl-4 ${on ? 'border-[#2b7a4b] bg-[#2b7a4b]/15' : 'border-transparent bg-panel'}`}
-                data-call-row={p.id}
-              >
-                {phones.length > 1 && (
-                  <Tick on={on} label={`Pick ${p.name}`} onClick={() => toggle(p.id)} disabled={!on && picked.length >= MAX_ROOM_PHONES} />
-                )}
-                <span className="min-w-0 flex-1 truncate text-[26px] font-extrabold">{p.name}</span>
-                {picked.length === 0 && (
-                  <>
-                    <PickButton label={`Video call ${p.name}`} onClick={() => start([p], true)} data={{ 'data-call-video-phone': p.id }}>
-                      <CameraGlyph size={34} />
-                    </PickButton>
-                    <PickButton label={`Call ${p.name}`} onClick={() => start([p])} data={{ 'data-call-phone': p.id }}>
-                      <PhoneGlyph size={32} />
-                    </PickButton>
-                  </>
-                )}
-              </div>
-            )
-          })}
+          {phones.map((p) => (
+            <div key={p.id} className="flex min-h-[92px] items-center gap-4 rounded-[18px] bg-panel py-2.5 pr-3.5 pl-6" data-call-row={p.id}>
+              <span className="min-w-0 flex-1 truncate text-[26px] font-extrabold">{p.name}</span>
+              <PickButton label={`Video call ${p.name}`} onClick={() => start([p], true)} data={{ 'data-call-video-phone': p.id }}>
+                <CameraGlyph size={34} />
+              </PickButton>
+              <PickButton label={`Call ${p.name}`} onClick={() => start([p])} data={{ 'data-call-phone': p.id }}>
+                <PhoneGlyph size={32} />
+              </PickButton>
+            </div>
+          ))}
         </div>
-        {picked.length > 0 && (
-          <div className="mt-4 flex items-center gap-3 border-t border-line pt-4" data-call-picked-bar>
-            <span className="min-w-0 flex-1 truncate text-[22px] font-extrabold">Call {namesList(pickedPhones.map((p) => p.name))}</span>
-            {pickedPhones.length === 1 && (
-              <button
-                type="button"
-                onClick={() => start(pickedPhones, true)}
-                className="pressable flex min-h-[72px] items-center gap-2.5 rounded-full bg-[#2b7a4b] pr-6 pl-5 text-[22px] font-extrabold text-white"
-                data-call-picked-video
-              >
-                <CameraGlyph size={30} />
-                Video
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => start(pickedPhones)}
-              className="pressable flex min-h-[72px] items-center gap-2.5 rounded-full bg-[#2b7a4b] pr-6 pl-5 text-[22px] font-extrabold text-white"
-              data-call-picked-voice
-            >
-              <PhoneGlyph size={28} />
-              Voice
-            </button>
-          </div>
-        )}
       </Dialog>
     </>
   )
