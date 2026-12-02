@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addablePhones, asRoomInfo, compositeLayout, mixPlan, namesList, roomInfoFor, videoTilesFor, type RoomLeg, type TileRect } from '../../src/shared/callRoom'
-import { HOME_MEMBER_ID, MAX_ROOM_PHONES } from '../../src/shared/calls'
+import { callsOnlyPhoneId, HOME_MEMBER_ID, homeNameFor, isCallsOnly, MAX_ROOM_PHONES } from '../../src/shared/calls'
 
 const dad: RoomLeg = { id: 'phone-dad-0001', name: 'Dad', state: 'on', muted: false }
 const mom: RoomLeg = { id: 'phone-mom-0002', name: 'Mom', state: 'on', muted: true }
@@ -46,6 +46,25 @@ describe('group calls: the room (v0.8.221)', () => {
       { id: 'p1', name: 'x'.repeat(60), state: 'on', muted: false, talking: false }
     ])
     expect(info?.addable).toEqual([{ id: 'p2', name: 'Kate' }])
+  })
+
+  it('a calls-only phone (the grandparents, v0.8.224) sees the tablet as "Family" and can add no one', () => {
+    const nana: RoomLeg = { id: callsOnlyPhoneId('0123456789abcdef'), name: 'Nana', state: 'on', muted: false }
+    const book = [...phones, { id: nana.id, name: 'Nana', callsOnly: true }]
+    // by its id alone (the room may only know { id, name })
+    const hers = roomInfoFor(nana.id, [dad, nana], { muted: false }, new Set(), book)
+    expect(hers.members.map((m) => m.name)).toEqual(['Family', 'Dad'])
+    expect(hers.addable).toEqual([])
+    // the family still sees "Home", and may add her
+    const his = roomInfoFor(dad.id, [dad, nana], { muted: false }, new Set(), book)
+    expect(his.members.map((m) => m.name)).toEqual(['Home', 'Nana'])
+    expect(his.addable.map((p) => p.name)).toContain('Mom')
+    // her group video picture names the tablet "Family" too
+    expect(videoTilesFor(nana.id, [dad, nana], { muted: false, camera: true }, new Set(), new Map())[0].name).toBe('Family')
+    expect(isCallsOnly({ id: nana.id })).toBe(true)
+    expect(isCallsOnly({ id: 'phone-dad-0001' })).toBe(false)
+    expect(isCallsOnly({ id: 'x', callsOnly: true })).toBe(true)
+    expect(homeNameFor(null)).toBe('Home')
   })
 
   it('names read like a sentence', () => {

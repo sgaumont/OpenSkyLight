@@ -31,7 +31,7 @@ import type { CompanionServer } from '../companion/companionServer'
 import type { TravelService } from '../services/travelService'
 import type { NotifyService } from '../services/notifyService'
 import type { BinService } from '../services/binService'
-import type { CallPhoneEntry, CallQualityReport, CallSignal } from '@shared/calls'
+import type { CallPhoneEntry, CallQualityReport, CallSignal, CallsOnlyPhoneDto } from '@shared/calls'
 
 export interface Services {
   settings: SettingsService
@@ -61,7 +61,14 @@ export interface Services {
   notify: NotifyService
   bins: BinService
   /** voice calls (v0.8.214) */
-  calls: { phones: () => CallPhoneEntry[]; send: (to: string, signal: CallSignal) => void; quality: (r: CallQualityReport) => void }
+  calls: {
+    phones: () => CallPhoneEntry[]
+    send: (to: string, signal: CallSignal) => void
+    quality: (r: CallQualityReport) => void
+    /** v0.8.224: the grandparents' calls-only phones */
+    callsOnlyPhones: () => CallsOnlyPhoneDto[]
+    removeCallsOnly: (id: string) => void
+  }
 }
 
 /**
@@ -114,7 +121,9 @@ const PARENT_GATED: Set<IpcChannel> = new Set([
   'camera:remove',
   'companion:issueToken',
   'companion:unpairAll',
-  'companion:removePhone'
+  'companion:removePhone',
+  'companion:addCallsPhone',
+  'companion:removeCallsPhone'
 ])
 
 /** Channels that mutate data, mapped to the domain the renderer should refetch. */
@@ -445,6 +454,9 @@ export function buildChannelTable(services: Services): ChannelTable {
   handle('companion:notifyStatus', null, () => services.notify.status())
   handle('companion:testPhone', s.notifyPhoneSchema, (req) => services.notify.testPhone(req.id))
   handle('companion:removePhone', s.notifyPhoneSchema, (req) => services.notify.removePhone(req.id))
+  handle('companion:addCallsPhone', s.callsPhoneNameSchema, (req) => services.companion.issueCallsToken(req.name))
+  handle('companion:callsPhones', null, () => services.calls.callsOnlyPhones())
+  handle('companion:removeCallsPhone', s.callsPhoneIdSchema, (req) => services.calls.removeCallsOnly(req.id))
 
   handle('auth:getStatus', null, () => ({
     pinSet: services.auth.pinSet(),

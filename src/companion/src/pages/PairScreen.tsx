@@ -16,7 +16,8 @@ export function PairScreen({ onRetry }: { onRetry: () => void }) {
         <li>On the display, open Settings → General</li>
         <li>
           Under <span className="font-extrabold">Companion app</span>, tap{' '}
-          <span className="font-extrabold">Pair a phone</span>
+          <span className="font-extrabold">Pair a phone</span> (or, for calls only, type a name and tap{' '}
+          <span className="font-extrabold">Pair a calls-only phone</span>)
         </li>
         <li>{native ? 'Tap Scan below and point this phone at the QR code' : "Scan the QR code with this phone's camera"}</li>
       </ol>
@@ -100,7 +101,7 @@ function AppPairing({ onPaired }: { onPaired: () => void }) {
 }
 
 /** Family Skyview's own icon ("Sky window", same art as android/…/ic_launcher_foreground.xml). */
-function SkyWindowIcon() {
+export function SkyWindowIcon() {
   return (
     <svg viewBox="0 0 100 100" className="h-20 w-20 rounded-3xl shadow-card" aria-hidden="true" data-app-icon>
       <rect width="100" height="100" fill="#263B5E" />

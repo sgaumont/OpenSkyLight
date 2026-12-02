@@ -1,15 +1,22 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { adoptTokenFromUrl } from './api/client'
+import { adoptTokenFromUrl, refreshPairScope } from './api/client'
+import { setScopeChecking } from './lib/pairScope'
 import { registerServiceWorker } from './api/push'
 import { mirrorToNative } from './api/base'
 import { getPhoneName } from './lib/phoneName'
-import App from './App'
+import { Root } from './Root'
 import './styles.css'
 
-// pairing QR puts the token in the fragment; stash it before anything renders
-adoptTokenFromUrl()
+// pairing QR puts the token in the fragment; stash it before anything renders, then ask the tablet
+// whether it's a full or a calls-only pairing (v0.8.224; a calls-only one switches to the calls screen)
+if (adoptTokenFromUrl()) {
+  setScopeChecking(true)
+  void refreshPairScope()
+    .catch(() => undefined)
+    .finally(() => setScopeChecking(false))
+}
 // phone notifications (only where the page is https, i.e. the Tailscale address)
 registerServiceWorker()
 // Android app: keep the native copy of this phone's name in step (no-op on the web app)
@@ -28,7 +35,7 @@ const queryClient = new QueryClient()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <App />
+      <Root />
     </QueryClientProvider>
   </StrictMode>
 )

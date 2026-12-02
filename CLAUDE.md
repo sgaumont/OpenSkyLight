@@ -1154,6 +1154,37 @@ Add unit tests where sensible.
   for the others but never in its own picture; tablet camera off; mix-minus silence; back to 1:1 = the tablet's camera
   again; phone Add; Everyone video = three 544×992 pictures at ~15 fps) + verify-group 30/30 + verify-quality 17/17.
   Old phone apps (≤0.8.222) on a group video call show the picture full-screen cropped (their one-to-one layout).
+- v0.8.224: **calls-only phones (the grandparents)**: user's rule — they can call the tablet and be called by it, and
+  must NOT see or change calendar, chores, rewards, lists, chat, photos. Same Family Skyview app (user's choice: no
+  separate APK); the TABLET enforces it. Tokens (`companionTokens.ts`): calls-only pairings live under their own raw key
+  `companion.callTokens.v1` [{id, name, createdAt, h}] (an older build doesn't know them → refused, never full); `check()`
+  → `{scope:'full'} | {scope:'calls', id, name}`; `verify()`/`count()`/`revokeAll()` are FULL only ("Unpair all devices"
+  leaves the grandparents paired; each has its own Remove). Server: `authorize(req, res, need)` — /api/events, /api/call,
+  /api/addresses and NEW `GET /api/me` ({scope, name, home}) take 'calls'; rpc + photos need 'full' and answer a calls-only
+  token **403 CALLS_ONLY (never 401: a 401 unpairs the phone)**. A calls-only phone's id/name come from its pairing, not
+  its headers: id `calls-<16 hex>` (`callsOnlyPhoneId`), name typed on the tablet, `CallPhone.callsOnly: true`; a family
+  phone's X-Phone-Id may not start with `calls-` (400), so the prefix alone marks one (`isCallsOnly`). Its event stream
+  gets call signals only (no `{domain}` lines). Removing it closes its stream at once (→ its app's pairing screen) and
+  `phoneBook.forget`s it. Names: `HOME_NAME` 'Home' / `CALLS_ONLY_HOME_NAME` **'Family'** (user's choice) / `homeNameFor`
+  — FCM ring/cancel `caller` per phone (index.ts `callerFor`), `roomInfoFor` (group calls + group video tiles), the
+  phone's `TABLET.name` (getter on the scope store). Group calls: a calls-only recipient gets `addable: []` and the
+  tablet room ignores its `{add}` ctl (room.ts `onPhoneCtl`); the family can still add it. `call:phones` entries carry
+  `callsOnly` (open and closed). IPC (tablet only, add/remove PIN-gated): `companion:addCallsPhone` {name} → {url, id},
+  `companion:callsPhones` → CallsOnlyPhoneDto {id, name, createdAt, online, lastSeen, canRing},
+  `companion:removeCallsPhone` {id}. Settings → Companion app → **📞 Calls-only phones** (list: Connected now / Last
+  connected today… / rings only while its app is open; two-tap Remove; name box + "Pair a calls-only phone" → the same
+  QR dialog titled "Scan from Family Skyview on <name>'s phone"). Phone: NEW `lib/pairScope.ts` (localStorage
+  `osl.pairScope` + `osl.homeName`; `refreshPairScope()` = GET /api/me at pairing and after a link opens in the browser,
+  `checking` renders nothing meanwhile; any 403 CALLS_ONLY switches to calls; `clearToken` resets it), NEW `Root.tsx`
+  (calls → `CallsApp`, else the full `App`, now lazy-loaded so a calls-only phone never loads it), NEW `CallsApp.tsx`
+  (Sky window icon, "Family", Ready for calls / Connecting… / Can't reach Family after 8 s down, big "Video call Family"
+  + "Call Family", CallsLine permissions (`from` prop), AppLine, update chip, the shared CallScreen; no sounds of its
+  own — v0.8.219/220 echo rule). `useLiveUpdates(enabled, {onUnpaired, onLink})`. No Java change (CallService's "Home"
+  is only a fallback; the tablet always sends the caller). Checks: unit tests (companion.test.ts calls-only tokens +
+  server, callRoom.test.ts) + scratchpad verify-callsonly.mjs (24: calls screen, 403s, Settings list + QR, Grandma →
+  Family voice, tablet adds Dad = group with "Family"/"Home" per phone and no Add for her, forged {add} rings no one,
+  tablet video-calls her, Remove → pairing screen, Dad unaffected). Reaching the tablet from the grandparents' house
+  (Tailscale share vs Funnel + relay) is NOT decided yet.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

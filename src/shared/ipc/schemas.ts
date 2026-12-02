@@ -441,6 +441,9 @@ export const notifySubscribeSchema = z.object({
   prefs: pushPrefs
 })
 export const notifyPhoneSchema = z.object({ id: z.string().min(1).max(100) })
+/** v0.8.224: a calls-only phone's name ("Grandma") and a calls-only pairing's id */
+export const callsPhoneNameSchema = z.object({ name: z.string().trim().min(1).max(40) })
+export const callsPhoneIdSchema = z.object({ id: z.string().regex(/^[0-9a-f]{16}$/) })
 export const notifySubscribeFcmSchema = z.object({
   token: z.string().regex(/^[A-Za-z0-9_:.-]{20,400}$/),
   personId: z.string().min(1).nullable(),

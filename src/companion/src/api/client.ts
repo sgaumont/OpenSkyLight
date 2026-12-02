@@ -1,5 +1,7 @@
 import type { IpcChannel, IpcContract, IpcResult } from '@shared/ipc/contract'
 import { kioskBases, parsePairingLink } from '@shared/pairing'
+import { CALLS_ONLY_HOME_NAME } from '@shared/calls'
+import { clearPairScope, setPairScope } from '../lib/pairScope'
 import { clearBases, kioskFetch, mirrorToNative, setBases } from './base'
 
 const TOKEN_KEY = 'osl.companionToken'
@@ -16,15 +18,22 @@ export function setToken(token: string): void {
 export function clearToken(): void {
   localStorage.removeItem(TOKEN_KEY)
   mirrorToNative(TOKEN_KEY, null)
+  // v0.8.224: unpaired, so the next pairing decides again (the full app's pairing screen shows)
+  clearPairScope()
 }
 
-/** Pull a pairing token out of the QR URL fragment (#t=…), then scrub it. */
-export function adoptTokenFromUrl(): void {
+/** The tablet says this phone is paired for calls only (v0.8.224): switch to the calls screen. */
+function markCallsOnly(): void {
+  setPairScope('calls', CALLS_ONLY_HOME_NAME)
+}
+
+/** Pull a pairing token out of the QR URL fragment (#t=…), then scrub it. True when there was one. */
+export function adoptTokenFromUrl(): boolean {
   const match = window.location.hash.match(/[#&]t=([A-Za-z0-9_-]+)/)
-  if (match) {
-    setToken(match[1])
-    history.replaceState(null, '', window.location.pathname)
-  }
+  if (!match) return false
+  setToken(match[1])
+  history.replaceState(null, '', window.location.pathname)
+  return true
 }
 
 let onUnauthorized: () => void = () => {}
@@ -59,7 +68,10 @@ export async function rpc<K extends IpcChannel>(
     throw new RpcError('UNAUTHORIZED', 'Not paired')
   }
   const json = (await res.json()) as IpcResult<IpcContract[K]['res']>
-  if (!json.ok) throw new RpcError(json.error.code, json.error.message)
+  if (!json.ok) {
+    if (json.error.code === 'CALLS_ONLY') markCallsOnly()
+    throw new RpcError(json.error.code, json.error.message)
+  }
   return json.data
 }
 
@@ -74,7 +86,28 @@ export async function authedFetch(path: string, init: RequestInit = {}): Promise
     onUnauthorized()
     throw new RpcError('UNAUTHORIZED', 'Not paired')
   }
+  if (res.status === 403) {
+    const code = await res
+      .clone()
+      .json()
+      .then((j: { error?: { code?: string } }) => j.error?.code)
+      .catch(() => undefined)
+    if (code === 'CALLS_ONLY') markCallsOnly()
+  }
   return res
+}
+
+/**
+ * v0.8.224: ask the tablet what this phone's pairing allows (GET /api/me) and remember it: a
+ * calls-only pairing (the grandparents') opens on the calls screen, with the tablet called
+ * "Family". An older tablet has no /api/me: every pairing there is a full one.
+ */
+export async function refreshPairScope(): Promise<void> {
+  const res = await authedFetch('/api/me', { cache: 'no-store' })
+  if (res.status === 404) return setPairScope('full')
+  if (!res.ok) return
+  const me = (await res.json()) as { scope?: string; home?: string }
+  setPairScope(me.scope === 'calls' ? 'calls' : 'full', me.home)
 }
 
 /**
@@ -96,4 +129,6 @@ export async function pairWithLink(raw: string): Promise<void> {
   }
   const listed = res.ok ? ((await res.json()) as { lan: string[]; secure: string | null }) : null
   setBases(kioskBases(link.base, listed))
+  // a full or a calls-only code? (decides which screen opens; a hiccup here = full, corrected later)
+  await refreshPairScope().catch(() => undefined)
 }

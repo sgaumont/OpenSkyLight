@@ -1,4 +1,4 @@
-import { HOME_MEMBER_ID, MAX_ROOM_PHONES, type CallPhone, type RoomInfo } from './calls'
+import { HOME_MEMBER_ID, homeNameFor, isCallsOnly, MAX_ROOM_PHONES, type CallPhone, type RoomInfo } from './calls'
 
 /**
  * Group calls (v0.8.221), the parts that need no browser: who each phone is told is on the call,
@@ -14,6 +14,8 @@ export interface RoomLeg {
   state: 'ringing' | 'on'
   /** the phone said it muted itself */
   muted: boolean
+  /** v0.8.224: a calls-only phone (the grandparents'): sees the tablet as "Family", can't add anyone */
+  callsOnly?: boolean
 }
 
 /** Phones that could be added: not on the call yet, while there's room for another. */
@@ -25,7 +27,8 @@ export function addablePhones(legs: RoomLeg[], phones: CallPhone[]): CallPhone[]
 
 /**
  * What one phone is told: everyone on the call but itself — Home first, then the other phones in
- * the order they were called — and who could still be added.
+ * the order they were called — and who could still be added. A calls-only phone (v0.8.224) is told
+ * the tablet is "Family" and that no one can be added (it may only call the tablet).
  */
 export function roomInfoFor(
   recipientId: string,
@@ -34,14 +37,15 @@ export function roomInfoFor(
   talking: ReadonlySet<string>,
   phones: CallPhone[]
 ): RoomInfo {
+  const recipient = legs.find((l) => l.id === recipientId) ?? { id: recipientId }
   return {
     members: [
-      { id: HOME_MEMBER_ID, name: 'Home', state: 'on', muted: home.muted, talking: talking.has(HOME_MEMBER_ID) },
+      { id: HOME_MEMBER_ID, name: homeNameFor(recipient), state: 'on', muted: home.muted, talking: talking.has(HOME_MEMBER_ID) },
       ...legs
         .filter((l) => l.id !== recipientId)
         .map((l) => ({ id: l.id, name: l.name, state: l.state, muted: l.muted, talking: l.state === 'on' && talking.has(l.id) }))
     ],
-    addable: addablePhones(legs, phones)
+    addable: isCallsOnly(recipient) ? [] : addablePhones(legs, phones)
   }
 }
 

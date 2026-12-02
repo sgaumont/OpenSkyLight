@@ -46,7 +46,7 @@ import type {
   StarBalanceDto,
   BinStatusDto
 } from '../types'
-import type { CallPhoneEntry, CallQualityReport, CallSignal } from '../calls'
+import type { CallPhoneEntry, CallQualityReport, CallSignal, CallsOnlyPhoneDto } from '../calls'
 
 /**
  * The single source of truth for renderer <-> main communication.
@@ -311,6 +311,13 @@ export type IpcContract = {
   'companion:notifyStatus': { req: void; res: NotifyStatusDto }
   'companion:testPhone': { req: { id: string }; res: { delivered: boolean } }
   'companion:removePhone': { req: { id: string }; res: void }
+  /**
+   * v0.8.224: calls-only phones (the grandparents'): pair one by name (parent-gated; the QR link
+   * carries its token once), list them, remove one (parent-gated; its app is cut off at once)
+   */
+  'companion:addCallsPhone': { req: { name: string }; res: { url: string; id: string } }
+  'companion:callsPhones': { req: void; res: CallsOnlyPhoneDto[] }
+  'companion:removeCallsPhone': { req: { id: string }; res: void }
 
   'auth:getStatus': { req: void; res: { pinSet: boolean; unlocked: boolean } }
   'auth:verifyPin': { req: { pin: string }; res: { valid: boolean } }

@@ -11,6 +11,8 @@ interface Entry {
   /** the phone's Firebase token: lets the tablet ring it with the app closed */
   push: string | null
   seen: number
+  /** v0.8.224: a calls-only phone (the grandparents'): rings say "Family", no Add in group calls */
+  callsOnly?: boolean
 }
 
 const KEY = 'calls.phones'
@@ -54,8 +56,9 @@ export function createPhoneBook(store: RawStore, now: () => number = Date.now) {
       const token = push && PUSH_TOKEN_RE.test(push) ? push : (e?.push ?? null)
       // the day it was seen is enough: don't write on every reconnect
       const stale = !e || now() - e.seen > 12 * 60 * 60 * 1000
-      if (e && e.name === phone.name && e.push === token && !stale) return
-      phones[phone.id] = { name: phone.name, push: token, seen: now() }
+      const callsOnly = !!phone.callsOnly
+      if (e && e.name === phone.name && e.push === token && !!e.callsOnly === callsOnly && !stale) return
+      phones[phone.id] = { name: phone.name, push: token, seen: now(), ...(callsOnly ? { callsOnly: true } : {}) }
       prune()
       save()
     },
@@ -68,11 +71,21 @@ export function createPhoneBook(store: RawStore, now: () => number = Date.now) {
     },
     get(id: string): (CallPhone & { push: string | null }) | null {
       const e = phones[id]
-      return e ? { id, name: e.name, push: e.push } : null
+      return e ? { id, name: e.name, push: e.push, ...(e.callsOnly ? { callsOnly: true } : {}) } : null
+    },
+    /** when this phone last reached the tablet (ms; to within a day), or null when never */
+    lastSeen(id: string): number | null {
+      return phones[id]?.seen ?? null
     },
     list(): (CallPhone & { push: string | null })[] {
       if (prune()) save()
-      return Object.entries(phones).map(([id, e]) => ({ id, name: e.name, push: e.push }))
+      return Object.entries(phones).map(([id, e]) => ({ id, name: e.name, push: e.push, ...(e.callsOnly ? { callsOnly: true } : {}) }))
+    },
+    /** v0.8.224: a calls-only phone's pairing was removed: it can't be rung or listed any more */
+    forget(id: string): void {
+      if (!phones[id]) return
+      delete phones[id]
+      save()
     }
   }
 }

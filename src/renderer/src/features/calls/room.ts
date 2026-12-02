@@ -1,5 +1,5 @@
 import { createStore } from 'zustand/vanilla'
-import { HOME_MEMBER_ID, MAX_ROOM_PHONES, type CallPhone, type CallPhoneEntry, type CallSignal } from '@shared/calls'
+import { HOME_MEMBER_ID, isCallsOnly, MAX_ROOM_PHONES, type CallPhone, type CallPhoneEntry, type CallSignal } from '@shared/calls'
 import { addablePhones, mixPlan, roomInfoFor, videoTilesFor, type RoomLeg } from '@shared/callRoom'
 import { ipcInvoke } from '../../api/client'
 import { startCallRing, stopCallRing } from '../../lib/alarm'
@@ -163,7 +163,13 @@ export function createRoom() {
   const roomLegs = (): RoomLeg[] =>
     [...legs.values()]
       .filter((l) => viewOf(l).kind !== 'idle')
-      .map((l) => ({ id: l.phone.id, name: l.phone.name, state: viewOf(l).kind === 'active' ? 'on' : 'ringing', muted: l.muted }))
+      .map((l) => ({
+        id: l.phone.id,
+        name: l.phone.name,
+        state: viewOf(l).kind === 'active' ? 'on' : 'ringing',
+        muted: l.muted,
+        ...(isCallsOnly(l.phone) ? { callsOnly: true } : {})
+      }))
 
   /** tell every phone on the call who's on it */
   function broadcast(): void {
@@ -187,7 +193,7 @@ export function createRoom() {
   async function refreshPhones(): Promise<void> {
     phonesAt = Date.now()
     const list = (await ipcInvoke('call:phones', undefined).catch(() => [])) as CallPhoneEntry[]
-    store.setState({ phones: list.map((p) => ({ id: p.id, name: p.name })) })
+    store.setState({ phones: list.map((p) => ({ id: p.id, name: p.name, ...(p.callsOnly ? { callsOnly: true } : {}) })) })
   }
 
   /** every 300 ms while there are legs: who's talking, the phone list now and then, the room info */
@@ -340,6 +346,8 @@ export function createRoom() {
       leg.muted = msg.muted
       publish()
     } else if (typeof msg.add === 'string') {
+      // a calls-only phone (the grandparents', v0.8.224) may only call the tablet: it can't ring anyone in
+      if (isCallsOnly(leg.phone)) return
       const phone = store.getState().phones.find((p) => p.id === msg.add)
       if (phone) room.add(phone)
     }

@@ -461,6 +461,23 @@ export function useCompanionMutations() {
   }
 }
 
+/** v0.8.224: the grandparents' calls-only phones (Settings → Companion app). */
+export function useCallsOnlyPhones() {
+  return useQuery({
+    queryKey: ['callsOnlyPhones'],
+    queryFn: () => ipcInvoke('companion:callsPhones', undefined),
+    refetchInterval: 10_000 // "last connected" follows the phone setting itself up
+  })
+}
+
+export function useCallsOnlyMutations() {
+  const keys = [['callsOnlyPhones']]
+  return {
+    add: useInvalidatingMutation((name: string) => ipcInvoke('companion:addCallsPhone', { name }), keys),
+    remove: useInvalidatingMutation((id: string) => ipcInvoke('companion:removeCallsPhone', { id }), keys)
+  }
+}
+
 /** Phone notifications: the Android (Firebase) key and the phones getting alerts (Settings). */
 export function useNotifyStatus() {
   return useQuery({

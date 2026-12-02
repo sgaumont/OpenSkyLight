@@ -2,6 +2,7 @@ import { useStore } from 'zustand'
 import type { CallSignal } from '@shared/calls'
 import { createCallStore, type CallState } from '../lib/callStore'
 import { getPhoneName } from '../lib/phoneName'
+import { pairScope } from '../lib/pairScope'
 import { getToken } from './client'
 import { isNativeApp, kioskFetch } from './base'
 
@@ -47,8 +48,16 @@ export function phoneHeaders(): Record<string, string> {
   }
 }
 
-/** The tablet, as the other end of a call from here: "Home" on the phone's call screen (v0.8.215). */
-export const TABLET = { id: 'kiosk', name: 'Home' }
+/**
+ * The tablet, as the other end of a call from here: "Home" on the phone's call screen (v0.8.215),
+ * "Family" on a calls-only phone (the grandparents', v0.8.224) — read when it's shown.
+ */
+export const TABLET = {
+  id: 'kiosk',
+  get name(): string {
+    return pairScope.getState().home
+  }
+}
 
 /**
  * The ring for an incoming call (every 3 s, CALL_RING_MS; the tablet ends an unanswered call after

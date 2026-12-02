@@ -13,7 +13,7 @@ const mmss = (ms: number): string => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-function PhoneGlyph({ size = 28, down = false }: { size?: number; down?: boolean }) {
+export function PhoneGlyph({ size = 28, down = false }: { size?: number; down?: boolean }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden style={down ? { transform: 'rotate(135deg)' } : undefined}>
       <path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" />
@@ -22,7 +22,7 @@ function PhoneGlyph({ size = 28, down = false }: { size?: number; down?: boolean
 }
 
 /** A video camera (video calls, v0.8.216); `off` draws a line through it. */
-function CameraGlyph({ size = 28, off = false }: { size?: number; off?: boolean }) {
+export function CameraGlyph({ size = 28, off = false }: { size?: number; off?: boolean }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <rect x="2.5" y="6" width="13" height="12" rx="2.5" />

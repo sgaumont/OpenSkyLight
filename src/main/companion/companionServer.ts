@@ -5,11 +5,11 @@ import type { IpcChannel, IpcResult } from '@shared/ipc/contract'
 import { COMPANION_CHANNELS } from '@shared/ipc/companionChannels'
 import type { SettingsService } from '../services/settingsService'
 import type { AndroidAppInfo } from './androidApp'
-import type { CompanionTokens } from './companionTokens'
+import type { CompanionGrant, CompanionTokens } from './companionTokens'
 import { pickLanAddresses } from './lanAddress'
 import { MAX_PHOTO_BYTES } from './photoUpload'
 import { createTailscaleHttps, NO_TAILSCALE, type TailscaleHttps } from './tailscaleHttps'
-import { PHONE_ID_RE, type CallPhone, type CallQualityReport, type CallSignal } from '@shared/calls'
+import { callsOnlyPhoneId, homeNameFor, isCallsOnlyPhoneId, PHONE_ID_RE, type CallPhone, type CallQualityReport, type CallSignal } from '@shared/calls'
 import { callSignalSchema } from '@shared/ipc/schemas'
 
 const MAX_BODY_BYTES = 64 * 1024
@@ -67,8 +67,9 @@ export function createCompanionServer(deps: CompanionServerDeps) {
   let lastError: string | null = null
   const authFails = new Map<string, { count: number; windowStart: number }>()
   // phones listening on /api/events for "something changed" (instant refresh instead of the 20s poll);
-  // each says which phone it is (X-Phone-Id / X-Phone-Name, v0.8.214) so a call can reach just that one
-  const listeners = new Map<ServerResponse, CallPhone | null>()
+  // each says which phone it is (X-Phone-Id / X-Phone-Name, v0.8.214) so a call can reach just that one.
+  // v0.8.224: `pairing` = the calls-only pairing it came in with (those get call signals only)
+  const listeners = new Map<ServerResponse, { phone: CallPhone | null; pairing: string | null }>()
   let calls: {
     onSignal: (phone: CallPhone, s: CallSignal) => void
     onPhoneGone: (id: string) => void
@@ -84,10 +85,16 @@ export function createCompanionServer(deps: CompanionServerDeps) {
     return t ? t : null
   }
 
-  /** The phone an /api/events or /api/call request comes from, or null (an older app sends none). */
-  function phoneOf(req: IncomingMessage): CallPhone | null {
+  /**
+   * The phone an /api/events or /api/call request comes from, or null (an older app sends none).
+   * A calls-only phone (v0.8.224) is who its pairing says, whatever its headers claim: the id comes
+   * from the pairing and the name is the one typed on the tablet.
+   */
+  function phoneOf(req: IncomingMessage, grant: CompanionGrant): CallPhone | null {
+    if (grant.scope === 'calls') return { id: callsOnlyPhoneId(grant.id), name: grant.name, callsOnly: true }
     const id = String(req.headers['x-phone-id'] ?? '')
-    if (!PHONE_ID_RE.test(id)) return null
+    // a calls-only phone's id is the tablet's to give: a family phone can't pose as one
+    if (!PHONE_ID_RE.test(id) || isCallsOnlyPhoneId(id)) return null
     let name = 'Phone'
     try {
       name = decodeURIComponent(String(req.headers['x-phone-name'] ?? '')).trim().slice(0, 40) || 'Phone'
@@ -141,21 +148,31 @@ export function createCompanionServer(deps: CompanionServerDeps) {
     })
   }
 
-  /** Bearer-token check shared by every /api route but health; answers the request itself on failure. */
-  function authorize(req: IncomingMessage, res: ServerResponse): boolean {
+  /**
+   * Bearer-token check shared by every /api route but health; answers the request itself on failure.
+   * `need` (v0.8.224): 'calls' routes also take a calls-only pairing (the grandparents' phones);
+   * everything else needs a full one. A calls-only phone asking for more gets 403 CALLS_ONLY, never
+   * 401 — a 401 makes the phone app forget its pairing.
+   */
+  function authorize(req: IncomingMessage, res: ServerResponse, need: 'full' | 'calls' = 'full'): CompanionGrant | null {
     const ip = req.socket.remoteAddress ?? 'unknown'
     if (rateLimited(ip)) {
       sendJson(res, 429, { ok: false, error: { code: 'RATE_LIMITED', message: 'Too many attempts — wait a minute' } })
-      return false
+      return null
     }
     const auth = req.headers.authorization ?? ''
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : ''
-    if (!deps.tokens.verify(token)) {
+    const grant = deps.tokens.check(token)
+    if (!grant) {
       recordAuthFail(ip)
       sendJson(res, 401, { ok: false, error: { code: 'UNAUTHORIZED', message: 'Not paired — scan the QR code on the kiosk' } })
-      return false
+      return null
     }
-    return true
+    if (need === 'full' && grant.scope !== 'full') {
+      sendJson(res, 403, { ok: false, error: { code: 'CALLS_ONLY', message: 'This phone is paired for calls only' } })
+      return null
+    }
+    return grant
   }
 
   function readRaw(req: IncomingMessage, max: number): Promise<Buffer | null> {
@@ -280,7 +297,8 @@ export function createCompanionServer(deps: CompanionServerDeps) {
 
   /** GET /api/events: a stream of `data: {"domain":…}` lines, one per kiosk data change. */
   function handleEvents(req: IncomingMessage, res: ServerResponse): void {
-    if (!authorize(req, res)) return
+    const grant = authorize(req, res, 'calls')
+    if (!grant) return
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-store',
@@ -288,8 +306,8 @@ export function createCompanionServer(deps: CompanionServerDeps) {
       'X-Accel-Buffering': 'no'
     })
     res.write(': connected\n\n')
-    const phone = phoneOf(req)
-    listeners.set(res, phone)
+    const phone = phoneOf(req, grant)
+    listeners.set(res, { phone, pairing: grant.scope === 'calls' ? grant.id : null })
     if (phone) {
       calls?.onPhoneSeen?.(phone, pushOf(req))
       calls?.onPhoneArrived?.(phone.id)
@@ -313,7 +331,7 @@ export function createCompanionServer(deps: CompanionServerDeps) {
    * one — so the Android app can switch between them as the phone leaves and comes home.
    */
   async function handleAddresses(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    if (!authorize(req, res)) return
+    if (!authorize(req, res, 'calls')) return
     const ts = await secure()
     sendJson(res, 200, { lan: getStatus().urls, secure: ts.host && ts.serving ? `https://${ts.host}/` : null })
   }
@@ -338,17 +356,17 @@ export function createCompanionServer(deps: CompanionServerDeps) {
     stream.pipe(res)
   }
 
-  /** Tell every listening phone that a data domain changed (they refetch). */
+  /** Tell every listening phone that a data domain changed (they refetch). Not calls-only phones. */
   function push(domain: string): void {
     const line = `data: ${JSON.stringify({ domain })}\n\n`
-    for (const l of listeners.keys()) l.write(line)
+    for (const [l, who] of listeners) if (!who.pairing) l.write(line)
   }
 
   /** A call signal for one phone's open app; false when that phone isn't listening. */
   function pushCall(phoneId: string, signal: CallSignal): boolean {
     const line = `data: ${JSON.stringify({ call: signal })}\n\n`
     let sent = false
-    for (const [res, phone] of listeners) {
+    for (const [res, { phone }] of listeners) {
       if (phone?.id !== phoneId) continue
       res.write(line)
       sent = true
@@ -359,14 +377,15 @@ export function createCompanionServer(deps: CompanionServerDeps) {
   /** The phones with the app open now (one entry per phone, newest name). */
   function phones(): CallPhone[] {
     const byId = new Map<string, CallPhone>()
-    for (const phone of listeners.values()) if (phone) byId.set(phone.id, phone)
+    for (const { phone } of listeners.values()) if (phone) byId.set(phone.id, phone)
     return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name))
   }
 
   /** POST /api/call: a phone's call signal (invite / accept / decline / end). */
   async function handleCall(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    if (!authorize(req, res)) return
-    const phone = phoneOf(req)
+    const grant = authorize(req, res, 'calls')
+    if (!grant) return
+    const phone = phoneOf(req, grant)
     const raw = await readBody(req)
     let parsed: unknown = null
     try {
@@ -411,6 +430,14 @@ export function createCompanionServer(deps: CompanionServerDeps) {
     }
     if (url === '/api/call' && req.method === 'POST') {
       void handleCall(req, res)
+      return
+    }
+    // v0.8.224: what this phone's pairing allows, and what it calls the tablet ("Home" / "Family")
+    if (url === '/api/me' && req.method === 'GET') {
+      const grant = authorize(req, res, 'calls')
+      if (!grant) return
+      const callsOnly = grant.scope === 'calls'
+      sendJson(res, 200, { scope: grant.scope, name: callsOnly ? grant.name : null, home: homeNameFor({ callsOnly }) })
       return
     }
     if (url === '/api/health' && req.method === 'GET') {
@@ -540,12 +567,34 @@ export function createCompanionServer(deps: CompanionServerDeps) {
     deps.tokens.revokeAll()
   }
 
+  /**
+   * v0.8.224: a calls-only pairing for one named phone (the grandparents'): the QR link, like
+   * issueToken's, and the pairing's id (its phone's call id is callsOnlyPhoneId(id)).
+   */
+  function issueCallsToken(name: string): { url: string; id: string } {
+    const { port } = deps.settings.getAll().companion
+    const { id, token } = deps.tokens.issueCalls(name)
+    const [best] = pickLanAddresses()
+    return { url: `http://${best ?? 'localhost'}:${boundPort ?? port}/#t=${token}`, id }
+  }
+
+  /** Remove a calls-only pairing; that phone's open connection is closed at once. */
+  function removeCallsPairing(id: string): boolean {
+    const removed = deps.tokens.removeCalls(id)
+    for (const [l, who] of listeners) if (who.pairing === id) l.end()
+    return removed
+  }
+
   return {
     applySettings,
     getStatus,
     secure,
     issueToken,
     unpairAll,
+    issueCallsToken,
+    removeCallsPairing,
+    /** the calls-only pairings, oldest first */
+    callsPairings: () => deps.tokens.listCalls(),
     push,
     pushCall,
     phones,

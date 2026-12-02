@@ -26,6 +26,55 @@ export type CallSignal =
 export interface CallPhone {
   id: string
   name: string
+  /**
+   * v0.8.224: paired with a calls-only code (the grandparents): it can call the tablet and be
+   * called, nothing else. Its id and name come from that pairing on the tablet, never the phone.
+   */
+  callsOnly?: boolean
+}
+
+/** What the family's phones call the tablet (v0.8.215, the user's choice). */
+export const HOME_NAME = 'Home'
+/** What a calls-only phone (the grandparents', v0.8.224) calls the tablet (the user's choice). */
+export const CALLS_ONLY_HOME_NAME = 'Family'
+
+const CALLS_ID_PREFIX = 'calls-'
+
+/** A calls-only phone's id for calls: made from its pairing, so removing the pairing finds it. */
+export function callsOnlyPhoneId(pairingId: string): string {
+  return CALLS_ID_PREFIX + pairingId
+}
+
+/**
+ * Is this a calls-only phone's id? Only the tablet hands these out (from the pairing): a phone
+ * can't claim one (the companion server refuses such an X-Phone-Id), so the id alone tells.
+ */
+export function isCallsOnlyPhoneId(id: string | null | undefined): boolean {
+  return typeof id === 'string' && id.startsWith(CALLS_ID_PREFIX)
+}
+
+/** Is this phone a calls-only one (by its flag or its id)? */
+export function isCallsOnly(phone: { id?: string; callsOnly?: boolean } | null | undefined): boolean {
+  return !!phone?.callsOnly || isCallsOnlyPhoneId(phone?.id)
+}
+
+/** The tablet's name on that phone's screens, ring and group calls. */
+export function homeNameFor(phone: { id?: string; callsOnly?: boolean } | null | undefined): string {
+  return isCallsOnly(phone) ? CALLS_ONLY_HOME_NAME : HOME_NAME
+}
+
+/** A calls-only phone (the grandparents', v0.8.224) as the tablet's Settings lists it. */
+export interface CallsOnlyPhoneDto {
+  /** the pairing's id (its phone's call id is callsOnlyPhoneId(id)) */
+  id: string
+  name: string
+  createdAt: string
+  /** its app is connected to the tablet right now */
+  online: boolean
+  /** last time its app reached the tablet (ISO, to within half a day), null = not yet */
+  lastSeen: string | null
+  /** the tablet can ring it with the app closed (its Firebase token is known) */
+  canRing: boolean
 }
 
 /** A phone in the tablet's "Call a phone" list (v0.8.215: closed ones too, when they can be rung). */

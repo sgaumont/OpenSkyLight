@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { getToken } from './client'
 import { forgetCurrentBase, kioskFetch } from './base'
@@ -8,13 +8,24 @@ import { startNativeCalls } from './nativeCall'
 /** Retry delay after the stream drops (kiosk restarting, Wi-Fi ↔ Tailscale hand-off). */
 const RETRY_MS = 3000
 
+export interface LiveOptions {
+  /** the tablet doesn't know this pairing any more (401): the calls app goes back to pairing */
+  onUnpaired?: () => void
+  /** the stream is up ('ok') or dropped and retrying ('down') — the calls app shows it */
+  onLink?: (state: 'ok' | 'down') => void
+}
+
 /**
  * Listen to the kiosk's change stream (GET /api/events) and refetch the moment anything
  * changes — a note or reply shows up in about a second instead of on the 20s poll, which
  * stays as the fallback. fetch, not EventSource, so the token goes in a header (never the URL).
+ * The same stream brings the tablet's call signals (the calls-only app, v0.8.224, uses it for
+ * just those: the tablet sends it no data changes).
  */
-export function useLiveUpdates(enabled: boolean): void {
+export function useLiveUpdates(enabled: boolean, options: LiveOptions = {}): void {
   const queryClient = useQueryClient()
+  const opts = useRef(options)
+  opts.current = options
   useEffect(() => {
     if (!enabled) return
     let stopped = false
@@ -38,8 +49,13 @@ export function useLiveUpdates(enabled: boolean): void {
             signal: ctrl.signal,
             cache: 'no-store'
           })
-          if (res.status === 401) return // unpaired: the next rpc call drops to the pairing screen
+          if (res.status === 401) {
+            // unpaired: the full app's next rpc call drops to the pairing screen; the calls app has none
+            opts.current.onUnpaired?.()
+            return
+          }
           if (!res.ok || !res.body) throw new Error(`events ${res.status}`)
+          opts.current.onLink?.('ok')
           // anything that changed while the stream was down
           if (!first) refresh()
           first = false
@@ -74,6 +90,7 @@ export function useLiveUpdates(enabled: boolean): void {
           // dropped or aborted: fall through to the retry
         }
         if (stopped) return
+        opts.current.onLink?.('down')
         if (reconnectNow) {
           reconnectNow = false
           continue

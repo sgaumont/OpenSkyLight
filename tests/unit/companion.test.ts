@@ -8,7 +8,7 @@ import { pickLanAddresses } from '../../src/main/companion/lanAddress'
 import { createCompanionServer, type CompanionServer, type CompanionServerDeps } from '../../src/main/companion/companionServer'
 import type { SettingsService } from '../../src/main/services/settingsService'
 import type { IpcResult } from '../../src/shared/ipc/contract'
-import type { CallQualityReport } from '../../src/shared/calls'
+import type { CallPhone, CallQualityReport, CallSignal } from '../../src/shared/calls'
 import { COMPANION_CHANNELS } from '../../src/shared/ipc/companionChannels'
 
 function settingsStub(companion = { enabled: true, port: 0 }): SettingsService {
@@ -58,6 +58,39 @@ describe('companionTokens', () => {
     expect(tokens.count()).toBe(0)
     expect(tokens.verify('x')).toBe(false)
     expect(tokens.verify(tokens.issue())).toBe(true)
+  })
+})
+
+describe('calls-only pairings (v0.8.224, the grandparents)', () => {
+  it('is its own kind, named on the tablet; unpair all leaves it; Remove ends it', () => {
+    const settings = settingsStub()
+    const tokens = createCompanionTokens(settings)
+    const full = tokens.issue()
+    const { id, token } = tokens.issueCalls('  Grandma   Jo ')
+    expect(tokens.check(full)).toEqual({ scope: 'full' })
+    expect(tokens.check(token)).toEqual({ scope: 'calls', id, name: 'Grandma Jo' })
+    // not a full pairing, and not counted with them
+    expect(tokens.verify(token)).toBe(false)
+    expect(tokens.count()).toBe(1)
+    expect(tokens.listCalls()).toEqual([{ id, name: 'Grandma Jo', createdAt: expect.any(String) }])
+    // an older tablet build only knows companion.tokens.v1: the calls-only one isn't in it (refused there)
+    expect(JSON.parse(settings.getRaw('companion.tokens.v1') ?? '[]')).toHaveLength(1)
+    tokens.revokeAll()
+    expect(tokens.check(full)).toBeNull()
+    expect(tokens.check(token)?.scope).toBe('calls')
+    expect(tokens.removeCalls(id)).toBe(true)
+    expect(tokens.check(token)).toBeNull()
+    expect(tokens.removeCalls(id)).toBe(false)
+    expect(() => tokens.issueCalls('   ')).toThrow()
+  })
+
+  it('survives a corrupt calls-only store', () => {
+    const settings = settingsStub()
+    settings.setRaw('companion.callTokens.v1', '[{"id":"x"},"junk",{not json')
+    const tokens = createCompanionTokens(settings)
+    expect(tokens.listCalls()).toEqual([])
+    const { token } = tokens.issueCalls('Grandpa')
+    expect(tokens.check(token)?.scope).toBe('calls')
   })
 })
 
@@ -245,5 +278,101 @@ describe('companionServer', () => {
       headers: { Authorization: `Bearer ${token}` }
     })
     expect(res.status).toBe(401)
+  })
+
+  /** an /api/events stream, read in the background */
+  async function openStream(base: string, token: string, headers: Record<string, string> = {}) {
+    const ctrl = new AbortController()
+    const res = await fetch(`${base}/api/events`, { headers: { Authorization: `Bearer ${token}`, ...headers }, signal: ctrl.signal })
+    let text = ''
+    const done = (async () => {
+      if (!res.body) return
+      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
+      try {
+        for (;;) {
+          const { value, done: end } = await reader.read()
+          if (end) break
+          text += value
+        }
+      } catch {
+        // aborted
+      }
+    })()
+    return { res, text: () => text, close: () => ctrl.abort(), done }
+  }
+  const settle = (ms = 80): Promise<void> => new Promise((r) => setTimeout(r, ms))
+  const callsTokenOf = (url: string): string => url.split('#t=')[1]
+
+  it('a calls-only phone (v0.8.224) may only call: everything else is 403 CALLS_ONLY, never 401', async () => {
+    const { base, token } = await boot()
+    const calls = callsTokenOf(server!.issueCallsToken('Grandma').url)
+    const auth = (t: string): Record<string, string> => ({ Authorization: `Bearer ${t}` })
+
+    const rpc = await fetch(`${base}/api/rpc/lists:getAll`, { method: 'POST', headers: auth(calls) })
+    expect(rpc.status).toBe(403)
+    expect(((await rpc.json()) as { error: { code: string } }).error.code).toBe('CALLS_ONLY')
+    for (const channel of ['chores:getDay', 'chat:timeline', 'events:list', 'stars:adjust']) {
+      const r = await fetch(`${base}/api/rpc/${channel}`, { method: 'POST', headers: auth(calls), body: '{}' })
+      expect(r.status, channel).toBe(403)
+    }
+    expect((await fetch(`${base}/api/photos`, { headers: auth(calls) })).status).toBe(403)
+    // 403s aren't failed logins: no lockout after many
+    for (let i = 0; i < 35; i++) await fetch(`${base}/api/rpc/lists:getAll`, { method: 'POST', headers: auth(calls) })
+    expect((await fetch(`${base}/api/rpc/lists:getAll`, { method: 'POST', headers: auth(token) })).status).toBe(200)
+
+    // who each pairing is, and what it calls the tablet
+    expect(await (await fetch(`${base}/api/me`, { headers: auth(calls) })).json()).toEqual({ scope: 'calls', name: 'Grandma', home: 'Family' })
+    expect(await (await fetch(`${base}/api/me`, { headers: auth(token) })).json()).toEqual({ scope: 'full', name: null, home: 'Home' })
+    expect((await fetch(`${base}/api/me`)).status).toBe(401)
+  })
+
+  it('a calls-only phone is who its pairing says, gets call signals only, and Remove cuts it off', async () => {
+    const { base, token } = await boot()
+    const { url, id } = server!.issueCallsToken('Grandma')
+    const calls = callsTokenOf(url)
+    const gmaId = `calls-${id}`
+    const signals: { phone: CallPhone; s: CallSignal }[] = []
+    const seen: CallPhone[] = []
+    server!.setCallHandler({ onSignal: (phone, s) => void signals.push({ phone, s }), onPhoneGone: () => {}, onPhoneSeen: (p) => void seen.push(p) })
+
+    // whatever its headers say, it's Grandma with the pairing's id
+    const gma = await openStream(base, calls, { 'X-Phone-Id': 'phone-pretend-0001', 'X-Phone-Name': 'Dad' })
+    const dad = await openStream(base, token, { 'X-Phone-Id': 'phone-dad-000001', 'X-Phone-Name': 'Dad' })
+    expect(gma.res.status).toBe(200)
+    await settle()
+    expect(server!.phones()).toEqual([
+      { id: 'phone-dad-000001', name: 'Dad' },
+      { id: gmaId, name: 'Grandma', callsOnly: true }
+    ])
+    expect(seen).toContainEqual({ id: gmaId, name: 'Grandma', callsOnly: true })
+
+    // data changes go to the family's phones only; call signals reach it
+    server!.push('chores')
+    expect(server!.pushCall(gmaId, { t: 'end', id: 'call0001', reason: 'hung-up' })).toBe(true)
+    await settle()
+    expect(gma.text()).toContain('"call"')
+    expect(gma.text()).not.toContain('chores')
+    expect(dad.text()).toContain('chores')
+
+    // its own call signal comes in as Grandma, even claiming to be Dad
+    const post = (t: string, phoneId: string): Promise<Response> =>
+      fetch(`${base}/api/call`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json', 'X-Phone-Id': phoneId, 'X-Phone-Name': 'Dad' },
+        body: JSON.stringify({ t: 'decline', id: 'call0001' })
+      })
+    expect((await post(calls, 'phone-dad-000001')).status).toBe(200)
+    expect(signals.at(-1)?.phone).toEqual({ id: gmaId, name: 'Grandma', callsOnly: true })
+    // a family phone can't pose as a calls-only one (those ids are the tablet's to give)
+    expect((await post(token, gmaId)).status).toBe(400)
+
+    // Remove: its stream closes at once and its code stops working
+    expect(server!.removeCallsPairing(id)).toBe(true)
+    await gma.done
+    await settle()
+    expect(server!.phones().map((p) => p.id)).toEqual(['phone-dad-000001'])
+    expect((await fetch(`${base}/api/me`, { headers: { Authorization: `Bearer ${calls}` } })).status).toBe(401)
+    expect(server!.callsPairings()).toEqual([])
+    dad.close()
   })
 })

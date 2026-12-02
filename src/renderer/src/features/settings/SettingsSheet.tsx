@@ -32,6 +32,8 @@ import {
   useBackupStatus,
   useCalendarMutations,
   useCalendars,
+  useCallsOnlyMutations,
+  useCallsOnlyPhones,
   useCompanionMutations,
   useCompanionStatus,
   useChoreMutations,
@@ -1170,7 +1172,8 @@ function CompanionSection() {
   const mutation = useSettingsMutation()
   const { data: status } = useCompanionStatus()
   const companionMutations = useCompanionMutations()
-  const [qr, setQr] = useState<{ url: string; dataUrl: string } | null>(null)
+  // forName (v0.8.224): a calls-only phone's pairing code ("Grandma"), not a family phone's
+  const [qr, setQr] = useState<{ url: string; dataUrl: string; forName?: string } | null>(null)
   const [portDraft, setPortDraft] = useState<string | null>(null)
   if (!settings) return null
   const companion = settings.companion
@@ -1179,9 +1182,9 @@ function CompanionSection() {
     const { url } = await companionMutations.issueToken.mutateAsync(undefined)
     await showQr(url)
   }
-  const showQr = async (url: string): Promise<void> => {
+  const showQr = async (url: string, forName?: string): Promise<void> => {
     const dataUrl = await QRCode.toDataURL(url, { width: 480, margin: 1 })
-    setQr({ url, dataUrl })
+    setQr({ url, dataUrl, ...(forName ? { forName } : {}) })
   }
   // the same pairing link at another of this computer's addresses (e.g. Tailscale instead of home Wi-Fi)
   // (each address keeps its own scheme and port: http://ip:port/, or https://<name>.ts.net/)
@@ -1191,7 +1194,7 @@ function CompanionSection() {
     const to = new URL(address)
     next.protocol = to.protocol
     next.host = to.host
-    void showQr(next.toString())
+    void showQr(next.toString(), qr.forName)
   }
   const qrHost = qr ? new URL(qr.url).hostname : null
   const otherAddresses = (status?.urls ?? []).filter((u) => new URL(u).hostname !== qrHost)
@@ -1261,6 +1264,7 @@ function CompanionSection() {
             <p className="text-sm font-semibold text-ink-faint">
               If phones can't connect, allow OpenSkyLight through Windows Firewall (Private networks).
             </p>
+            <CallsOnlyPhones running={!!status?.running} onCode={(url, name) => void showQr(url, name)} />
             <AndroidAppCard
               app={status?.androidApp ?? null}
               urls={[...(status?.urls ?? []), ...(secureUrl ? [secureUrl] : [])]}
@@ -1270,7 +1274,11 @@ function CompanionSection() {
         )}
       </div>
 
-      <Dialog open={qr !== null} onClose={() => setQr(null)} title="Scan with the phone's camera">
+      <Dialog
+        open={qr !== null}
+        onClose={() => setQr(null)}
+        title={qr?.forName ? `Scan from Family Skyview on ${qr.forName}'s phone` : "Scan with the phone's camera"}
+      >
         {qr && (
           <div className="flex flex-col items-center gap-3">
             <img src={qr.dataUrl} alt="Pairing QR code" className="h-64 w-64 rounded-xl bg-white p-2" />
@@ -1301,10 +1309,17 @@ function CompanionSection() {
                 <code className="font-bold">tailscale serve --bg {status?.port}</code>
               </p>
             )}
-            <p className="max-w-sm text-center text-sm font-semibold text-ink-soft">
-              Then use the phone browser's “Add to Home Screen” to keep it like an app. Each scan pairs one
-              device — close this and pair again for the next phone.
-            </p>
+            {qr.forName ? (
+              <p className="max-w-sm text-center text-sm font-semibold text-ink-soft" data-calls-only-qr>
+                Install Family Skyview on {qr.forName}'s phone first (📲 Android app below), open it and tap Scan. This
+                code only lets that phone call this tablet and answer its calls: no calendar, chores, lists or chat.
+              </p>
+            ) : (
+              <p className="max-w-sm text-center text-sm font-semibold text-ink-soft">
+                Then use the phone browser's “Add to Home Screen” to keep it like an app. Each scan pairs one
+                device — close this and pair again for the next phone.
+              </p>
+            )}
             <BigButton onClick={() => setQr(null)}>Done</BigButton>
           </div>
         )}
@@ -1377,6 +1392,82 @@ function AndroidAppCard({ app, urls }: { app: { version: string; sizeBytes: numb
  * Which phones get notifications (browser Web Push or the Android app), and whether the Android
  * app's Firebase key is on this tablet. Test sends one phone a "this works" alert.
  */
+/**
+ * v0.8.224: calls-only phones (the grandparents'). Each gets its own named pairing code: its app
+ * then only calls this tablet and answers its calls (the tablet is "Family" there), and sees and
+ * changes nothing else. "Unpair all devices" leaves these alone; each has its own Remove.
+ */
+function CallsOnlyPhones({ running, onCode }: { running: boolean; onCode: (url: string, name: string) => void }) {
+  const { data: phones = [] } = useCallsOnlyPhones()
+  const { add, remove } = useCallsOnlyMutations()
+  const pushToast = useToasts((s) => s.push)
+  const [name, setName] = useState('')
+  const [removing, setRemoving] = useState<string | null>(null)
+  const clean = name.replace(/\s+/g, ' ').trim()
+  const make = (): void => {
+    if (!clean) return
+    add.mutate(clean, {
+      onSuccess: (r) => {
+        setName('')
+        onCode(r.url, clean)
+      },
+      onError: (e) => pushToast(`📞 ${(e as Error).message}`)
+    })
+  }
+  return (
+    <div className="flex flex-col gap-3 border-t border-line pt-3" data-calls-only-phones>
+      <span className="text-base font-bold text-ink">📞 Calls-only phones</span>
+      <p className="-mt-2 text-sm font-semibold text-ink-faint">
+        For the grandparents: their phone can call this tablet and answer its calls, nothing else — no calendar,
+        chores, lists or chat. Their phone calls this tablet “Family”.
+      </p>
+      {phones.length > 0 && (
+        <ul className="flex flex-col gap-2">
+          {phones.map((p) => (
+            <li key={p.id} className="flex items-center gap-3 rounded-xl bg-card px-4 py-2.5" data-calls-only-phone={p.id}>
+              <span className="text-2xl">📞</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-base font-bold text-ink">{p.name}</span>
+                <span className="block truncate text-sm font-semibold text-ink-faint">
+                  {p.online
+                    ? 'Connected now'
+                    : p.lastSeen
+                      ? `Last connected ${DateTime.fromISO(p.lastSeen).toRelativeCalendar() ?? 'recently'}`
+                      : 'Not connected yet — scan the code with their phone'}
+                  {(p.online || p.lastSeen) && !p.canRing ? ' · rings only while its app is open' : ''}
+                </span>
+              </span>
+              {removing === p.id ? (
+                <BigButton
+                  variant="danger"
+                  onClick={() => {
+                    setRemoving(null)
+                    remove.mutate(p.id, { onError: (e) => pushToast(`📞 ${(e as Error).message}`) })
+                  }}
+                >
+                  Tap again to remove
+                </BigButton>
+              ) : (
+                <BigButton variant="ghost" onClick={() => setRemoving(p.id)}>
+                  Remove
+                </BigButton>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <OskInput value={name} onChange={(v) => setName(v.slice(0, 40))} placeholder="Their name, e.g. Grandma" />
+        </div>
+        <BigButton onClick={make} disabled={!running || !clean || add.isPending}>
+          Pair a calls-only phone
+        </BigButton>
+      </div>
+    </div>
+  )
+}
+
 function PhoneNotifications() {
   const { data: status } = useNotifyStatus()
   const { data: people = [] } = usePeople()

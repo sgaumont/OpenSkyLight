@@ -156,8 +156,9 @@ export function NotificationsSheet({ onClose }: { onClose: () => void }) {
 /**
  * The Android app (v0.8.215): calls from the tablet ring with the app closed, as a notification
  * that covers the lock screen. Both need the user's OK; say so when either is missing.
+ * `from` (v0.8.224): what this phone calls the tablet ("Family" on the calls-only app).
  */
-function CallsLine() {
+export function CallsLine({ from = 'the tablet' }: { from?: string }) {
   const [need, setNeed] = useState<{ notify: boolean; lock: boolean } | null>(null)
   const check = (): void => {
     void (async () => {
@@ -181,10 +182,10 @@ function CallsLine() {
   if (!need || (!need.notify && !need.lock)) return null
   return (
     <div className="mb-3 rounded-2xl bg-panel p-3" data-calls-permission>
-      <p className="text-sm font-bold text-ink">📞 Calls from the tablet</p>
+      <p className="text-sm font-bold text-ink">📞 Calls from {from}</p>
       <p className="mt-1 mb-2 text-sm font-semibold text-ink-soft">
         {need.notify
-          ? 'Allow notifications so a call from the tablet can ring this phone when the app is closed.'
+          ? `Allow notifications so a call from ${from} can ring this phone when the app is closed.`
           : 'Allow calls to show over the lock screen, so you can answer without unlocking first.'}
       </p>
       <GhostButton
@@ -203,7 +204,7 @@ function CallsLine() {
  * The Android app: which version this is. The phone web app on an Android phone: a link to install
  * the app from the tablet (when the tablet has it).
  */
-function AppLine() {
+export function AppLine() {
   const [line, setLine] = useState<{ version: string } | { download: string } | null>(null)
   useEffect(() => {
     if (isNativeApp()) {

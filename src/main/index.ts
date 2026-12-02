@@ -29,7 +29,7 @@ import { createBinService } from './services/binService'
 import { createCallHub } from './calls/callHub'
 import { createPhoneBook } from './calls/phoneBook'
 import { createCallQualityLog } from './calls/callQuality'
-import type { CallPhoneEntry } from '@shared/calls'
+import { callsOnlyPhoneId, homeNameFor, type CallPhone, type CallPhoneEntry } from '@shared/calls'
 import { createTravelService } from './services/travelService'
 import { createNotifyService } from './services/notifyService'
 import { createFcm } from './services/fcmSender'
@@ -196,14 +196,21 @@ if (!gotLock) {
       })
       return true
     }
+    /** a remembered phone as the call screens know it (never its push token) */
+    const bookPhone = (phoneId: string): CallPhone | null => {
+      const p = phoneBook.get(phoneId)
+      return p ? { id: p.id, name: p.name, ...(p.callsOnly ? { callsOnly: true } : {}) } : null
+    }
+    // the ring says who's calling: "Home" on the family's phones, "Family" on calls-only ones (v0.8.224)
+    const callerFor = (phoneId: string): string => homeNameFor({ id: phoneId })
     const callHub = createCallHub({
       toKiosk: (signal, phone) => broadcast('push:call', { signal, phone }),
       toPhone: (phoneId, signal) => companion.pushCall(phoneId, signal),
       phones: () => companion.phones(),
-      lookup: (phoneId) => phoneBook.get(phoneId),
+      lookup: bookPhone,
       ringPush: (phoneId, id, video) =>
-        callPush(phoneId, { kind: 'call', action: 'ring', id, caller: 'Home', ...(video ? { video: '1' } : {}) }),
-      cancelPush: (phoneId, id) => void callPush(phoneId, { kind: 'call', action: 'cancel', id, caller: 'Home' })
+        callPush(phoneId, { kind: 'call', action: 'ring', id, caller: callerFor(phoneId), ...(video ? { video: '1' } : {}) }),
+      cancelPush: (phoneId, id) => void callPush(phoneId, { kind: 'call', action: 'cancel', id, caller: callerFor(phoneId) })
     })
     companion.setCallHandler({
       onSignal: callHub.fromPhone,
@@ -219,7 +226,7 @@ if (!gotLock) {
       const closed = canRing ? phoneBook.list().filter((p) => p.push && !ids.has(p.id)) : []
       return [
         ...online.map((p) => ({ ...p, online: true })),
-        ...closed.map((p) => ({ id: p.id, name: p.name, online: false }))
+        ...closed.map((p) => ({ id: p.id, name: p.name, online: false, ...(p.callsOnly ? { callsOnly: true } : {}) }))
       ].sort((a, b) => a.name.localeCompare(b.name))
     }
     const notify = createNotifyService({
@@ -266,7 +273,27 @@ if (!gotLock) {
       travel,
       notify,
       bins: createBinService({ db, settings, onChange: () => broadcast('push:dataChanged', { domain: 'bins' }) }),
-      calls: { phones: callPhones, send: (to, signal) => callHub.fromKiosk(to, signal), quality: callQuality.add }
+      calls: {
+        phones: callPhones,
+        send: (to, signal) => callHub.fromKiosk(to, signal),
+        quality: callQuality.add,
+        // v0.8.224: the grandparents' calls-only phones (tablet Settings)
+        callsOnlyPhones: () =>
+          companion.callsPairings().map((p) => {
+            const phoneId = callsOnlyPhoneId(p.id)
+            const seen = phoneBook.lastSeen(phoneId)
+            return {
+              ...p,
+              online: companion.phones().some((o) => o.id === phoneId),
+              lastSeen: seen === null ? null : new Date(seen).toISOString(),
+              canRing: !!phoneBook.get(phoneId)?.push
+            }
+          }),
+        removeCallsOnly: (id) => {
+          companion.removeCallsPairing(id)
+          phoneBook.forget(callsOnlyPhoneId(id))
+        }
+      }
     }
     channelTable = buildChannelTable(services)
     registerIpcHandlers(services, channelTable)
