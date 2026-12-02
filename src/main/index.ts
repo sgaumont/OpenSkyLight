@@ -28,6 +28,7 @@ import { createCountdownsService } from './services/countdownsService'
 import { createBinService } from './services/binService'
 import { createCallHub } from './calls/callHub'
 import { createPhoneBook } from './calls/phoneBook'
+import { createCallQualityLog } from './calls/callQuality'
 import type { CallPhoneEntry } from '@shared/calls'
 import { createTravelService } from './services/travelService'
 import { createNotifyService } from './services/notifyService'
@@ -146,12 +147,15 @@ if (!gotLock) {
     // companion dispatches through the same channel table built below; the
     // closure resolves after boot, before any HTTP request can arrive
     let channelTable: ChannelTable
+    // call quality (v0.8.217): both ends' reports, served at GET /api/call-quality
+    const callQuality = createCallQualityLog()
     const companion = createCompanionServer({
       settings,
       tokens: createCompanionTokens(settings),
       dispatch: (channel, payload) => dispatch(services, channelTable, channel, payload, { gate: 'none' }),
       version: app.getVersion(),
       staticRoot: join(__dirname, '../companion'),
+      callQuality: () => callQuality.list(),
       photos: createPhonePhotos({ settings, onChange: (domain) => broadcast('push:dataChanged', { domain }) }),
       // packed by `npm run dist` into resources/family-skyview; a dev run uses build/family-skyview
       androidApp: () =>
@@ -262,7 +266,7 @@ if (!gotLock) {
       travel,
       notify,
       bins: createBinService({ db, settings, onChange: () => broadcast('push:dataChanged', { domain: 'bins' }) }),
-      calls: { phones: callPhones, send: (to, signal) => callHub.fromKiosk(to, signal) }
+      calls: { phones: callPhones, send: (to, signal) => callHub.fromKiosk(to, signal), quality: callQuality.add }
     }
     channelTable = buildChannelTable(services)
     registerIpcHandlers(services, channelTable)

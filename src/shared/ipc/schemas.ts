@@ -358,6 +358,44 @@ export const callSignalSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('end'), id: callId, reason: z.enum(['declined', 'no-answer', 'hung-up', 'busy', 'unavailable', 'failed']) })
 ])
 export const callSendSchema = z.object({ to: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/), signal: callSignalSchema })
+// call quality (v0.8.217): numbers only, bounded; the phone's report reaches main through the tablet
+const qn = z.number().finite().min(0).max(1e9)
+const qdb = z.number().finite().min(-1000).max(1000).nullable()
+export const callQualitySchema = z.object({
+  sid: z.string().regex(/^[A-Za-z0-9_-]{4,40}$/),
+  side: z.enum(['tablet', 'phone']),
+  at: z.string().max(40),
+  video: z.boolean(),
+  final: z.boolean(),
+  seconds: qn,
+  codec: z.string().max(40),
+  videoCodec: z.string().max(40),
+  path: z.string().max(120),
+  rttMs: z.object({ avg: qn, max: qn }),
+  audioIn: z.object({
+    packets: qn,
+    lost: qn,
+    concealedMs: qn,
+    concealEvents: qn,
+    jitterMaxMs: qn,
+    bufferMs: qn,
+    playoutMs: qn,
+    playoutEvents: qn,
+    stretchMs: qn,
+    level: qn,
+    levelAvg: qn,
+    durationS: qn
+  }),
+  mic: z.object({ level: qn, levelAvg: qn }),
+  audioOut: z.object({ packets: qn, bytesPerPacket: qn }),
+  videoIn: z.object({ kbps: qn, fps: qn, freezes: qn, framesDropped: qn }).nullable(),
+  videoOut: z.object({ kbps: qn, fps: qn, width: qn, height: qn, cpuLimitedS: qn, bandwidthLimitedS: qn }).nullable(),
+  echo: z.object({ returnLossDb: qdb, enhancementDb: qdb }),
+  glitchCount: qn,
+  glitches: z
+    .array(z.object({ t: qn, lost: qn, concealedMs: qn, playoutMs: qn, stretchMs: qn, jitterMs: qn, rttMs: qn, inLevel: qn }))
+    .max(60)
+})
 export const binTakenOutSchema = z.object({ date: isoDate, personId: id.nullable() })
 export const binUrlSchema = z.object({ url: z.string().trim().max(2000).nullable() })
 export const countdownSchema = z.object({

@@ -8,12 +8,19 @@ import { startCallRing, stopCallRing } from '../../lib/alarm'
 // the call logic and media are shared with the phone app (one copy, in the companion's lib)
 import { createCallStore, type CallState } from '../../../../companion/src/lib/callStore'
 import type { PeerMedia } from '../../../../companion/src/lib/callPeer'
+import { setCallQualitySink } from '../../../../companion/src/lib/callStats'
 import { VideoView } from '../../../../companion/src/components/VideoView'
 
 /** The tablet's side of calls (v0.8.214): signals go through main's call hub to one phone. */
 export const tabletCalls = createCallStore({
   send: (to, signal) => ipcInvoke('call:send', { to, signal }),
   ring: { start: startCallRing, stop: stopCallRing }
+})
+
+// call quality (v0.8.217): this end's report and the phone's (sent over the call) go to main, which
+// keeps the last few for GET /api/call-quality
+setCallQualitySink((q, from) => {
+  ipcInvoke('call:quality', { ...q, side: from === 'here' ? 'tablet' : 'phone' }).catch(() => undefined)
 })
 
 const useCall = <T,>(pick: (s: CallState) => T): T => useStore(tabletCalls.store, pick)

@@ -1035,6 +1035,24 @@ Add unit tests where sensible.
   when the app is hidden; the sound carries on (the phoneCall|microphone service). Checks: verify-video.mjs (17,
   Chromium fake camera both ends) + verify-native-video.mjs (9, emulator: Android camera in the WebView, both pictures,
   the video ring notification). Not tried: flipping cameras (the emulator has one camera).
+- v0.8.217: **call quality** (user heard short crackles on the phone during a video call, phone in another room;
+  not acoustic feedback). Sturdier sound, companion `lib/callTuning.ts` (phone + tablet): `preferRedAudio` puts
+  audio/red first (caller before its offer, answerer after SRD) — Opus with redundancy, measured 84 vs 43 bytes per
+  audio packet, so it IS on the wire although getStats always names the inner opus; `tuneMedia` once connected: voice
+  sender priority/networkPriority 'high', video `maxBitrate` 1.2 Mbps (`VIDEO_MAX_BPS`), audio receivers
+  `jitterBufferTarget` 100 ms. Android `CallService` holds a `WifiLock` (WIFI_MODE_FULL_LOW_LATENCY, 10+; HIGH_PERF
+  before) during ONGOING, released in finish()/onDestroy — phone Wi-Fi power saving delivers packets in bursts.
+  Diagnostics: `src/shared/callQuality.ts` `QualityMeter` (pure; getStats snapshots every 2 s → `CallQualityReport` in
+  shared/calls.ts: send codec (sender's negotiated first codec), path + RTT, audioIn lost/concealed (non-silent)/
+  playout-synthesized/jitter/buffer/stretch/level, mic level, audioOut bytes per packet, video in/out kbps/fps/
+  cpu- and bandwidth-limited seconds, echo return loss, and up to 60 glitch windows: ≥40 ms concealed, ≥20 ms
+  synthesized or any loss). Companion `lib/callStats.ts` `watchQuality` runs it from callPeer.ts; every call now opens
+  the "ctl" data channel (voice too) and each end sends `{q: report}` to the other every 10 s and at hang-up
+  (`takeRemoteQuality`). The tablet's sink (`setCallQualitySink` in Calls.tsx) → IPC `call:quality` (zod
+  `callQualitySchema`, bounded numbers) → main `calls/callQuality.ts` (last 12, replaced by sid+side, final ones
+  logged) → **`GET /api/call-quality`** on the companion port, no token like /api/health (numbers and times only):
+  `curl http://<tablet>:8420/api/call-quality`. When the tablet hangs up, the phone's last report is its 10 s one.
+  Check script verify-quality.mjs (17 checks, tablet + phone web app, fake devices) + verify-red.mjs.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

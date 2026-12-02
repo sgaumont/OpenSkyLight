@@ -46,7 +46,7 @@ import type {
   StarBalanceDto,
   BinStatusDto
 } from '../types'
-import type { CallPhoneEntry, CallSignal } from '../calls'
+import type { CallPhoneEntry, CallQualityReport, CallSignal } from '../calls'
 
 /**
  * The single source of truth for renderer <-> main communication.
@@ -153,6 +153,8 @@ export type IpcContract = {
   // voice calls (v0.8.214): the tablet's side; phones use POST /api/call + their event stream
   'call:phones': { req: void; res: CallPhoneEntry[] }
   'call:send': { req: { to: string; signal: CallSignal }; res: void }
+  /** v0.8.217: a call-quality report (the tablet's own or the phone's), kept for GET /api/call-quality */
+  'call:quality': { req: CallQualityReport; res: void }
   'bins:status': { req: void; res: BinStatusDto }
   'bins:takenOut': { req: { date: string; personId: string | null }; res: BinStatusDto }
   'bins:setUrl': { req: { url: string | null }; res: BinStatusDto }

@@ -43,3 +43,74 @@ export const END_TEXT: Record<CallEndReason, string> = {
 
 /** Phone ids are made on the phone (a random id kept in its storage). */
 export const PHONE_ID_RE = /^[A-Za-z0-9_-]{8,64}$/
+
+/**
+ * How a call went, as one end measured it (v0.8.217): every 10 s and at the end, each end sends its
+ * report to the other over the call's data channel, and the tablet keeps the last few (both ends) at
+ * GET /api/call-quality. Tells a crackle's cause apart: lost / late packets (Wi-Fi), the speaker
+ * running dry (a busy device), or the sound itself (echo).
+ */
+export interface CallQualityGlitch {
+  /** seconds into the call (the end of a 2 s window) */
+  t: number
+  /** audio packets lost in the window */
+  lost: number
+  /** ms of the other side's voice made up (packets lost or too late) */
+  concealedMs: number
+  /** ms of sound the speaker had to make up (this device didn't keep up) */
+  playoutMs: number
+  /** ms of voice sped up / slowed down to follow the network */
+  stretchMs: number
+  jitterMs: number
+  rttMs: number
+  /** how loud their voice was in the window (RMS, 0–1) */
+  inLevel: number
+}
+
+export interface CallQualityReport {
+  /** one id per end per call */
+  sid: string
+  /** who measured it (the tablet fills it in) */
+  side: 'tablet' | 'phone'
+  /** when it was measured (that end's clock) */
+  at: string
+  video: boolean
+  /** the call is over: this is the whole of it */
+  final: boolean
+  /** connected for this long */
+  seconds: number
+  /** the audio codec this end sends: "red" = Opus with redundancy (getStats always names the inner Opus) */
+  codec: string
+  videoCodec: string
+  /** the network path, e.g. "host udp wifi" */
+  path: string
+  rttMs: { avg: number; max: number }
+  audioIn: {
+    packets: number
+    lost: number
+    concealedMs: number
+    concealEvents: number
+    jitterMaxMs: number
+    /** ms of the jitter buffer, on average */
+    bufferMs: number
+    playoutMs: number
+    playoutEvents: number
+    stretchMs: number
+    /** how loud their voice is: now and over the call (RMS, 0–1; ~0.01–0.1 is talking, ~0 silence) */
+    level: number
+    levelAvg: number
+    /** seconds of their sound received (totalSamplesDuration) */
+    durationS: number
+  }
+  /** our own microphone after processing (RMS, 0–1): near 0 all call = the other side hears almost nothing */
+  mic: { level: number; levelAvg: number }
+  /** what we send: bytes per audio packet roughly double with redundancy on (≈85 vs ≈45) */
+  audioOut: { packets: number; bytesPerPacket: number }
+  videoIn: { kbps: number; fps: number; freezes: number; framesDropped: number } | null
+  videoOut: { kbps: number; fps: number; width: number; height: number; cpuLimitedS: number; bandwidthLimitedS: number } | null
+  /** the echo canceller's numbers for our microphone (dB; null when not reported) */
+  echo: { returnLossDb: number | null; enhancementDb: number | null }
+  /** windows that had a glitch (all of them; `glitches` keeps the last 60) */
+  glitchCount: number
+  glitches: CallQualityGlitch[]
+}

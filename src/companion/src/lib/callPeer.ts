@@ -7,7 +7,12 @@
  *
  * Video calls also open a small data channel ("ctl") so each side can say when its camera is off
  * (the other side then shows the name instead of a frozen / black picture).
+ * v0.8.217: every call opens it, and it also carries each end's call-quality report (callStats.ts);
+ * the sound is made sturdier in callTuning.ts.
  */
+
+import { takeRemoteQuality, watchQuality } from './callStats'
+import { preferRedAudio, tuneMedia } from './callTuning'
 
 /** Longest wait for our ICE candidates before sending what we have. */
 const ICE_WAIT_MS = 2_500
@@ -137,18 +142,23 @@ async function open(opts: PeerOptions, role: 'offer' | 'answer'): Promise<{ pc: 
     if (ch.readyState === 'open') tell()
     ch.onmessage = (e) => {
       try {
-        const m = JSON.parse(String(e.data)) as { cam?: unknown }
+        const m = JSON.parse(String(e.data)) as { cam?: unknown; q?: unknown }
         if (typeof m.cam === 'boolean') {
           remoteCamera = m.cam
           emit()
         }
+        takeRemoteQuality(m)
       } catch {
         // not ours
       }
     }
   }
-  if (opts.video && role === 'offer') useChannel(pc.createDataChannel('ctl'))
+  // every call (v0.8.217: voice too, for the quality reports); an older peer only reads `cam`
+  if (role === 'offer') useChannel(pc.createDataChannel('ctl'))
   pc.ondatachannel = (e) => useChannel(e.channel)
+  const quality = watchQuality(pc, opts.video, (msg) => {
+    if (ctl?.readyState === 'open') ctl.send(msg)
+  })
 
   if (cam && navigator.mediaDevices.enumerateDevices) {
     void navigator.mediaDevices
@@ -167,6 +177,10 @@ async function open(opts: PeerOptions, role: 'offer' | 'answer'): Promise<{ pc: 
     // the link's state on <html data-call-link> (what the real-app check looks for)
     document.documentElement.dataset.callLink = pc.connectionState
     if (closed) return
+    if (pc.connectionState === 'connected') {
+      quality.start() // once (later calls do nothing)
+      void tuneMedia(pc)
+    }
     if (pc.connectionState === 'failed') opts.onLost()
     else if (pc.connectionState === 'disconnected') lostTimer ??= setTimeout(() => !closed && opts.onLost(), 8_000)
     else if (pc.connectionState === 'connected' && lostTimer) {
@@ -222,6 +236,7 @@ async function open(opts: PeerOptions, role: 'offer' | 'answer'): Promise<{ pc: 
       closed = true
       delete document.documentElement.dataset.callLink
       if (lostTimer) clearTimeout(lostTimer)
+      quality.stop() // the final report, before the channel closes
       for (const t of mic.getTracks()) t.stop()
       cam?.stop()
       ctl?.close()
@@ -238,6 +253,7 @@ async function open(opts: PeerOptions, role: 'offer' | 'answer'): Promise<{ pc: 
 export async function makeOffer(opts: PeerOptions): Promise<{ peer: CallPeer; sdp: string; accept: (answer: string) => Promise<void> }> {
   const { pc, peer } = await open(opts, 'offer')
   try {
+    preferRedAudio(pc)
     await pc.setLocalDescription(await pc.createOffer())
     await iceGathered(pc)
   } catch (e) {
@@ -256,6 +272,7 @@ export async function makeAnswer(offer: string, opts: PeerOptions): Promise<{ pe
   const { pc, peer } = await open(opts, 'answer')
   try {
     await pc.setRemoteDescription({ type: 'offer', sdp: offer })
+    preferRedAudio(pc)
     await pc.setLocalDescription(await pc.createAnswer())
     await iceGathered(pc)
   } catch (e) {

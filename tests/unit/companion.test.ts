@@ -5,9 +5,10 @@ import { join } from 'node:path'
 import type os from 'node:os'
 import { createCompanionTokens } from '../../src/main/companion/companionTokens'
 import { pickLanAddresses } from '../../src/main/companion/lanAddress'
-import { createCompanionServer, type CompanionServer } from '../../src/main/companion/companionServer'
+import { createCompanionServer, type CompanionServer, type CompanionServerDeps } from '../../src/main/companion/companionServer'
 import type { SettingsService } from '../../src/main/services/settingsService'
 import type { IpcResult } from '../../src/shared/ipc/contract'
+import type { CallQualityReport } from '../../src/shared/calls'
 import { COMPANION_CHANNELS } from '../../src/shared/ipc/companionChannels'
 
 function settingsStub(companion = { enabled: true, port: 0 }): SettingsService {
@@ -97,7 +98,7 @@ describe('companionServer', () => {
   })
 
   /** Boot a real server on an OS-assigned port with a stub dispatcher. */
-  async function boot(dispatchImpl?: (channel: string, payload: unknown) => Promise<IpcResult<unknown>>) {
+  async function boot(dispatchImpl?: (channel: string, payload: unknown) => Promise<IpcResult<unknown>>, extra: Partial<CompanionServerDeps> = {}) {
     staticRoot = mkdtempSync(join(tmpdir(), 'osl-companion-'))
     writeFileSync(join(staticRoot, 'index.html'), '<!doctype html><title>companion</title>')
     mkdirSync(join(staticRoot, 'assets'))
@@ -109,7 +110,8 @@ describe('companionServer', () => {
       tokens,
       dispatch: dispatchImpl ?? (async () => ({ ok: true, data: 'dispatched' })),
       version: '0.0.0-test',
-      staticRoot
+      staticRoot,
+      ...extra
     })
     server.applySettings()
     // wait for listen
@@ -121,6 +123,14 @@ describe('companionServer', () => {
     expect(status.running).toBe(true)
     return { base: `http://127.0.0.1:${port}`, token }
   }
+
+  it('call quality (v0.8.217) is open like health and lists what main kept', async () => {
+    const reports = [{ sid: 'abcd1234', side: 'phone', seconds: 42 }] as unknown as CallQualityReport[]
+    const { base } = await boot(undefined, { callQuality: () => reports })
+    const res = await fetch(`${base}/api/call-quality`)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ reports })
+  })
 
   it('health is open, rpc requires a valid bearer token', async () => {
     const { base, token } = await boot()

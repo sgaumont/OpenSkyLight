@@ -9,7 +9,7 @@ import type { CompanionTokens } from './companionTokens'
 import { pickLanAddresses } from './lanAddress'
 import { MAX_PHOTO_BYTES } from './photoUpload'
 import { createTailscaleHttps, NO_TAILSCALE, type TailscaleHttps } from './tailscaleHttps'
-import { PHONE_ID_RE, type CallPhone, type CallSignal } from '@shared/calls'
+import { PHONE_ID_RE, type CallPhone, type CallQualityReport, type CallSignal } from '@shared/calls'
 import { callSignalSchema } from '@shared/ipc/schemas'
 
 const MAX_BODY_BYTES = 64 * 1024
@@ -45,6 +45,8 @@ export interface CompanionServerDeps {
   }
   /** The Android app bundled with this build, offered for download and updates (absent = none). */
   androidApp?: () => AndroidAppInfo | null
+  /** v0.8.217: the last few calls' quality reports, newest first (numbers only; absent in tests) */
+  callQuality?: () => CallQualityReport[]
 }
 
 /** Where phones download the Android app from this tablet (no token: it's needed before pairing). */
@@ -413,6 +415,12 @@ export function createCompanionServer(deps: CompanionServerDeps) {
     }
     if (url === '/api/health' && req.method === 'GET') {
       sendJson(res, 200, { app: 'openskylight', version: deps.version })
+      return
+    }
+    // how the last calls sounded at each end (v0.8.217): no token, like /api/health, so a dev PC on the
+    // home network can read it; numbers and times only (no names, numbers or addresses)
+    if (url === '/api/call-quality' && req.method === 'GET') {
+      sendJson(res, 200, { reports: deps.callQuality?.() ?? [] })
       return
     }
     // which Android app this tablet hands out: the app compares it with its own version to offer updates

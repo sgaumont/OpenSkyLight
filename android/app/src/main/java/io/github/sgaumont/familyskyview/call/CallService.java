@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo;
 import android.media.AudioAttributes;
 import android.media.Ringtone;
 import android.media.RingtoneManager;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -37,6 +38,8 @@ import io.github.sgaumont.familyskyview.MainActivity;
  *  ONGOING a call in progress: an ongoing notification with Hang up, a wake lock, and the microphone
  *          kept working with the screen off or the app in the background. Started from the app
  *          when a call connects (the app is on screen then, as a microphone service needs).
+ *          v0.8.217: also a low-latency Wi-Fi lock, so the phone's Wi-Fi power saving doesn't hold
+ *          the call's packets back and hand them over in bursts (heard as short crackles).
  */
 public class CallService extends Service {
     public static final String ACTION_RING = "io.github.sgaumont.familyskyview.call.RING";
@@ -65,6 +68,7 @@ public class CallService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Ringtone ringtone;
     private PowerManager.WakeLock wakeLock;
+    private WifiManager.WifiLock wifiLock;
     private String ringingId;
     private String ringingFrom;
     private long ringStarted;
@@ -327,11 +331,34 @@ public class CallService extends Service {
                 wakeLock.acquire(4L * 60 * 60 * 1000);
             }
         }
+        holdWifi();
+    }
+
+    /**
+     * Wi-Fi without power saving for the call (v0.8.217). Low-latency mode (Android 10+) works while
+     * the app is on screen, as a video call is; older phones get the high-performance lock.
+     */
+    @SuppressWarnings("deprecation")
+    private void holdWifi() {
+        if (wifiLock != null) return;
+        try {
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wm == null) return;
+            int mode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
+            WifiManager.WifiLock lock = wm.createWifiLock(mode, "FamilySkyview:call");
+            lock.setReferenceCounted(false);
+            lock.acquire();
+            wifiLock = lock;
+        } catch (RuntimeException ignored) {
+            // no Wi-Fi lock: the call still works, with the phone's usual power saving
+        }
     }
 
     private void finish() {
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         wakeLock = null;
+        if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
+        wifiLock = null;
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
         NotificationManagerCompat.from(this).cancel(NOTIF_CALL);
         stopSelf();
@@ -342,6 +369,8 @@ public class CallService extends Service {
         stopRinging();
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         wakeLock = null;
+        if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
+        wifiLock = null;
         super.onDestroy();
     }
 
