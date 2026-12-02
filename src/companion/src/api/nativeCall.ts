@@ -4,7 +4,7 @@ import { setDeviceAudioProbe } from '../lib/callStats'
 import type { CallView } from '../lib/callStore'
 import { isNativeApp, mirrorToNative } from './base'
 import { NativePush } from './nativePush'
-import { getPhoneId, phoneCalls, sendCallSignal, setNativeRinging, setPushToken } from './calls'
+import { getPhoneId, phoneCalls, sendCallSignal, setNativeRingRefused, setPushToken } from './calls'
 
 /**
  * The Android app's call service (android/…/call/FamilySkyviewCallPlugin.java, v0.8.215):
@@ -29,8 +29,6 @@ interface FamilySkyviewCall {
 }
 
 export const NativeCall = registerPlugin<FamilySkyviewCall>('FamilySkyviewCall')
-
-const visible = (): boolean => document.visibilityState === 'visible'
 
 /** Android 14+: may an incoming call show over the lock screen? (true elsewhere) */
 export async function callsCanCoverLockScreen(): Promise<boolean> {
@@ -93,39 +91,27 @@ function begin(): Promise<void> {
         void phoneCalls.answer()
         return
       }
-      // on screen: the app's own call screen rings; hidden: the native ring (lock screen too)
-      if (visible()) {
-        setNativeRinging(false)
-        void NativeCall.handled({ id: view.id }).catch(() => undefined)
-      } else {
-        // the high-priority Firebase ring usually got there first; this covers the app being open
-        // in the background when it didn't
-        void NativeCall.ring({ id: view.id, from: view.party.name, video: view.video }).then(
-          (r) => setNativeRinging(r.ringing),
-          () => setNativeRinging(false)
-        )
-      }
+      // v0.8.220: always the native ring, on screen too (see setNativeRingRefused in calls.ts);
+      // the page rings itself only if Android refuses
+      setNativeRingRefused(false)
+      void NativeCall.ring({ id: view.id, from: view.party.name, video: view.video }).then(
+        (r) => setNativeRingRefused(!r.ringing),
+        () => setNativeRingRefused(true)
+      )
       return
     }
-    setNativeRinging(false)
     if (view.kind !== 'idle') {
       // calling, connecting or on the call: keep the microphone going with the screen off
       const fresh = was.kind === 'idle' || was.kind === 'incoming' || was.id !== view.id
       if (fresh) void NativeCall.ongoing({ id: view.id, from: view.party.name }).catch(() => undefined)
     } else if (was.kind !== 'idle') {
+      // declined / missed while ringing: that id may never ring again (a late Firebase ring)
+      if (was.kind === 'incoming') void NativeCall.handled({ id: was.id }).catch(() => undefined)
       void NativeCall.end().catch(() => undefined)
     }
   }
   phoneCalls.store.subscribe((s) => {
     if (s.view !== last) sync(s.view)
-  })
-  // back on screen while it rings: the app's screen takes over from the native ring
-  document.addEventListener('visibilitychange', () => {
-    const v = phoneCalls.store.getState().view
-    if (visible() && v.kind === 'incoming') {
-      setNativeRinging(false)
-      void NativeCall.handled({ id: v.id }).catch(() => undefined)
-    }
   })
 
   // this phone's Firebase token, for the tablet's phone book

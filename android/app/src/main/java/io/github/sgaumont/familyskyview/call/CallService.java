@@ -134,6 +134,8 @@ public class CallService extends Service {
             }
             if (ringingId == null && wakeLock == null) finish();
         } else if (ACTION_ONGOING.equals(action)) {
+            // answered: a late Firebase ring for this call must not ring again (v0.8.220)
+            if (id != null) handled.add(id);
             stopRinging();
             startOngoing(from, id);
         } else if (ACTION_END.equals(action)) {

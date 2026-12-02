@@ -21,10 +21,15 @@ export function getPhoneId(): string {
   }
 }
 
-/** The Android app's call service is ringing (so the app's own ring stays quiet while hidden). */
-let nativeRinging = false
-export function setNativeRinging(on: boolean): void {
-  nativeRinging = on
+/**
+ * v0.8.220: in the Android app the phone rings through Android (CallService), never through the
+ * page: a WebAudio ring opens the WebView's sound output as MEDIA before the call's mic, the call's
+ * sound then goes out on it, and the phone's echo canceller ignores media (echo + crackle). Only
+ * when Android refused the native ring does the page ring itself.
+ */
+let nativeRingRefused = false
+export function setNativeRingRefused(refused: boolean): void {
+  nativeRingRefused = refused
 }
 
 /** The Android app's Firebase token (v0.8.215): lets the tablet ring this phone with the app closed. */
@@ -55,7 +60,7 @@ function phoneRing(): { start: () => void; stop: () => void } {
   const once = (): void => {
     // the Android app hidden / screen off: its native ring does it (over the lock screen), when
     // Android let it start
-    if (nativeRinging && isNativeApp() && document.visibilityState !== 'visible') return
+    if (isNativeApp() && !nativeRingRefused) return
     try {
       ctx ??= new AudioContext()
       void ctx.resume()

@@ -1080,6 +1080,17 @@ Add unit tests where sensible.
   (audio tracks included) and started their own sound outputs. Now `VideoView` gets `new MediaStream([videoTrack])`
   (keyed on the track: a camera flip swaps it inside the same stream), and callPeer's <audio> plays a `heard` stream of
   the audio tracks only. Emulator video call: players MEDIA×2 → MEDIA (one output, like voice). verify-quality.mjs 17/17.
+- v0.8.220: 0.8.219 did NOT fix it — the user's next calls (tablet → phone, voice AND video) both played as `MEDIA`
+  while an earlier voice call had been `VOICE_COMMUNICATION`. Chromium picks an output's usage when the output is
+  created, and the app's WebAudio ring (opened before the call's mic, closed at answer) left a MEDIA output the
+  call's sound then went out on (likely Chromium reusing the idle output). Now the Android app NEVER rings through the
+  page: every incoming call rings natively (`NativeCall.ring`, on screen too; heads-up notification over the app),
+  the page's WebAudio ring only plays when Android refused (`setNativeRingRefused`; `setNativeRinging` and the
+  visibilitychange → handled hand-off are gone). Declined/missed → `handled(id)`; CallService ONGOING adds the id to
+  `handled` (a late Firebase ring can't ring an answered call). Emulator (scratchpad verify-ring-native.mjs): while
+  ringing only USAGE_NOTIFICATION_RINGTONE/MediaPlayer plays, no page oscillators; on the call one AAudio output,
+  notification gone, picture on; verify-ring-after-answer + verify-quality 17/17. Confirm on the real phone:
+  phone `device.players` = VOICE_COMMUNICATION and phone mic ≈ 0 while only the tablet talks.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",
