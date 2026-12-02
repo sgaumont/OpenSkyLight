@@ -25,7 +25,7 @@ import { CallOverlay } from './features/calls/Calls'
 import { ShopView } from './features/shop/ShopView'
 import { EventEditor } from './features/calendar/EventEditor'
 import { SettingsSheet } from './features/settings/SettingsSheet'
-import { KioskOverlays } from './features/kiosk/KioskOverlays'
+import { KioskOverlays, SUMMARIES_ON } from './features/kiosk/KioskOverlays'
 import { NoteOverlay } from './features/notes/NoteOverlay'
 import { LeaveOverlay } from './features/travel/LeaveOverlay'
 import { ApprovalOverlay } from './features/chores/ApprovalOverlay'
@@ -99,7 +99,8 @@ export default function App() {
       </main>
       {view !== 'chores' && view !== 'lists' && view !== 'home' && view !== 'chats' && view !== 'shop' && view !== 'am' && view !== 'pm' && <Fab />}
       {/* ☀️ / 🌙 bottom-left: brings back the morning or evening summary in its hours (v0.8.213) */}
-      <SummaryButton />
+      {/* the ☀️ / 🌙 summary button: off with the summaries (v0.8.222, SUMMARIES_ON) */}
+      {SUMMARIES_ON && <SummaryButton />}
       {/* voice calls with the phones (v0.8.214): over everything, the sleep screen too */}
       <CallOverlay />
       <EventEditor />

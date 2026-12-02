@@ -1124,6 +1124,10 @@ Add unit tests where sensible.
   until group video lands — `data-call-everyone-video` disabled; 📞 `data-call-everyone-voice`), then each phone =
   name + 🎥 + 📞. No tick boxes / picked bar any more (a group grows with Add someone). verify-group.mjs 30/30 (now: Dad
   one-to-one → tablet adds Mom → …, and Everyone at the end; call:phones lists phones by name).
+  Also in 0.8.222: **morning / evening summaries switched OFF** (user didn't like the screensaver overlay; supersedes the
+  v0.8.197/213 behaviour): `SUMMARIES_ON = false` in kiosk/KioskOverlays.tsx makes the screensaver keep its usual cards,
+  and hides the ☀️/🌙 `SummaryButton` (App.tsx) and Settings' "Show morning/evening summary" rows. Code kept; flip the
+  flag to bring them back. Check: scratchpad verify-nosummary.mjs (5, page.clock 7:30 am / 8 pm).
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

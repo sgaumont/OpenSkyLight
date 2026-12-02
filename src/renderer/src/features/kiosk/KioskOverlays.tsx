@@ -50,6 +50,13 @@ function routineInput(settings: AppSettings): RoutineSwitchInput {
   }
 }
 
+/**
+ * v0.8.222: the morning / evening summaries on the screensaver are switched OFF (the user didn't
+ * like them): the screensaver keeps its usual cards, and the corner ☀️ / 🌙 button and the Settings
+ * "Show … summary" rows are hidden. The code stays; set this to true to bring them all back.
+ */
+export const SUMMARIES_ON = false
+
 /** A summary asked for (Settings, or the corner ☀️ / 🌙 button): shown now, whatever the time, until the next tap. */
 let summaryForced: 'am' | 'pm' | null = null
 
@@ -115,13 +122,14 @@ function ScreensaverOverlay({ onDismiss }: { onDismiss: () => void }) {
   // wake-up time until 9:00 (v0.8.197): the morning summary instead of the corner cards; the 2 hours
   // before the sleep screen (v0.8.213): the evening one
   const minutes = now.hour * 60 + now.minute
-  const summary: 'am' | 'pm' | null =
-    summaryForced ??
-    (settings && showMorningSummary(minutes, settings.sleep, morningDismissedOn, today)
-      ? 'am'
-      : settings && showEveningSummary(minutes, settings.sleep, eveningDismissedOn, today)
-        ? 'pm'
-        : null)
+  const summary: 'am' | 'pm' | null = !SUMMARIES_ON
+    ? null
+    : (summaryForced ??
+      (settings && showMorningSummary(minutes, settings.sleep, morningDismissedOn, today)
+        ? 'am'
+        : settings && showEveningSummary(minutes, settings.sleep, eveningDismissedOn, today)
+          ? 'pm'
+          : null))
   const dismiss = (): void => {
     // one asked for doesn't count as tapping the real one away
     if (summaryForced) summaryForced = null
