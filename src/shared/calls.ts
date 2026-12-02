@@ -13,7 +13,8 @@ export const CALL_TIMEOUT_MS = 30_000
 export type CallEndReason = 'declined' | 'no-answer' | 'hung-up' | 'busy' | 'unavailable' | 'failed'
 
 export type CallSignal =
-  | { t: 'invite'; id: string; sdp: string }
+  /** video (v0.8.216): a video call; both ends start with their camera on */
+  | { t: 'invite'; id: string; sdp: string; video?: boolean }
   | { t: 'accept'; id: string; sdp: string }
   | { t: 'decline'; id: string }
   | { t: 'end'; id: string; reason: CallEndReason }

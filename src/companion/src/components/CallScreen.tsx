@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { phoneCalls, TABLET, usePhoneCall } from '../api/calls'
 import { useBackHandler } from '../lib/backButton'
+import type { PeerMedia } from '../lib/callPeer'
+import { VideoView } from './VideoView'
 
 const mmss = (ms: number): string => {
   const s = Math.max(0, Math.floor(ms / 1000))
@@ -15,30 +17,83 @@ function PhoneGlyph({ size = 28, down = false }: { size?: number; down?: boolean
   )
 }
 
-/** The header's 📞: calls the tablet (v0.8.214). */
+/** A video camera (video calls, v0.8.216); `off` draws a line through it. */
+function CameraGlyph({ size = 28, off = false }: { size?: number; off?: boolean }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="2.5" y="6" width="13" height="12" rx="2.5" />
+      <path d="M15.5 10.5l6-3.5v10l-6-3.5" />
+      {off && <path d="M3 3l18 18" />}
+    </svg>
+  )
+}
+
+function FlipGlyph({ size = 28 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M4 9a8 8 0 0 1 14.5-3.5L20 7M20 3v4h-4M20 15a8 8 0 0 1-14.5 3.5L4 17M4 21v-4h4" />
+    </svg>
+  )
+}
+
+function MicGlyph({ size = 30, off = false }: { size?: number; off?: boolean }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+      {off && <path d="M4 4l16 16" />}
+    </svg>
+  )
+}
+
+/** The header's 🎥 and 📞: call Home (the tablet), video (v0.8.216) or voice (v0.8.214). */
 export function CallTabletButton() {
   const kind = usePhoneCall((s) => s.view.kind)
+  const cls = 'pressable flex h-11 w-11 items-center justify-center rounded-full text-ink-soft disabled:opacity-40'
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => void phoneCalls.call(TABLET, true)}
+        disabled={kind !== 'idle'}
+        aria-label="Video call Home"
+        className={cls}
+        data-video-call-tablet
+      >
+        <CameraGlyph size={24} />
+      </button>
+      <button type="button" onClick={() => void phoneCalls.call(TABLET)} disabled={kind !== 'idle'} aria-label="Call Home" className={cls} data-call-tablet>
+        <PhoneGlyph size={22} />
+      </button>
+    </>
+  )
+}
+
+function RoundButton({ label, bg, pressed, onClick, children }: { label: string; bg: string; pressed?: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
-      onClick={() => void phoneCalls.call(TABLET)}
-      disabled={kind !== 'idle'}
-      aria-label="Call Home"
-      className="pressable flex h-11 w-11 items-center justify-center rounded-full text-ink-soft disabled:opacity-40"
-      data-call-tablet
+      onClick={onClick}
+      aria-label={label}
+      aria-pressed={pressed}
+      className="pressable flex w-18 flex-col items-center gap-2 text-xs font-extrabold whitespace-nowrap [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]"
     >
-      <PhoneGlyph size={22} />
+      <span className={`flex h-16 w-16 items-center justify-center rounded-full ${bg}`}>{children}</span>
+      {label}
     </button>
   )
 }
 
 /**
- * Full screen while a call rings, connects or is on (v0.8.214, step 1: the app has to be open);
- * a short line after it ends ("No answer", "Call ended").
+ * Full screen while a call rings, connects or is on (v0.8.214); a short line after it ends
+ * ("No answer", "Call ended"). Video calls (v0.8.216): the other side's picture fills the
+ * screen, ours sits in a corner (or fills it while it rings out), with camera on/off and
+ * front/back buttons.
  */
 export function CallScreen() {
   const view = usePhoneCall((s) => s.view)
   const ended = usePhoneCall((s) => s.ended)
+  const media = usePhoneCall((s) => s.media)
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     if (view.kind !== 'active') return
@@ -67,84 +122,104 @@ export function CallScreen() {
 
   const status =
     view.kind === 'incoming'
-      ? 'is calling…'
+      ? view.video
+        ? 'is video calling…'
+        : 'is calling…'
       : view.kind === 'outgoing'
-        ? 'Calling…'
+        ? view.video
+          ? 'Video calling…'
+          : 'Calling…'
         : view.kind === 'connecting'
           ? 'Connecting…'
           : mmss(now - view.since)
+  const pictures = view.video && view.kind !== 'incoming' ? media : null
+  // the big picture: theirs once it's on, ours while it rings out
+  const theirs = !!pictures && view.kind === 'active' && pictures.remoteCamera && pictures.remote.getVideoTracks().length > 0
+  const ours = pictures?.local && pictures.cameraOn ? pictures.local : null
+  const mirror = pictures?.facing === 'user'
   return (
     <div
-      className="fixed inset-0 z-[60] flex flex-col items-center justify-between bg-[#1f2a3d] px-6 text-white"
+      className="fixed inset-0 z-[60] flex flex-col items-center justify-between overflow-hidden bg-[#1f2a3d] px-6 text-white"
       style={{ paddingTop: 'max(4rem, env(safe-area-inset-top))', paddingBottom: 'max(3rem, env(safe-area-inset-bottom))' }}
       data-call-screen={view.kind}
+      data-call-video={view.video ? 'on' : undefined}
     >
-      <div className="flex flex-col items-center gap-3 pt-10">
-        <span className="flex h-28 w-28 items-center justify-center rounded-full bg-white/10">
-          <PhoneGlyph size={52} />
-        </span>
-        <h1 className="font-display text-4xl font-semibold">{view.party.name}</h1>
-        <p className="text-lg font-bold text-white/70 tabular-nums" data-call-status>
+      {theirs && pictures ? (
+        <VideoView stream={pictures.remote} label="Their camera" className="absolute inset-0 h-full w-full" />
+      ) : ours && view.kind !== 'active' ? (
+        <VideoView stream={ours} mirror={mirror} label="Your camera" className="absolute inset-0 h-full w-full opacity-70" />
+      ) : null}
+      {view.kind === 'active' && ours && (
+        <VideoView
+          stream={ours}
+          mirror={mirror}
+          label="Your camera"
+          className="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 z-10 aspect-[3/4] w-28 rounded-2xl shadow-float ring-2 ring-white/40"
+        />
+      )}
+      <div className={`relative z-10 flex flex-col items-center gap-3 ${theirs ? '' : 'pt-10'}`}>
+        {!theirs && (
+          <span className="flex h-28 w-28 items-center justify-center rounded-full bg-white/10">
+            {view.video ? <CameraGlyph size={52} /> : <PhoneGlyph size={52} />}
+          </span>
+        )}
+        <h1 className={`font-display font-semibold [text-shadow:0_1px_4px_rgba(0,0,0,0.6)] ${theirs ? 'text-2xl' : 'text-4xl'}`}>{view.party.name}</h1>
+        <p className="text-lg font-bold text-white/80 tabular-nums [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]" data-call-status>
           {status}
         </p>
+        {pictures && view.kind === 'active' && !pictures.remoteCamera && (
+          <p className="text-base font-bold text-white/70" data-remote-camera-off>
+            {view.party.name}'s camera is off
+          </p>
+        )}
       </div>
       {view.kind === 'incoming' ? (
-        <div className="flex w-full max-w-xs justify-between">
-          <button
-            type="button"
-            onClick={() => phoneCalls.decline()}
-            className="pressable flex flex-col items-center gap-2 text-sm font-extrabold"
-            aria-label="Decline"
-          >
-            <span className="flex h-18 w-18 items-center justify-center rounded-full bg-[#e5484d]">
-              <PhoneGlyph size={32} down />
-            </span>
-            Decline
-          </button>
-          <button
-            type="button"
-            onClick={() => void phoneCalls.answer()}
-            className="pressable flex flex-col items-center gap-2 text-sm font-extrabold"
-            aria-label="Answer"
-          >
-            <span className="flex h-18 w-18 items-center justify-center rounded-full bg-[#30a46c]">
-              <PhoneGlyph size={32} />
-            </span>
-            Answer
-          </button>
+        <div className="relative z-10 flex w-full max-w-xs justify-between">
+          <RoundButton label="Decline" bg="bg-[#e5484d]" onClick={() => phoneCalls.decline()}>
+            <PhoneGlyph size={32} down />
+          </RoundButton>
+          <RoundButton label="Answer" bg="bg-[#30a46c]" onClick={() => void phoneCalls.answer()}>
+            {view.video ? <CameraGlyph size={32} /> : <PhoneGlyph size={32} />}
+          </RoundButton>
         </div>
       ) : (
-        <div className="flex w-full max-w-xs justify-center gap-12">
+        <div className="relative z-10 flex w-full max-w-sm justify-center gap-3">
           {view.kind === 'active' && (
-            <button
-              type="button"
+            <RoundButton
+              label={view.muted ? 'Unmute' : 'Mute'}
+              bg={view.muted ? 'bg-white text-[#1f2a3d]' : 'bg-white/20'}
+              pressed={view.muted}
               onClick={() => phoneCalls.toggleMute()}
-              aria-pressed={view.muted}
-              className="pressable flex flex-col items-center gap-2 text-sm font-extrabold"
             >
-              <span className={`flex h-18 w-18 items-center justify-center rounded-full ${view.muted ? 'bg-white text-[#1f2a3d]' : 'bg-white/15'}`}>
-                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-                  <rect x="9" y="3" width="6" height="11" rx="3" />
-                  <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-                  {view.muted && <path d="M4 4l16 16" />}
-                </svg>
-              </span>
-              {view.muted ? 'Unmute' : 'Mute'}
-            </button>
+              <MicGlyph off={view.muted} />
+            </RoundButton>
           )}
-          <button
-            type="button"
-            onClick={() => phoneCalls.hangUp()}
-            className="pressable flex flex-col items-center gap-2 text-sm font-extrabold"
-            aria-label="Hang up"
-          >
-            <span className="flex h-18 w-18 items-center justify-center rounded-full bg-[#e5484d]">
-              <PhoneGlyph size={32} down />
-            </span>
-            Hang up
-          </button>
+          {pictures?.local && <CameraButtons media={pictures} />}
+          <RoundButton label="Hang up" bg="bg-[#e5484d]" onClick={() => phoneCalls.hangUp()}>
+            <PhoneGlyph size={32} down />
+          </RoundButton>
         </div>
       )}
     </div>
+  )
+}
+
+function CameraButtons({ media }: { media: PeerMedia }) {
+  return (
+    <>
+      <RoundButton
+        label={media.cameraOn ? 'Camera off' : 'Camera on'}
+        bg={media.cameraOn ? 'bg-white/20' : 'bg-white text-[#1f2a3d]'}
+        pressed={!media.cameraOn}
+        onClick={() => phoneCalls.toggleCamera()}
+      >
+        <CameraGlyph off={!media.cameraOn} />
+      </RoundButton>
+      {media.canFlip && media.cameraOn && (
+        <RoundButton label="Flip" bg="bg-white/20" onClick={() => void phoneCalls.flipCamera()}>
+          <FlipGlyph />
+        </RoundButton>
+      )}
+    </>
   )
 }

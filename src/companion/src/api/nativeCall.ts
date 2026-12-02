@@ -11,7 +11,7 @@ import { getPhoneId, phoneCalls, sendCallSignal, setNativeRinging, setPushToken 
  */
 interface FamilySkyviewCall {
   /** ringing: false when Android wouldn't start the ring service from the background */
-  ring(o: { id: string; from: string }): Promise<{ ringing: boolean }>
+  ring(o: { id: string; from: string; video: boolean }): Promise<{ ringing: boolean }>
   /** the app shows this call on screen: no native ring for it */
   handled(o: { id: string }): Promise<void>
   ongoing(o: { id: string; from: string }): Promise<void>
@@ -93,7 +93,7 @@ function begin(): Promise<void> {
       } else {
         // the high-priority Firebase ring usually got there first; this covers the app being open
         // in the background when it didn't
-        void NativeCall.ring({ id: view.id, from: view.party.name }).then(
+        void NativeCall.ring({ id: view.id, from: view.party.name, video: view.video }).then(
           (r) => setNativeRinging(r.ringing),
           () => setNativeRinging(false)
         )

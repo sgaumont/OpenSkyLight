@@ -1,21 +1,24 @@
 import { createStore } from 'zustand/vanilla'
 import { END_TEXT, type CallPhone, type CallSignal } from '@shared/calls'
-import { makeAnswer, makeOffer, NoMicrophoneError, type CallPeer } from './callPeer'
+import { makeAnswer, makeOffer, NoMicrophoneError, type CallPeer, type PeerMedia } from './callPeer'
 
 /** Who's on the other end (the tablet, or a phone, from the tablet's side). */
 export type CallParty = CallPhone
 
+/** `video`: a video call (v0.8.216); both ends start with their camera on. */
 export type CallView =
   | { kind: 'idle' }
-  | { kind: 'outgoing'; id: string; party: CallParty }
-  | { kind: 'incoming'; id: string; party: CallParty; offer: string }
-  | { kind: 'connecting'; id: string; party: CallParty }
-  | { kind: 'active'; id: string; party: CallParty; since: number; muted: boolean }
+  | { kind: 'outgoing'; id: string; party: CallParty; video: boolean }
+  | { kind: 'incoming'; id: string; party: CallParty; offer: string; video: boolean }
+  | { kind: 'connecting'; id: string; party: CallParty; video: boolean }
+  | { kind: 'active'; id: string; party: CallParty; since: number; muted: boolean; video: boolean }
 
 export interface CallState {
   view: CallView
   /** what the last call ended with ("No answer"…), shown for a few seconds */
   ended: { text: string; at: number } | null
+  /** the streams and camera state while a call has them (the call screen's pictures) */
+  media: PeerMedia | null
 }
 
 export interface CallTransport {
@@ -27,26 +30,35 @@ export interface CallTransport {
 const newId = (): string => Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
 
 /**
- * One device's side of a voice call (v0.8.214): the same on the phone and the tablet, only the
- * transport differs. One call at a time; a second invite is answered "busy".
+ * One device's side of a call (v0.8.214 voice, v0.8.216 video): the same on the phone and the
+ * tablet, only the transport differs. One call at a time; a second invite is answered "busy".
  */
 export function createCallStore(transport: CallTransport) {
-  const store = createStore<CallState>(() => ({ view: { kind: 'idle' }, ended: null }))
+  const store = createStore<CallState>(() => ({ view: { kind: 'idle' }, ended: null, media: null }))
   let peer: CallPeer | null = null
   let accept: ((sdp: string) => Promise<void>) | null = null
 
   const set = (view: CallView, endedText?: string): void =>
     store.setState({ view, ...(endedText ? { ended: { text: endedText, at: Date.now() } } : {}) })
 
+  /** media updates for the call that's on now (a late one from a closed peer is dropped) */
+  const mediaFor =
+    (id: string) =>
+    (media: PeerMedia): void => {
+      const v = store.getState().view
+      if (v.kind !== 'idle' && v.id === id) store.setState({ media })
+    }
+
   function cleanup(endedText?: string): void {
     transport.ring.stop()
     peer?.close()
     peer = null
     accept = null
+    store.setState({ media: null })
     set({ kind: 'idle' }, endedText)
   }
 
-  /** the audio link dropped for good */
+  /** the link dropped for good */
   function lost(): void {
     const v = store.getState().view
     if (v.kind === 'idle') return
@@ -57,17 +69,17 @@ export function createCallStore(transport: CallTransport) {
   return {
     store,
 
-    async call(party: CallParty): Promise<void> {
+    async call(party: CallParty, video = false): Promise<void> {
       if (store.getState().view.kind !== 'idle') return
       const id = newId()
-      set({ kind: 'outgoing', id, party })
+      set({ kind: 'outgoing', id, party, video })
       try {
-        const offer = await makeOffer(lost)
+        const offer = await makeOffer({ video, onLost: lost, onMedia: mediaFor(id) })
         // hung up while the microphone was starting
         if (store.getState().view.kind !== 'outgoing') return offer.peer.close()
         peer = offer.peer
         accept = offer.accept
-        await transport.send(party.id, { t: 'invite', id, sdp: offer.sdp })
+        await transport.send(party.id, { t: 'invite', id, sdp: offer.sdp, ...(video ? { video: true } : {}) })
       } catch (e) {
         cleanup(e instanceof NoMicrophoneError ? e.message : END_TEXT.failed)
       }
@@ -77,13 +89,13 @@ export function createCallStore(transport: CallTransport) {
       const v = store.getState().view
       if (v.kind !== 'incoming') return
       transport.ring.stop()
-      set({ kind: 'connecting', id: v.id, party: v.party })
+      set({ kind: 'connecting', id: v.id, party: v.party, video: v.video })
       try {
-        const answer = await makeAnswer(v.offer, lost)
+        const answer = await makeAnswer(v.offer, { video: v.video, onLost: lost, onMedia: mediaFor(v.id) })
         if (store.getState().view.kind !== 'connecting') return answer.peer.close()
         peer = answer.peer
         await transport.send(v.party.id, { t: 'accept', id: v.id, sdp: answer.sdp })
-        set({ kind: 'active', id: v.id, party: v.party, since: Date.now(), muted: false })
+        set({ kind: 'active', id: v.id, party: v.party, since: Date.now(), muted: false, video: v.video })
       } catch (e) {
         void transport.send(v.party.id, { t: 'end', id: v.id, reason: 'failed' }).catch(() => {})
         cleanup(e instanceof NoMicrophoneError ? e.message : END_TEXT.failed)
@@ -111,6 +123,18 @@ export function createCallStore(transport: CallTransport) {
       set({ ...v, muted: !v.muted })
     },
 
+    /** video calls: our camera off / on */
+    toggleCamera(): void {
+      const m = store.getState().media
+      if (!m?.local) return
+      peer?.setCamera(!m.cameraOn)
+    },
+
+    /** video calls: front ↔ back camera */
+    async flipCamera(): Promise<void> {
+      await peer?.flipCamera()
+    },
+
     /** a signal from the other side */
     async receive(signal: CallSignal, party: CallParty): Promise<void> {
       const v = store.getState().view
@@ -121,7 +145,7 @@ export function createCallStore(transport: CallTransport) {
           void transport.send(party.id, { t: 'end', id: signal.id, reason: 'busy' }).catch(() => {})
           return
         }
-        set({ kind: 'incoming', id: signal.id, party, offer: signal.sdp })
+        set({ kind: 'incoming', id: signal.id, party, offer: signal.sdp, video: !!signal.video })
         transport.ring.start()
         return
       }
@@ -130,7 +154,7 @@ export function createCallStore(transport: CallTransport) {
         if (v.kind !== 'outgoing' || !accept) return
         try {
           await accept(signal.sdp)
-          set({ kind: 'active', id: v.id, party: v.party, since: Date.now(), muted: false })
+          set({ kind: 'active', id: v.id, party: v.party, since: Date.now(), muted: false, video: v.video })
         } catch {
           lost()
         }

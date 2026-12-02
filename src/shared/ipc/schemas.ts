@@ -347,10 +347,12 @@ export const chatSendSchema = z.object({
 export const chatKioskSendSchema = z.object({ text: z.string().trim().min(1).max(280) })
 export const noteKioskAddSchema = z.object({ text: z.string().trim().min(1).max(280), untilTonight: z.boolean() })
 // voice calls (v0.8.214): an SDP is a few KB of text
-const sdp = z.string().min(10).max(20_000)
+// a video call's description (audio + video + a control channel) is several times a voice call's;
+// the phone's POST body (JSON-escaped) must stay under the companion server's 64 KB
+const sdp = z.string().min(10).max(48_000)
 const callId = z.string().regex(/^[A-Za-z0-9_-]{6,64}$/)
 export const callSignalSchema = z.discriminatedUnion('t', [
-  z.object({ t: z.literal('invite'), id: callId, sdp }),
+  z.object({ t: z.literal('invite'), id: callId, sdp, video: z.boolean().optional() }),
   z.object({ t: z.literal('accept'), id: callId, sdp }),
   z.object({ t: z.literal('decline'), id: callId }),
   z.object({ t: z.literal('end'), id: callId, reason: z.enum(['declined', 'no-answer', 'hung-up', 'busy', 'unavailable', 'failed']) })

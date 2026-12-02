@@ -20,7 +20,7 @@ import io.github.sgaumont.familyskyview.MainActivity;
  * The web call logic's bridge to the native call service (registerPlugin('FamilySkyviewCall')).
  *
  * Methods:
- *   ring({ id, from })     ring natively (the app got the invite while hidden)
+ *   ring({ id, from, video })  ring natively (the app got the invite while hidden)
  *   handled({ id })        the app shows this call on screen: stop / don't start the native ring
  *   ongoing({ id, from })  the call connected: the "call in progress" service (screen-off calls)
  *   end()                  the call is over: stop everything, the app stops showing over the lock screen
@@ -84,7 +84,8 @@ public class FamilySkyviewCallPlugin extends Plugin {
     /** resolves { ringing }: false when Android wouldn't start the ring service (the app rings itself then) */
     @PluginMethod
     public void ring(PluginCall call) {
-        boolean ringing = CallService.send(getContext(), CallService.ACTION_RING, call.getString("id"), call.getString("from", CallService.CALLER), false);
+        boolean ringing = CallService.send(getContext(), CallService.ACTION_RING, call.getString("id"), call.getString("from", CallService.CALLER), false,
+                Boolean.TRUE.equals(call.getBoolean("video", false)));
         JSObject o = new JSObject();
         o.put("ringing", ringing);
         call.resolve(o);

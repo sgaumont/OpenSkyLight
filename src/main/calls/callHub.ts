@@ -27,7 +27,7 @@ export interface CallHubDeps {
    * Ring the phone through Firebase (v0.8.215): it rings natively even with the app closed and
    * the screen off. False when it can't (no token for it, no Firebase key on the tablet).
    */
-  ringPush?: (phoneId: string, callId: string) => boolean
+  ringPush?: (phoneId: string, callId: string, video: boolean) => boolean
   /** stop that native ring (the tablet hung up / nobody answered): it shows "Missed call" */
   cancelPush?: (phoneId: string, callId: string) => void
   timeoutMs?: number
@@ -82,7 +82,7 @@ export function createCallHub(deps: CallHubDeps) {
       if (s.t === 'invite') {
         if (call) return endKiosk(s.id, 'busy', phone)
         const delivered = deps.toPhone(phoneId, s)
-        const pushed = deps.ringPush?.(phoneId, s.id) ?? false
+        const pushed = deps.ringPush?.(phoneId, s.id, !!s.video) ?? false
         if (!delivered && !pushed) return endKiosk(s.id, 'unavailable', phone)
         call = { id: s.id, phone, caller: 'kiosk', status: 'ringing', timer: null, invite: s, waiting: !delivered, pushed }
         ring(call)

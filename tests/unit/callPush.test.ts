@@ -11,7 +11,7 @@ describe('calling a phone whose app is closed (v0.8.215)', () => {
   let online: CallPhone[]
   let toKiosk: CallSignal[]
   let toPhone: CallSignal[]
-  let pushes: { action: string; id: string }[]
+  let pushes: { action: string; id: string; video?: boolean }[]
   let canPush: boolean
   let hub: ReturnType<typeof createCallHub>
   beforeEach(() => {
@@ -30,9 +30,9 @@ describe('calling a phone whose app is closed (v0.8.215)', () => {
       },
       phones: () => online,
       lookup: (id) => (id === mom.id ? mom : null),
-      ringPush: (_id, callId) => {
+      ringPush: (_id, callId, video) => {
         if (!canPush) return false
-        pushes.push({ action: 'ring', id: callId })
+        pushes.push(video ? { action: 'ring', id: callId, video } : { action: 'ring', id: callId })
         return true
       },
       cancelPush: (_id, callId) => void pushes.push({ action: 'cancel', id: callId })
@@ -99,6 +99,14 @@ describe('calling a phone whose app is closed (v0.8.215)', () => {
       { t: 'invite', id: 'c6', sdp: SDP },
       { t: 'invite', id: 'c6', sdp: SDP }
     ])
+  })
+
+  it('a video call rings as a video call (v0.8.216)', () => {
+    hub.fromKiosk(mom.id, { t: 'invite', id: 'c8', sdp: SDP, video: true })
+    expect(pushes).toEqual([{ action: 'ring', id: 'c8', video: true }])
+    online = [mom]
+    hub.phoneArrived(mom.id)
+    expect(toPhone).toEqual([{ t: 'invite', id: 'c8', sdp: SDP, video: true }])
   })
 
   it("can't ring it (no token / no Firebase key) and the app is closed: unavailable", () => {

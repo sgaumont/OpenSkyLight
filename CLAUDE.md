@@ -1015,6 +1015,26 @@ Add unit tests where sensible.
   (JWT.prototype.getAccessToken via `process.getBuiltinModule('module').createRequire`), the captured FCM data
   delivered with `cmd deviceidle tempwhitelist` + `am broadcast … FirebaseInstanceIdReceiver -a
   com.google.android.c2dm.intent.RECEIVE` — the tempwhitelist stands in for FCM's high-priority exemption).
+- v0.8.216: **video calls** (user's request after steps 2+3). Chosen at the start (no voice→video upgrade, no
+  renegotiation): invite `video: true` (zod optional; sdp max raised to 48 000 chars — the phone's JSON body must stay
+  under the companion's 64 KB). companion lib/callPeer.ts now takes `{video, onLost, onMedia}`: one local stream (mic +
+  camera, front `facingMode:'user'`, ideal 1280×720@24); no camera → the call goes on with sound and the caller adds a
+  `recvonly` video transceiver so it still sees the other side (the answerer's addTrack-before-SRD reuses the offer's
+  m-lines); remote tracks collected into one `remote` MediaStream (an <audio> plays it; <video> elements are always
+  muted). Data channel "ctl" (offerer creates, answerer `ondatachannel`) carries `{cam: boolean}` so the other side
+  shows "<name>'s camera is off" instead of black. `PeerMedia` {local, remote, remoteCamera, cameraOn, facing, canFlip}
+  is in the call store's new `media` state; actions `call(party, video)`, `toggleCamera()`, `flipCamera()` (stop the
+  old track first, `facingMode: {exact}`, `replaceTrack`; canFlip = >1 videoinput). CallView kinds carry `video`.
+  UI: companion components/VideoView.tsx (shared, the tablet imports it by relative path; mirrored for our front camera);
+  phone CallScreen: their picture full screen, ours in a 3:4 corner (or full screen while ringing out), Mute / Camera
+  off / Flip / Hang up (labels text-xs nowrap — "Camera off" wrapped at 390 px); header gets 🎥 "Video call Home"
+  next to 📞 "Call Home" (tests must use `exact: true` for "Call Home"). Tablet: `VideoCall` full-screen overlay (their
+  picture `object-contain`, ours top-right 16:9), "Call a phone" rows get a "Video" button (`data-call-video-phone`).
+  "is video calling…" / "Video calling…". FCM ring data adds `video:'1'`; CallService EXTRA_VIDEO → "Home is video
+  calling…" + `CallStyle.setIsVideo(true)`; hub `ringPush(phoneId, id, video)`. Background: Android pauses the camera
+  when the app is hidden; the sound carries on (the phoneCall|microphone service). Checks: verify-video.mjs (17,
+  Chromium fake camera both ends) + verify-native-video.mjs (9, emulator: Android camera in the WebView, both pictures,
+  the video ring notification). Not tried: flipping cameras (the emulator has one camera).
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

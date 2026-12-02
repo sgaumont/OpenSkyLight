@@ -48,6 +48,8 @@ public class CallService extends Service {
     public static final String EXTRA_FROM = "call_from";
     /** stop ringing because the caller gave up: leave a "Missed call" notification */
     public static final String EXTRA_MISSED = "call_missed";
+    /** a video call (v0.8.216): "Home is video calling…" */
+    public static final String EXTRA_VIDEO = "call_video";
 
     static final String CHANNEL_INCOMING = "calls_incoming";
     static final String CHANNEL_ONGOING = "calls_ongoing";
@@ -109,12 +111,12 @@ public class CallService extends Service {
             if (handled.contains(id) || id.equals(ringingId)) {
                 // started with startForegroundService: it must go foreground before it may stop
                 if (ringingId == null && wakeLock == null) {
-                    goForeground(incomingNotification(this, id, from), phoneCallType());
+                    goForeground(incomingNotification(this, id, from, false), phoneCallType());
                     finish();
                 }
                 return START_NOT_STICKY;
             }
-            startRinging(id, from);
+            startRinging(id, from, intent.getBooleanExtra(EXTRA_VIDEO, false));
         } else if (ACTION_STOP_RING.equals(action)) {
             if (id == null || id.equals(ringingId)) {
                 boolean missed = intent.getBooleanExtra(EXTRA_MISSED, false);
@@ -154,13 +156,13 @@ public class CallService extends Service {
 
     // ── ringing ────────────────────────────────────────────────────────────────
 
-    private void startRinging(String id, String from) {
+    private void startRinging(String id, String from, boolean video) {
         stopRinging();
         ringingId = id;
         ringingFrom = from;
         currentRingId = id;
         ringStarted = System.currentTimeMillis();
-        Notification n = incomingNotification(this, id, from);
+        Notification n = incomingNotification(this, id, from, video);
         try {
             ServiceCompat.startForeground(this, NOTIF_CALL, n, Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL : 0);
         } catch (RuntimeException e) {
@@ -237,7 +239,7 @@ public class CallService extends Service {
         currentRingId = null;
     }
 
-    static Notification incomingNotification(Context ctx, String id, String from) {
+    static Notification incomingNotification(Context ctx, String id, String from, boolean video) {
         Person caller = new Person.Builder().setName(from).setImportant(true).build();
         PendingIntent answer = PendingIntent.getActivity(ctx, 1, MainActivity.callIntent(ctx, id, true),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -248,7 +250,7 @@ public class CallService extends Service {
         return new NotificationCompat.Builder(ctx, CHANNEL_INCOMING)
                 .setSmallIcon(smallIcon(ctx))
                 .setContentTitle(from)
-                .setContentText(from + " is calling…")
+                .setContentText(from + (video ? " is video calling…" : " is calling…"))
                 .setCategory(NotificationCompat.CATEGORY_CALL)
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -257,7 +259,7 @@ public class CallService extends Service {
                 .setContentIntent(show)
                 // over the lock screen / a sleeping phone: the app's own call screen
                 .setFullScreenIntent(show, true)
-                .setStyle(NotificationCompat.CallStyle.forIncomingCall(caller, decline, answer))
+                .setStyle(NotificationCompat.CallStyle.forIncomingCall(caller, decline, answer).setIsVideo(video))
                 .setTimeoutAfter(RING_FOR_MS + 2_000)
                 .build();
     }
@@ -355,7 +357,12 @@ public class CallService extends Service {
      * (Answer / Decline, full screen over the lock screen), just without the 3-second ring loop.
      */
     public static boolean send(Context ctx, String action, @Nullable String id, @Nullable String from, boolean missed) {
+        return send(ctx, action, id, from, missed, false);
+    }
+
+    public static boolean send(Context ctx, String action, @Nullable String id, @Nullable String from, boolean missed, boolean video) {
         Intent i = new Intent(ctx, CallService.class).setAction(action);
+        i.putExtra(EXTRA_VIDEO, video);
         if (id != null) i.putExtra(EXTRA_ID, id);
         if (from != null) i.putExtra(EXTRA_FROM, from);
         i.putExtra(EXTRA_MISSED, missed);
@@ -367,7 +374,7 @@ public class CallService extends Service {
             if (ACTION_RING.equals(action) && id != null && !handled.contains(id)) {
                 ensureChannels(ctx);
                 try {
-                    NotificationManagerCompat.from(ctx).notify(NOTIF_CALL, incomingNotification(ctx, id, from == null || from.isEmpty() ? CALLER : from));
+                    NotificationManagerCompat.from(ctx).notify(NOTIF_CALL, incomingNotification(ctx, id, from == null || from.isEmpty() ? CALLER : from, video));
                 } catch (SecurityException ignored) {
                     // notifications are off for the app
                 }

@@ -5,8 +5,10 @@ import type { CallPhone, CallSignal } from '@shared/calls'
 import { ipcInvoke } from '../../api/client'
 import { Dialog } from '../../components/ui'
 import { startCallRing, stopCallRing } from '../../lib/alarm'
-// the call logic and audio are shared with the phone app (one copy, in the companion's lib)
+// the call logic and media are shared with the phone app (one copy, in the companion's lib)
 import { createCallStore, type CallState } from '../../../../companion/src/lib/callStore'
+import type { PeerMedia } from '../../../../companion/src/lib/callPeer'
+import { VideoView } from '../../../../companion/src/components/VideoView'
 
 /** The tablet's side of calls (v0.8.214): signals go through main's call hub to one phone. */
 export const tabletCalls = createCallStore({
@@ -36,6 +38,7 @@ function PhoneGlyph({ size = 28, down = false }: { size?: number; down?: boolean
 export function CallOverlay() {
   const view = useCall((s) => s.view)
   const ended = useCall((s) => s.ended)
+  const media = useCall((s) => s.media)
   const [now, setNow] = useState(() => Date.now())
   // signals from phones, relayed by main
   useEffect(
@@ -71,17 +74,23 @@ export function CallOverlay() {
 
   const status =
     view.kind === 'incoming'
-      ? 'is calling…'
+      ? view.video
+        ? 'is video calling…'
+        : 'is calling…'
       : view.kind === 'outgoing'
-        ? 'Calling…'
+        ? view.video
+          ? 'Video calling…'
+          : 'Calling…'
         : view.kind === 'connecting'
           ? 'Connecting…'
           : mmss(now - view.since)
+  // a video call that's past ringing here: the whole screen (v0.8.216)
+  if (view.video && view.kind !== 'incoming' && media) return <VideoCall view={view} media={media} status={status} />
   return (
     <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/55 backdrop-blur-sm" data-call-overlay={view.kind}>
       <div className="flex w-[560px] flex-col items-center gap-8 rounded-[32px] bg-[#1f2a3d] px-10 pt-12 pb-10 text-white shadow-float">
         <span className="flex h-28 w-28 items-center justify-center rounded-full bg-white/10">
-          <PhoneGlyph size={56} />
+          {view.video ? <CameraGlyph size={60} /> : <PhoneGlyph size={56} />}
         </span>
         <div className="flex flex-col items-center gap-2">
           <h1 className="font-display text-5xl font-semibold">{view.party.name}</h1>
@@ -95,7 +104,7 @@ export function CallOverlay() {
               <PhoneGlyph size={40} down />
             </RoundButton>
             <RoundButton label="Answer" color="#30a46c" onClick={() => void tabletCalls.answer()}>
-              <PhoneGlyph size={40} />
+              {view.video ? <CameraGlyph size={44} /> : <PhoneGlyph size={40} />}
             </RoundButton>
           </div>
         ) : (
@@ -122,6 +131,104 @@ export function CallOverlay() {
         )}
       </div>
     </div>
+  )
+}
+
+/**
+ * A video call on the tablet (v0.8.216): the phone's picture fills the screen (whole, not
+ * cropped: phones send it upright), ours in the corner; Mute / Camera / Flip / Hang up along the
+ * bottom. While it rings out, our own picture is the background.
+ */
+function VideoCall({ view, media, status }: { view: Exclude<CallState['view'], { kind: 'idle' }>; media: PeerMedia; status: string }) {
+  const theirs = view.kind === 'active' && media.remoteCamera && media.remote.getVideoTracks().length > 0
+  const ours = media.local && media.cameraOn ? media.local : null
+  const muted = view.kind === 'active' && view.muted
+  return (
+    <div className="fixed inset-0 z-[95] overflow-hidden bg-[#10161f] text-white" data-call-overlay={view.kind} data-call-video="on">
+      {theirs ? (
+        <VideoView stream={media.remote} label="Their camera" className="absolute inset-0 h-full w-full !object-contain" />
+      ) : ours && view.kind !== 'active' ? (
+        <VideoView stream={ours} mirror={media.facing === 'user'} label="Your camera" className="absolute inset-0 h-full w-full opacity-60" />
+      ) : null}
+      {view.kind === 'active' && ours && (
+        <VideoView
+          stream={ours}
+          mirror={media.facing === 'user'}
+          label="Your camera"
+          className="absolute top-6 right-6 aspect-video w-72 rounded-3xl shadow-float ring-2 ring-white/40"
+        />
+      )}
+      <div className={`absolute inset-x-0 top-0 flex flex-col items-center gap-2 ${theirs ? 'pt-6' : 'pt-36'}`}>
+        {!theirs && (
+          <span className="mb-4 flex h-28 w-28 items-center justify-center rounded-full bg-white/10">
+            <CameraGlyph size={60} />
+          </span>
+        )}
+        <h1 className={`font-display font-semibold [text-shadow:0_2px_6px_rgba(0,0,0,0.7)] ${theirs ? 'text-3xl' : 'text-5xl'}`}>{view.party.name}</h1>
+        <p className="text-2xl font-bold text-white/80 tabular-nums [text-shadow:0_2px_6px_rgba(0,0,0,0.7)]" data-call-status>
+          {status}
+        </p>
+        {view.kind === 'active' && !media.remoteCamera && (
+          <p className="text-xl font-bold text-white/70" data-remote-camera-off>
+            {view.party.name}'s camera is off
+          </p>
+        )}
+      </div>
+      <div className="absolute inset-x-0 bottom-0 flex justify-center gap-14 bg-gradient-to-t from-black/60 to-transparent pt-16 pb-10">
+        {view.kind === 'active' && (
+          <RoundButton
+            label={muted ? 'Unmute' : 'Mute'}
+            color={muted ? '#ffffff' : 'rgba(255,255,255,0.2)'}
+            dark={muted}
+            pressed={muted}
+            onClick={() => tabletCalls.toggleMute()}
+          >
+            <MicGlyph off={muted} />
+          </RoundButton>
+        )}
+        {media.local && (
+          <RoundButton
+            label={media.cameraOn ? 'Camera off' : 'Camera on'}
+            color={media.cameraOn ? 'rgba(255,255,255,0.2)' : '#ffffff'}
+            dark={!media.cameraOn}
+            pressed={!media.cameraOn}
+            onClick={() => tabletCalls.toggleCamera()}
+          >
+            <CameraGlyph size={40} off={!media.cameraOn} />
+          </RoundButton>
+        )}
+        {media.local && media.canFlip && media.cameraOn && (
+          <RoundButton label="Flip" color="rgba(255,255,255,0.2)" onClick={() => void tabletCalls.flipCamera()}>
+            <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M4 9a8 8 0 0 1 14.5-3.5L20 7M20 3v4h-4M20 15a8 8 0 0 1-14.5 3.5L4 17M4 21v-4h4" />
+            </svg>
+          </RoundButton>
+        )}
+        <RoundButton label="Hang up" color="#e5484d" onClick={() => tabletCalls.hangUp()}>
+          <PhoneGlyph size={40} down />
+        </RoundButton>
+      </div>
+    </div>
+  )
+}
+
+function MicGlyph({ off = false }: { off?: boolean }) {
+  return (
+    <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+      {off && <path d="M4 4l16 16" />}
+    </svg>
+  )
+}
+
+function CameraGlyph({ size = 28, off = false }: { size?: number; off?: boolean }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="2.5" y="6" width="13" height="12" rx="2.5" />
+      <path d="M15.5 10.5l6-3.5v10l-6-3.5" />
+      {off && <path d="M3 3l18 18" />}
+    </svg>
   )
 }
 
@@ -182,25 +289,42 @@ export function CallPhoneButton() {
             </p>
           )}
           {phones.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => {
-                setOpen(false)
-                void tabletCalls.call({ id: p.id, name: p.name })
-              }}
-              className="pressable flex min-h-16 items-center gap-4 rounded-2xl bg-panel px-5 text-left text-2xl font-extrabold"
-              data-call-phone={p.id}
-            >
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#30a46c] text-white">
-                <PhoneGlyph size={24} />
-              </span>
-              <span className="flex flex-col">
-                {p.name}
-                {/* v0.8.215: a closed app still rings (Firebase), over the lock screen */}
-                {!p.online && <span className="text-lg font-bold text-ink-soft">App closed · it will still ring</span>}
-              </span>
-            </button>
+            <div key={p.id} className="flex items-stretch gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false)
+                  void tabletCalls.call({ id: p.id, name: p.name })
+                }}
+                className="pressable flex min-h-16 flex-1 items-center gap-4 rounded-2xl bg-panel px-5 text-left text-2xl font-extrabold"
+                data-call-phone={p.id}
+              >
+                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#30a46c] text-white">
+                  <PhoneGlyph size={24} />
+                </span>
+                <span className="flex flex-col">
+                  {p.name}
+                  {/* v0.8.215: a closed app still rings (Firebase), over the lock screen */}
+                  {!p.online && <span className="text-lg font-bold text-ink-soft">App closed · it will still ring</span>}
+                </span>
+              </button>
+              {/* v0.8.216: the same phone, as a video call */}
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false)
+                  void tabletCalls.call({ id: p.id, name: p.name }, true)
+                }}
+                aria-label={`Video call ${p.name}`}
+                className="pressable flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl bg-panel px-5 text-lg font-extrabold text-ink"
+                data-call-video-phone={p.id}
+              >
+                <span className="text-[#30a46c]">
+                  <CameraGlyph size={30} />
+                </span>
+                Video
+              </button>
+            </div>
           ))}
         </div>
       </Dialog>

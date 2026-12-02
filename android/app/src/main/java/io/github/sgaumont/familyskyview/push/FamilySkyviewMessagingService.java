@@ -24,7 +24,7 @@ public class FamilySkyviewMessagingService extends FirebaseMessagingService {
             String id = data.get("id");
             if (id == null) return;
             if ("ring".equals(data.get("action"))) {
-                CallService.send(this, CallService.ACTION_RING, id, data.get("caller"), false);
+                CallService.send(this, CallService.ACTION_RING, id, data.get("caller"), false, "1".equals(data.get("video")));
             } else if ("cancel".equals(data.get("action"))) {
                 CallService.send(this, CallService.ACTION_STOP_RING, id, data.get("caller"), true);
             }

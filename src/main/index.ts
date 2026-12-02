@@ -197,7 +197,8 @@ if (!gotLock) {
       toPhone: (phoneId, signal) => companion.pushCall(phoneId, signal),
       phones: () => companion.phones(),
       lookup: (phoneId) => phoneBook.get(phoneId),
-      ringPush: (phoneId, id) => callPush(phoneId, { kind: 'call', action: 'ring', id, caller: 'Home' }),
+      ringPush: (phoneId, id, video) =>
+        callPush(phoneId, { kind: 'call', action: 'ring', id, caller: 'Home', ...(video ? { video: '1' } : {}) }),
       cancelPush: (phoneId, id) => void callPush(phoneId, { kind: 'call', action: 'cancel', id, caller: 'Home' })
     })
     companion.setCallHandler({
