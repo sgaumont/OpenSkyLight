@@ -14,8 +14,20 @@ export const SPOTIFY_SCOPES = ['user-read-currently-playing', 'user-read-playbac
 export const SPOTIFY_CONTROL_SCOPE = 'user-modify-playback-state'
 /** After Pause on the card, it stays up (with Play) this long, then hides as usual. */
 export const PAUSED_HOLD_MS = 5 * 60_000
-/** How often the screensaver asks while it is open. */
-export const NOW_PLAYING_POLL_MS = 5_000
+/** How often the screensaver asks while it is open. v0.8.235: 3 s (was 5 s). */
+export const NOW_PLAYING_POLL_MS = 3_000
+/** v0.8.235: also ask this long after the song should end, so the next one shows within a second or two. */
+export const SONG_END_SLACK_MS = 600
+
+/**
+ * When the card should ask next: at the usual interval, or sooner — just after the song on screen should end.
+ * Never more often than once a second (a song stuck at its end, Spotify slow to move on).
+ */
+export function nextAskIn(np: Pick<NowPlayingDto, 'playing' | 'progressMs' | 'durationMs' | 'fetchedAt'> | null | undefined, now: number): number {
+  if (!np || !np.playing || np.durationMs <= 0) return NOW_PLAYING_POLL_MS
+  const left = np.durationMs - progressNow(np, now)
+  return Math.max(1_000, Math.min(NOW_PLAYING_POLL_MS, left + SONG_END_SLACK_MS))
+}
 
 export type SpotifyControl = 'pause' | 'play' | 'next'
 
@@ -155,6 +167,8 @@ export interface SpotifyStatus {
   canControl: boolean
   /** v0.8.229: "Show lyrics" on the card */
   lyrics: boolean
+  /** v0.8.235: the last few song changes — how far into the new song (ms) the card had it, and its lyrics */
+  recentChanges: { cardMs: number; lyricsMs: number | null }[]
   lastError: string | null
   redirectUri: string
 }

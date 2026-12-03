@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { NOW_PLAYING_POLL_MS } from '@shared/spotify'
+import { nextAskIn } from '@shared/spotify'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ipcInvoke } from './client'
 import type {
@@ -441,7 +441,8 @@ export function useNowPlaying(enabled: boolean) {
     queryKey: ['spotify', 'nowPlaying'],
     queryFn: () => ipcInvoke('spotify:nowPlaying', undefined),
     enabled,
-    refetchInterval: enabled ? NOW_PLAYING_POLL_MS : false,
+    // v0.8.235: every 3 s, and also just after the song on screen should end
+    refetchInterval: enabled ? (q) => nextAskIn(q.state.data, Date.now()) : false,
     refetchIntervalInBackground: true,
     staleTime: 0
   })

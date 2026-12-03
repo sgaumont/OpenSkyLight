@@ -44,8 +44,12 @@ const AUTH_URL = 'https://accounts.spotify.com/authorize'
 const TOKEN_URL = 'https://accounts.spotify.com/api/token'
 const API = 'https://api.spotify.com/v1'
 const CONNECT_TIMEOUT_MS = 5 * 60_000
-/** Answers younger than this are reused (two screens asking, a quick re-render). */
-const REUSE_MS = 4_000
+/** Answers younger than this are reused (a quick re-render). v0.8.235: was 4 s, which delayed a new song. */
+const REUSE_MS = 1_000
+/** v0.8.235: this close to the end of a song, look up the next one in the queue (lyrics + picture ready in time). */
+const PREFETCH_BEFORE_END_MS = 40_000
+/** Song changes kept for Settings' "how quickly" line. */
+const CHANGES_KEPT = 5
 
 type Settings = { getRaw: (key: string) => string | null; setRaw: (key: string, value: string) => void; deleteRaw: (key: string) => void }
 type Fetch = typeof fetch
@@ -72,6 +76,8 @@ export function createSpotifyService(deps: {
   openExternal?: (url: string) => Promise<void> | void
   /** tests: no wait after a control */
   settleMs?: number
+  /** v0.8.235: lyrics or a picture for the song on screen just arrived — the card should ask again now */
+  onChange?: () => void
 }) {
   const doFetch: Fetch = deps.fetch ?? fetch
   const now = deps.now ?? Date.now
@@ -83,7 +89,17 @@ export function createSpotifyService(deps: {
   let backoffUntil = 0
   let cached: { at: number; value: NowPlayingDto | null } | null = null
   let inFlight: Promise<NowPlayingDto | null> | null = null
-  let art: { url: string; data: string | null } | null = null
+  /** album pictures by URL (the song on screen and the next one); null = couldn't get it */
+  const artCache = new Map<string, string | null>()
+  const artInFlight = new Set<string>()
+  /** what's on the card now, so a late picture / lyrics for it can wake the card */
+  let currentArtUrl: string | null = null
+  let currentLyricsKey: string | null = null
+  /** the song seen last and when, to time song changes; the song whose successor was prefetched */
+  let lastSeen: { key: string; at: number } | null = null
+  let prefetchedFor: string | null = null
+  /** recent song changes: how far into the song the card first had it, and its lyrics (ms) */
+  const changes: { key: string; cardMs: number; lyricsMs: number | null }[] = []
   let connectInFlight = false
   /** after Pause on the card: keep showing the paused song until then */
   let holdUntil = 0
@@ -115,6 +131,7 @@ export function createSpotifyService(deps: {
       show: deps.settings.getRaw(KEY_SHOW) !== '0',
       canControl: canControl(),
       lyrics: deps.settings.getRaw(KEY_LYRICS) !== '0',
+      recentChanges: changes.map(({ cardMs, lyricsMs }) => ({ cardMs, lyricsMs })),
       lastError,
       redirectUri: SPOTIFY_REDIRECT_URI
     }
@@ -154,17 +171,31 @@ export function createSpotifyService(deps: {
    */
   function lyricsFor(track: { title: string; firstArtist: string; album: string; durationMs: number }): LyricLine[] | null {
     if (deps.settings.getRaw(KEY_LYRICS) === '0' || !track.firstArtist) return null
-    const key = `${track.firstArtist}\n${track.title}\n${Math.round(track.durationMs / 1000)}`
+    const key = lyricsKeyOf(track)
     const hit = lyricsCache.get(key)
     if (hit && (hit.lines || now() < hit.retryAt)) return hit.lines
     if (!lyricsInFlight.has(key)) {
       lyricsInFlight.add(key)
       void lookUpLyrics(track)
-        .then((lines) => remember(key, lines, LYRICS_MISS_MS))
+        .then((lines) => {
+          remember(key, lines, LYRICS_MISS_MS)
+          // v0.8.235: found while the song is on screen → the card asks again now, not at its next check
+          if (lines && key === currentLyricsKey) changed()
+        })
         .catch(() => remember(key, null, LYRICS_RETRY_MS))
         .finally(() => lyricsInFlight.delete(key))
     }
     return null
+  }
+
+  function lyricsKeyOf(track: { title: string; firstArtist: string; durationMs: number }): string {
+    return `${track.firstArtist}\n${track.title}\n${Math.round(track.durationMs / 1000)}`
+  }
+
+  /** Something for the song on screen arrived late: forget the last answer and tell the card. */
+  function changed(): void {
+    cached = null
+    deps.onChange?.()
   }
 
   function remember(key: string, lines: LyricLine[] | null, missMs: number): void {
@@ -173,34 +204,47 @@ export function createSpotifyService(deps: {
     while (lyricsCache.size > LYRICS_CACHE_MAX) lyricsCache.delete(lyricsCache.keys().next().value!)
   }
 
-  /** LRCLIB: the exact match first (title + artist + album + length), else a search picked by length. */
+  /**
+   * LRCLIB: the exact match (title + artist + album + length), else a search picked by length. v0.8.235: both are asked
+   * at once (4 s each), so a miss on the exact one doesn't add a second wait.
+   */
   async function lookUpLyrics(track: { title: string; firstArtist: string; album: string; durationMs: number }): Promise<LyricLine[] | null> {
     const ask = async (path: string, q: Record<string, string>): Promise<Response> =>
       doFetch(`${LRCLIB_API}/${path}?${new URLSearchParams(q)}`, {
         headers: { 'User-Agent': 'OpenSkyLight' },
-        signal: AbortSignal.timeout(8_000)
+        signal: AbortSignal.timeout(4_000)
       })
     const toLines = (r: LrclibRecord | null): LyricLine[] | null => {
       if (!r || r.instrumental) return null
       const lines = parseLrc(r.syncedLyrics)
       return lines.some((l) => l.text) ? lines : null
     }
-    if (track.album) {
-      const res = await ask('get', {
-        track_name: track.title,
-        artist_name: track.firstArtist,
-        album_name: track.album,
-        duration: String(Math.round(track.durationMs / 1000))
-      })
-      if (res.ok) {
-        const lines = toLines((await res.json()) as LrclibRecord)
-        if (lines) return lines
-      } else if (res.status !== 404) throw new Error(`LRCLIB ${res.status}`)
-    }
-    const res = await ask('search', { track_name: track.title, artist_name: track.firstArtist })
-    if (!res.ok) throw new Error(`LRCLIB ${res.status}`)
-    const list = (await res.json()) as LrclibRecord[]
-    return toLines(pickRecord(Array.isArray(list) ? list : [], track.durationMs))
+    const exact = track.album
+      ? ask('get', {
+          track_name: track.title,
+          artist_name: track.firstArtist,
+          album_name: track.album,
+          duration: String(Math.round(track.durationMs / 1000))
+        }).then(async (res) => {
+          if (res.ok) return toLines((await res.json()) as LrclibRecord)
+          if (res.status === 404) return null
+          throw new Error(`LRCLIB ${res.status}`)
+        })
+      : Promise.resolve(null)
+    const search = ask('search', { track_name: track.title, artist_name: track.firstArtist }).then(async (res) => {
+      if (!res.ok) throw new Error(`LRCLIB ${res.status}`)
+      const list = (await res.json()) as LrclibRecord[]
+      return toLines(pickRecord(Array.isArray(list) ? list : [], track.durationMs))
+    })
+    // neither may reject unhandled while the other is awaited
+    search.catch(() => {})
+    const first = await exact.catch(() => undefined)
+    if (first) return first
+    const second = await search.catch((e: unknown) => {
+      if (first === undefined) throw e // both failed: a failed lookup (retried sooner than a miss)
+      return null
+    })
+    return second
   }
 
   function disconnect(): void {
@@ -338,22 +382,69 @@ export function createSpotifyService(deps: {
     })
   }
 
-  async function artData(url: string | null): Promise<string | null> {
+  /**
+   * The album picture if already downloaded; otherwise the download starts and this answers null (the card shows ♪),
+   * and the card is told to ask again once it's in. v0.8.235: the answer never waits for a picture.
+   */
+  function artNow(url: string | null): string | null {
     if (!url) return null
-    if (art?.url === url) return art.data
-    let data: string | null = null
-    try {
-      const res = await doFetch(url, { signal: AbortSignal.timeout(10_000) })
-      if (res.ok) {
-        const type = res.headers.get('content-type') ?? 'image/jpeg'
-        const bytes = Buffer.from(await res.arrayBuffer())
-        if (bytes.length > 0 && bytes.length < 1_000_000 && type.startsWith('image/')) data = `data:${type};base64,${bytes.toString('base64')}`
+    if (artCache.has(url)) return artCache.get(url) ?? null
+    fetchArt(url)
+    return null
+  }
+
+  function fetchArt(url: string): void {
+    if (artCache.has(url) || artInFlight.has(url)) return
+    artInFlight.add(url)
+    void (async () => {
+      let data: string | null = null
+      try {
+        const res = await doFetch(url, { signal: AbortSignal.timeout(10_000) })
+        if (res.ok) {
+          const type = res.headers.get('content-type') ?? 'image/jpeg'
+          const bytes = Buffer.from(await res.arrayBuffer())
+          if (bytes.length > 0 && bytes.length < 1_000_000 && type.startsWith('image/')) data = `data:${type};base64,${bytes.toString('base64')}`
+        }
+      } catch {
+        data = null
       }
-    } catch {
-      data = null
+      artCache.set(url, data)
+      while (artCache.size > 4) artCache.delete(artCache.keys().next().value!)
+      artInFlight.delete(url)
+      if (data && url === currentArtUrl) changed()
+    })()
+  }
+
+  /**
+   * v0.8.235: near the end of a song, ask Spotify what's next and get its lyrics and picture now, so they're on the
+   * card the moment it starts. Best effort: any failure just means the usual lookup when it starts.
+   */
+  async function prefetchNext(t: string): Promise<void> {
+    const res = await doFetch(`${API}/me/player/queue`, {
+      headers: { Authorization: `Bearer ${t}` },
+      signal: AbortSignal.timeout(10_000)
+    })
+    if (!res.ok) return
+    const body = (await res.json().catch(() => null)) as { queue?: (CurrentlyPlayingJson['item'] & { type?: string })[] } | null
+    const item = body?.queue?.[0]
+    if (!item || (item.type && item.type !== 'track')) return
+    const next = parseCurrentlyPlaying({ is_playing: true, currently_playing_type: 'track', item })
+    if (!next) return
+    lyricsFor(next)
+    if (next.artUrl) fetchArt(next.artUrl)
+  }
+
+  /** Song-change timing for Settings: how far into the new song the card first had it, and its lyrics. */
+  function noteTiming(key: string, progressMs: number, hasLyrics: boolean): void {
+    const t = now()
+    const fresh = lastSeen !== null && lastSeen.key !== key && t - lastSeen.at < 15_000
+    lastSeen = { key, at: t }
+    if (fresh) {
+      changes.unshift({ key, cardMs: progressMs, lyricsMs: hasLyrics ? progressMs : null })
+      changes.length = Math.min(changes.length, CHANGES_KEPT)
+    } else if (hasLyrics && changes[0]?.key === key && changes[0].lyricsMs === null) {
+      changes[0].lyricsMs = progressMs
     }
-    art = { url, data }
-    return data
   }
 
   async function ask(retried = false): Promise<NowPlayingDto | null> {
@@ -379,17 +470,26 @@ export function createSpotifyService(deps: {
     if (track.playing) holdUntil = 0
     // paused: hidden, unless it was paused from the card in the last few minutes
     else if (now() >= holdUntil) return null
+    const key = lyricsKeyOf(track)
+    currentArtUrl = track.artUrl
+    currentLyricsKey = key
+    const lyrics = lyricsFor(track)
+    noteTiming(key, track.progressMs, !!lyrics)
+    if (track.playing && track.durationMs - track.progressMs < PREFETCH_BEFORE_END_MS && prefetchedFor !== key) {
+      prefetchedFor = key
+      void prefetchNext(t).catch(() => {})
+    }
     return {
       playing: track.playing,
       controls: canControl(),
       title: track.title,
       artist: track.artist,
-      art: await artData(track.artUrl),
+      art: artNow(track.artUrl),
       progressMs: track.progressMs,
       durationMs: track.durationMs,
       fetchedAt: now(),
       device: dev ? { name: dev.name, kind: dev.kind } : null,
-      lyrics: lyricsFor(track)
+      lyrics
     }
   }
 

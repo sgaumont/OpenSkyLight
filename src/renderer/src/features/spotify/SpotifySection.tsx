@@ -116,8 +116,23 @@ export function SpotifySection() {
             </button>
           </p>
         )}
+        {status.connected && status.recentChanges.length > 0 && (
+          // v0.8.235: how quickly a new song (and its lyrics) reached the screensaver, newest first
+          <p className="text-sm font-semibold text-ink-faint" data-spotify-timings>
+            Last song changes, shown at:{' '}
+            {status.recentChanges
+              .map((c) => `${secs(c.cardMs)}${status.lyrics ? ` (lyrics ${c.lyricsMs === null ? '–' : secs(c.lyricsMs)})` : ''}`)
+              .join(' · ')}{' '}
+            into the song
+          </p>
+        )}
         {status.lastError && <p className="text-sm font-bold text-ember-deep">⚠ {status.lastError}</p>}
       </div>
     </div>
   )
+}
+
+/** 1234 → "1.2 s" */
+function secs(ms: number): string {
+  return `${(Math.max(0, ms) / 1000).toFixed(1)} s`
 }

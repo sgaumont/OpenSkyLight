@@ -5,6 +5,8 @@ vi.mock('electron', () => ({ safeStorage: { isEncryptionAvailable: () => false }
 
 import { createSpotifyService } from '../../src/main/services/spotifyService'
 import {
+  NOW_PLAYING_POLL_MS,
+  nextAskIn,
   PAUSED_HOLD_MS,
   deviceKind,
   formatTrackTime,
@@ -94,7 +96,7 @@ const plain = (s: string) => Buffer.from(`plain:${s}`, 'utf8').toString('base64'
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
   new Response(body === null ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } })
 
-function setup(replies: ((url: string, init?: RequestInit) => Response)[], opts: { lyrics?: boolean } = {}) {
+function setup(replies: ((url: string, init?: RequestInit) => Response)[], opts: { lyrics?: boolean; onChange?: () => void } = {}) {
   const settings = memSettings({
     'spotify.clientId': 'abcdefabcdefabcdef',
     'spotify.refreshTokenEnc': plain('rt-1'),
@@ -111,26 +113,37 @@ function setup(replies: ((url: string, init?: RequestInit) => Response)[], opts:
     if (!next) throw new Error(`unexpected fetch ${u}`)
     return next(u, init)
   })
-  const svc = createSpotifyService({ settings, fetch: fetchFn as unknown as typeof fetch, now: () => t, settleMs: 0 })
+  const svc = createSpotifyService({ settings, fetch: fetchFn as unknown as typeof fetch, now: () => t, settleMs: 0, onChange: opts.onChange })
   return { svc, settings, calls, advance: (ms: number) => (t += ms) }
+}
+/** let background work (picture, lyrics, prefetch) finish */
+const flush = async () => {
+  for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0))
 }
 const tokenOk = (rotated?: string) => () => json(200, { access_token: 'at', expires_in: 3600, ...(rotated ? { refresh_token: rotated } : {}) })
 const image = () => new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { 'content-type': 'image/jpeg' } })
 
 describe('spotify service', () => {
-  it('refreshes, asks, fetches the picture once, keeps a rotated refresh token', async () => {
-    const { svc, settings, calls, advance } = setup([tokenOk('rt-2'), () => json(200, TRACK), image, () => json(200, TRACK)])
+  it('refreshes, asks; the picture follows without holding up the song (v0.8.235); keeps a rotated refresh token', async () => {
+    const changed = vi.fn()
+    const { svc, settings, calls, advance } = setup([tokenOk('rt-2'), () => json(200, TRACK), image, () => json(200, TRACK), () => json(200, TRACK)], {
+      onChange: changed
+    })
     const np = await svc.nowPlaying()
     expect(np?.title).toBe('Song A')
-    expect(np?.art).toBe('data:image/jpeg;base64,AQID')
+    expect(np?.art).toBeNull() // not waited for
     expect(settings.map.get('spotify.refreshTokenEnc')).toBe(plain('rt-2'))
-    // a second ask within 4 s is answered from memory
+    await flush()
+    expect(changed).toHaveBeenCalledTimes(1) // the card is told to ask again
+    expect((await svc.nowPlaying())?.art).toBe('data:image/jpeg;base64,AQID')
+    // a second ask within 1 s is answered from memory
     await svc.nowPlaying()
-    expect(calls).toHaveLength(3)
-    advance(5_000)
+    expect(calls).toHaveLength(4)
+    advance(2_000)
     const again = await svc.nowPlaying()
     expect(again?.art).toBe('data:image/jpeg;base64,AQID') // same picture: not downloaded again
     expect(calls.filter((c) => c.includes('i.example'))).toHaveLength(1)
+    expect(changed).toHaveBeenCalledTimes(1)
   })
 
   it('204 = nothing playing', async () => {
@@ -384,8 +397,9 @@ describe('lyrics (v0.8.229)', () => {
 
   const WITH_ALBUM: CurrentlyPlayingJson = { ...TRACK, item: { ...TRACK.item!, album: { name: 'Album A', images: [] } } }
 
-  it('looked up once in the background, then sent with the song', async () => {
+  it('looked up once in the background (exact + search at once), the card told as soon as they land', async () => {
     const urls: string[] = []
+    const changed = vi.fn()
     const { svc, calls, advance } = setup(
       [
         tokenOk(),
@@ -394,25 +408,30 @@ describe('lyrics (v0.8.229)', () => {
           urls.push(u)
           return json(200, { syncedLyrics: '[00:01.00]Hello there\n[00:03.00]Again' })
         },
+        (u) => {
+          urls.push(u)
+          return json(200, [])
+        },
         () => json(200, WITH_ALBUM),
         () => json(200, WITH_ALBUM)
       ],
-      { lyrics: true }
+      { lyrics: true, onChange: changed }
     )
     expect((await svc.nowPlaying())?.lyrics).toBeNull() // still looking
-    await new Promise((r) => setTimeout(r, 0))
+    await flush()
     expect(urls[0]).toMatch(/lrclib\.net\/api\/get\?/)
     expect(urls[0]).toContain('artist_name=Band&') // the first artist alone
     expect(urls[0]).toContain('album_name=Album+A')
     expect(urls[0]).toContain('duration=200')
-    advance(5_000)
+    expect(urls[1]).toMatch(/lrclib\.net\/api\/search\?/) // asked at the same time
+    expect(changed).toHaveBeenCalledTimes(1)
     expect((await svc.nowPlaying())?.lyrics).toEqual([
       { ms: 1000, text: 'Hello there' },
       { ms: 3000, text: 'Again' }
     ])
     advance(5_000)
     await svc.nowPlaying()
-    expect(calls.filter((c) => c.includes('lrclib'))).toHaveLength(1) // remembered
+    expect(calls.filter((c) => c.includes('lrclib'))).toHaveLength(2) // remembered: no new lookup
   })
 
   it('no exact match → search; only plain lyrics → none; turned off → never asks', async () => {
@@ -438,5 +457,63 @@ describe('lyrics (v0.8.229)', () => {
     expect((await off.svc.nowPlaying())?.lyrics).toBeNull()
     expect(off.svc.status().lyrics).toBe(false)
     expect(off.calls.some((c) => c.includes('lrclib'))).toBe(false)
+  })
+})
+
+describe('a new song shows sooner (v0.8.235)', () => {
+  it('the card asks every 3 s, and just after the song should end (never more than once a second)', () => {
+    const np = { playing: true, progressMs: 100_000, durationMs: 200_000, fetchedAt: 0 }
+    expect(nextAskIn(np, 0)).toBe(NOW_PLAYING_POLL_MS)
+    expect(nextAskIn(np, 98_000)).toBe(2_600) // 2 s left + 0.6 s
+    expect(nextAskIn(np, 100_000)).toBe(1_000) // at / past the end: once a second
+    expect(nextAskIn({ ...np, playing: false }, 98_000)).toBe(NOW_PLAYING_POLL_MS) // paused: no end coming
+    expect(nextAskIn(null, 0)).toBe(NOW_PLAYING_POLL_MS)
+  })
+
+  const A = { ...TRACK, progress_ms: 175_000, item: { ...TRACK.item!, name: 'Song A', album: { name: 'Album A', images: [{ url: 'https://i.example/a', width: 300 }] } } }
+  const B_ITEM = { type: 'track', name: 'Song B', duration_ms: 150_000, artists: [{ name: 'Band' }], album: { name: 'Album B', images: [{ url: 'https://i.example/b', width: 300 }] } }
+  const B = { is_playing: true, progress_ms: 900, currently_playing_type: 'track', item: B_ITEM }
+
+  it('near the end, the next song in the queue gets its lyrics and picture ahead of time', async () => {
+    let playing: unknown = A
+    const route = (u: string) => {
+      if (u.includes('/api/token')) return json(200, { access_token: 'at', expires_in: 3600 })
+      if (u.endsWith('/me/player/queue')) return json(200, { currently_playing: A.item, queue: [B_ITEM] })
+      if (u.endsWith('/me/player')) return json(200, playing)
+      if (u.includes('lrclib') && u.includes('Song+B') && u.includes('/get?')) return json(200, { syncedLyrics: '[00:00.50]B starts' })
+      if (u.includes('lrclib')) return json(404, {})
+      if (u.includes('i.example')) return image()
+      throw new Error('unexpected ' + u)
+    }
+    const { svc, calls, advance } = setup(Array(40).fill(route), { lyrics: true })
+    expect((await svc.nowPlaying())?.title).toBe('Song A')
+    await flush()
+    expect(calls.filter((c) => c.endsWith('/me/player/queue'))).toHaveLength(1)
+    expect(calls.some((c) => c.includes('lrclib') && c.includes('Song+B'))).toBe(true)
+    expect(calls).toContain('https://i.example/b')
+    // asked again while still near the end: the queue isn't asked twice
+    advance(2_000)
+    await svc.nowPlaying()
+    await flush()
+    expect(calls.filter((c) => c.endsWith('/me/player/queue'))).toHaveLength(1)
+    // B starts: its lyrics and picture are there in the very first answer
+    playing = B
+    advance(2_000)
+    const b = await svc.nowPlaying()
+    expect(b?.title).toBe('Song B')
+    expect(b?.lyrics).toEqual([{ ms: 500, text: 'B starts' }])
+    expect(b?.art).toBe('data:image/jpeg;base64,AQID')
+    // Settings' timing line: B was on the card 0.9 s into the song, with its lyrics
+    expect(svc.status().recentChanges[0]).toEqual({ cardMs: 900, lyricsMs: 900 })
+  })
+
+  it('lyrics lookups: an exact lookup that fails still uses the search hit', async () => {
+    const ok = setup(
+      [tokenOk(), () => json(200, { ...TRACK, item: { ...TRACK.item!, album: { name: 'X', images: [] } } }), () => { throw new Error('net') }, () => json(200, [{ duration: 200, syncedLyrics: '[00:01]found' }]), () => json(200, { ...TRACK, item: { ...TRACK.item!, album: { name: 'X', images: [] } } })],
+      { lyrics: true }
+    )
+    await ok.svc.nowPlaying()
+    await flush()
+    expect((await ok.svc.nowPlaying())?.lyrics).toEqual([{ ms: 1000, text: 'found' }])
   })
 })

@@ -272,7 +272,7 @@ if (!gotLock) {
       birdnet: createBirdNetService(),
       companion,
       travel,
-      spotify: createSpotifyService({ settings }),
+      spotify: createSpotifyService({ settings, onChange: () => broadcast('push:dataChanged', { domain: 'spotify' }) }),
       notify,
       bins: createBinService({ db, settings, onChange: () => broadcast('push:dataChanged', { domain: 'bins' }) }),
       calls: {

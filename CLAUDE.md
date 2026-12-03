@@ -1296,6 +1296,17 @@ Add unit tests where sensible.
   'notes' so the tablet and other phones empty at once. Older nightly backups still hold the messages. The Android app
   carries the phone page, so it needs the 0.8.234 app update (the ⬆ Update chip) for the button. Tests chat.test.ts;
   check script verify-clearchat.mjs (10, phone web app + real tablet) in session 150949820209's scratchpad.
+- v0.8.235: **a new song shows sooner** (user: up to 10 s, lyrics later still, so the start of a song was missed).
+  The card asks every 3 s (`NOW_PLAYING_POLL_MS`, was 5) and, while playing, just after the song should end
+  (`nextAskIn`: time left + `SONG_END_SLACK_MS` 0.6 s, never under 1 s); main reuses an answer for 1 s (`REUSE_MS`, was
+  4). The album picture no longer holds up the answer (`artNow`: cached or null, fetched in the background, cache of 4).
+  LRCLIB get + search run together (4 s timeout each). When the picture or the current song's lyrics land, main
+  broadcasts `push:dataChanged` {domain:'spotify'} (`onChange` dep) and the card asks at once. In the last 40 s of a
+  song (`PREFETCH_BEFORE_END_MS`) main reads GET /me/player/queue once and fetches the next song's lyrics and picture,
+  so they're in its very first answer. Settings → Spotify shows "Last song changes, shown at: X s (lyrics Y s) into
+  the song" (`SpotifyStatus.recentChanges`, last 5, only when the previous song was seen < 15 s before;
+  `data-spotify-timings`). Tests spotify.test.ts (33); check script verify-songchange.mjs (5, real time: B shown ~0 s
+  after A ends) in session 150949820209's scratchpad.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",
