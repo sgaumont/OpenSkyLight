@@ -1183,8 +1183,14 @@ Add unit tests where sensible.
   is only a fallback; the tablet always sends the caller). Checks: unit tests (companion.test.ts calls-only tokens +
   server, callRoom.test.ts) + scratchpad verify-callsonly.mjs (24: calls screen, 403s, Settings list + QR, Grandma →
   Family voice, tablet adds Dad = group with "Family"/"Home" per phone and no Add for her, forged {add} rings no one,
-  tablet video-calls her, Remove → pairing screen, Dad unaffected). Reaching the tablet from the grandparents' house
-  (Tailscale share vs Funnel + relay) is NOT decided yet.
+  tablet video-calls her, Remove → pairing screen, Dad unaffected). Reaching the tablet from the grandparents' house:
+  **decided 2026-12-03 — Tailscale node share** (not Funnel: Funnel carries HTTPS only, and the call's sound/video is
+  direct UDP, so it would need a TURN relay too). The tablet's Tailscale node is shared to the grandparents' own
+  Tailscale account; their phone keeps the Tailscale app on (Android Always-on VPN). No code change: /api/addresses
+  already lists the tablet's 100.x address (pickLanAddresses keeps every IPv4) and the app's probe only accepts a reply
+  with `app: 'openskylight'`, so a stranger's device at the home Wi-Fi IP isn't picked. Not yet tried on real phones: a
+  share is one-way (the tablet can't start connections to them); calls should still connect because the phone always
+  sends first, but test calls both ways.
 - v0.8.225: **"Call a phone" picker with tick boxes again + up to 6 phones a call** (user's decisions, with the grandparents
   now on calls-only phones). Calls.tsx `CallPhoneButton`: the top row is **"Parents"** (🎥 + 📞; household phones only —
   `!isCallsOnly`, never the grandparents; still `data-call-everyone*`); a "Family" and a "Grandparents" heading
