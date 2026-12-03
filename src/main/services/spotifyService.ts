@@ -8,6 +8,10 @@ import {
   SPOTIFY_CONTROL_SCOPE,
   PAUSED_HOLD_MS,
   parseCurrentlyPlaying,
+  parseDevice,
+  sortDevices,
+  type DeviceJson,
+  type SpotifyDeviceDto,
   type SpotifyControl,
   type CurrentlyPlayingJson,
   type NowPlayingDto,
@@ -285,7 +289,8 @@ export function createSpotifyService(deps: {
   async function ask(retried = false): Promise<NowPlayingDto | null> {
     const t = await token(retried)
     if (!t) return null
-    const res = await doFetch(`${API}/me/player/currently-playing`, {
+    // v0.8.228: the whole player state, which also names the speaker (204 = nothing anywhere)
+    const res = await doFetch(`${API}/me/player`, {
       headers: { Authorization: `Bearer ${t}` },
       signal: AbortSignal.timeout(10_000)
     })
@@ -297,8 +302,10 @@ export function createSpotifyService(deps: {
       throw new AppError('SPOTIFY_BUSY', 'Spotify asked us to slow down')
     }
     if (!res.ok) throw new AppError('SPOTIFY_ERROR', `Spotify error ${res.status}`)
-    const track = parseCurrentlyPlaying((await res.json().catch(() => null)) as CurrentlyPlayingJson | null)
+    const json = (await res.json().catch(() => null)) as CurrentlyPlayingJson | null
+    const track = parseCurrentlyPlaying(json)
     if (!track) return null
+    const dev = json?.device ? parseDevice(json.device) : null
     if (track.playing) holdUntil = 0
     // paused: hidden, unless it was paused from the card in the last few minutes
     else if (now() >= holdUntil) return null
@@ -310,7 +317,8 @@ export function createSpotifyService(deps: {
       art: await artData(track.artUrl),
       progressMs: track.progressMs,
       durationMs: track.durationMs,
-      fetchedAt: now()
+      fetchedAt: now(),
+      device: dev ? { name: dev.name, kind: dev.kind } : null
     }
   }
 
@@ -352,15 +360,26 @@ export function createSpotifyService(deps: {
       signal: AbortSignal.timeout(10_000)
     })
     if (res.status === 401 && !retried) return control(action, true)
-    if (!res.ok) {
-      const body = (await res.json().catch(() => ({}))) as { error?: { message?: string; reason?: string } }
-      const reason = body.error?.reason ?? ''
-      if (reason === 'PREMIUM_REQUIRED') throw new AppError('SPOTIFY_PREMIUM', 'Pause and Next need Spotify Premium')
-      if (res.status === 404 || reason === 'NO_ACTIVE_DEVICE') throw new AppError('SPOTIFY_NO_DEVICE', 'Nothing is playing on Spotify right now')
-      if (res.status === 429) throw new AppError('SPOTIFY_BUSY', 'Spotify asked us to slow down, try again in a moment')
-      throw new AppError('SPOTIFY_ERROR', body.error?.message ?? `Spotify error ${res.status}`)
-    }
+    if (!res.ok) await failed(res, 'Pause and Next need Spotify Premium')
     holdUntil = action === 'pause' ? now() + PAUSED_HOLD_MS : 0
+    return fresh()
+  }
+
+  /** A refused player command → a readable error (always throws). */
+  async function failed(res: Response, premiumMsg: string, restrictedMsg?: string): Promise<never> {
+    const body = (await res.json().catch(() => ({}))) as { error?: { message?: string; reason?: string } }
+    const reason = body.error?.reason ?? ''
+    if (reason === 'PREMIUM_REQUIRED') throw new AppError('SPOTIFY_PREMIUM', premiumMsg)
+    if (res.status === 404 || reason === 'NO_ACTIVE_DEVICE') {
+      throw new AppError('SPOTIFY_NO_DEVICE', restrictedMsg ? 'That speaker has gone, pick another' : 'Nothing is playing on Spotify right now')
+    }
+    if (res.status === 429) throw new AppError('SPOTIFY_BUSY', 'Spotify asked us to slow down, try again in a moment')
+    if (restrictedMsg && (res.status === 403 || reason === 'UNKNOWN')) throw new AppError('SPOTIFY_RESTRICTED', restrictedMsg)
+    throw new AppError('SPOTIFY_ERROR', body.error?.message ?? `Spotify error ${res.status}`)
+  }
+
+  /** After a command: give Spotify a moment, then ask again. */
+  async function fresh(): Promise<NowPlayingDto | null> {
     cached = null
     await new Promise((r) => setTimeout(r, deps.settleMs ?? SETTLE_MS))
     if (inFlight) await inFlight
@@ -369,7 +388,39 @@ export function createSpotifyService(deps: {
     return nowPlaying()
   }
 
-  return { status, setClientId, setShow, connect, disconnect, nowPlaying, control }
+  /** v0.8.228: the "Play on" list — Spotify Connect devices that are on and signed in now. */
+  async function devices(retried = false): Promise<SpotifyDeviceDto[]> {
+    if (!canControl()) throw new AppError('SPOTIFY_RECONNECT', 'Reconnect Spotify in Settings to choose a speaker')
+    const t = await token(retried)
+    if (!t) throw new AppError('NOT_CONFIGURED', 'Spotify is not connected')
+    const res = await doFetch(`${API}/me/player/devices`, {
+      headers: { Authorization: `Bearer ${t}` },
+      signal: AbortSignal.timeout(10_000)
+    })
+    if (res.status === 401 && !retried) return devices(true)
+    if (!res.ok) await failed(res, 'Choosing a speaker needs Spotify Premium')
+    const body = (await res.json().catch(() => ({}))) as { devices?: DeviceJson[] }
+    return sortDevices((body.devices ?? []).map(parseDevice))
+  }
+
+  /** v0.8.228: move the music to that device and keep it playing; returns the fresh state. */
+  async function transfer(deviceId: string, retried = false): Promise<NowPlayingDto | null> {
+    if (!canControl()) throw new AppError('SPOTIFY_RECONNECT', 'Reconnect Spotify in Settings to choose a speaker')
+    const t = await token(retried)
+    if (!t) throw new AppError('NOT_CONFIGURED', 'Spotify is not connected')
+    const res = await doFetch(`${API}/me/player`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ device_ids: [deviceId], play: true }),
+      signal: AbortSignal.timeout(10_000)
+    })
+    if (res.status === 401 && !retried) return transfer(deviceId, true)
+    if (!res.ok) await failed(res, 'Choosing a speaker needs Spotify Premium', "That speaker can't be switched from here")
+    holdUntil = 0
+    return fresh()
+  }
+
+  return { status, setClientId, setShow, connect, disconnect, nowPlaying, control, devices, transfer }
 }
 
 export type SpotifyService = ReturnType<typeof createSpotifyService>

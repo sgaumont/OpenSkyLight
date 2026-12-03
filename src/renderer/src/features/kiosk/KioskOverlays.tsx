@@ -1,9 +1,16 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DateTime } from 'luxon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ipcInvoke } from '../../api/client'
 import { useChecklistsDay, useCountdowns, useGameTimers, useLeaveTimes, useMeals, useNowPlaying, useSettings, useWeather } from '../../api/hooks'
-import { progressNow, type NowPlayingDto, type SpotifyControl } from '@shared/spotify'
+import {
+  formatTrackTime,
+  progressNow,
+  type NowPlayingDto,
+  type SpeakerKind,
+  type SpotifyControl,
+  type SpotifyDeviceDto
+} from '@shared/spotify'
 import { SLOT_META } from '../meals/Meals'
 import { mealsAhead } from '@shared/mealsAhead'
 import { ClothingEmoji } from '../weather/Clothing'
@@ -280,24 +287,77 @@ function ScreensaverBottomCards({ now }: { now: DateTime }) {
  */
 function ScreensaverNowPlaying() {
   const { data } = useNowPlaying(true)
-  if (!data) return null
-  // keyed by song, so a new song fades in like the other cards
-  return <NowPlayingCard key={`${data.title} — ${data.artist}`} np={data} />
-}
-
-function NowPlayingCard({ np }: { np: NowPlayingDto }) {
-  const queryClient = useQueryClient()
-  const [t, setT] = useState(() => Date.now())
+  // v0.8.228: the "Play on" list lives out here, so a new song (a new card) doesn't close it
+  const [picking, setPicking] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  useEffect(() => {
-    const id = setInterval(() => setT(Date.now()), 1000)
-    return () => clearInterval(id)
-  }, [])
   useEffect(() => {
     if (!error) return
     const id = setTimeout(() => setError(null), 5000)
     return () => clearTimeout(id)
   }, [error])
+  const close = useCallback((): void => {
+    setPicking(false)
+    void ipcInvoke('kiosk:controlTap', undefined)
+  }, [])
+  const open = picking && !!data?.controls
+  if (!data) return null
+  return (
+    <>
+      {open && (
+        // anywhere else on the screensaver: closes the list, doesn't close the screensaver
+        <button
+          type="button"
+          aria-label="Close the speaker list"
+          className="fixed inset-0 z-[1] cursor-auto"
+          data-speaker-backdrop
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={close}
+        />
+      )}
+      <div
+        className="relative z-[2]"
+        // while the list is open, a tap on the card itself just closes the list
+        onPointerDown={open ? (e) => e.stopPropagation() : undefined}
+        onClick={open ? close : undefined}
+      >
+        {open && <SpeakerPicker onClose={close} onError={setError} />}
+        {/* keyed by song, so a new song fades in like the other cards */}
+        <NowPlayingCard
+          key={`${data.title} — ${data.artist}`}
+          np={data}
+          error={error}
+          setError={setError}
+          picking={open}
+          onChip={() => {
+            void ipcInvoke('kiosk:controlTap', undefined)
+            setError(null)
+            setPicking((v) => !v)
+          }}
+        />
+      </div>
+    </>
+  )
+}
+
+function NowPlayingCard({
+  np,
+  error,
+  setError,
+  picking,
+  onChip
+}: {
+  np: NowPlayingDto
+  error: string | null
+  setError: (e: string | null) => void
+  picking: boolean
+  onChip: () => void
+}) {
+  const queryClient = useQueryClient()
+  const [t, setT] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setT(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [])
   const control = useMutation({
     mutationFn: (action: SpotifyControl) => ipcInvoke('spotify:control', { action }),
     onMutate: (action) => {
@@ -314,7 +374,8 @@ function NowPlayingCard({ np }: { np: NowPlayingDto }) {
       void queryClient.invalidateQueries({ queryKey: ['spotify', 'nowPlaying'] })
     }
   })
-  const pct = np.durationMs > 0 ? (progressNow(np, t) / np.durationMs) * 100 : 0
+  const at = progressNow(np, t)
+  const pct = np.durationMs > 0 ? (at / np.durationMs) * 100 : 0
   return (
     <div className={`${GLANCE_CARD} w-[37.5rem]`} style={STACK_CARD} data-now-playing-card data-playing={np.playing}>
       <div className={SMALL_HEADER}>{np.playing === false ? 'Now playing · Paused' : 'Now playing'}</div>
@@ -355,6 +416,49 @@ function NowPlayingCard({ np }: { np: NowPlayingDto }) {
       <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-white/25" aria-hidden>
         <div className="h-full rounded-full bg-white/85" style={{ width: `${pct}%` }} data-now-playing-progress />
       </div>
+      {(np.controls || np.durationMs > 0) && (
+        <div className="mt-2.5 flex items-center justify-between gap-3">
+          {np.controls ? (
+            // v0.8.228: where it's playing; tap = the "Play on" list above the card
+            <button
+              type="button"
+              aria-expanded={picking}
+              aria-label={np.device ? `Playing on ${np.device.name}. Choose a speaker` : 'Choose a speaker'}
+              data-speaker-chip
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation()
+                onChip()
+              }}
+              className="flex h-11 max-w-[70%] min-w-0 cursor-auto items-center gap-2.5 rounded-full bg-white/14 pr-4 pl-3.5 text-lg font-bold text-white active:bg-white/30"
+            >
+              <SpeakerIcon kind={np.device?.kind ?? 'speaker'} className="h-6 w-6 shrink-0" />
+              <span className="truncate" data-speaker-chip-name>
+                {np.device?.name ?? 'Choose speaker'}
+              </span>
+              <svg
+                viewBox="0 0 24 24"
+                className={`h-5 w-5 shrink-0 transition-transform ${picking ? '' : 'rotate-180'}`}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2.6}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
+                <path d="M6 15l6-6 6 6" />
+              </svg>
+            </button>
+          ) : (
+            <span />
+          )}
+          {np.durationMs > 0 && (
+            <span className="shrink-0 text-lg font-bold text-white/70 tabular-nums" data-now-playing-time>
+              {formatTrackTime(at)} / {formatTrackTime(np.durationMs)}
+            </span>
+          )}
+        </div>
+      )}
       {error && (
         <div className="mt-2 text-base font-bold text-amber-200" data-now-playing-error>
           {error}
@@ -412,6 +516,206 @@ const NextGlyph = () => (
     <path d="M5 6.2v11.6a1 1 0 0 0 1.53.85L15 13.3V17a1 1 0 0 0 2 0V7a1 1 0 0 0-2 0v3.7L6.53 5.35A1 1 0 0 0 5 6.2z" />
   </svg>
 )
+
+/** The list closes by itself when nobody touches it for this long. */
+const PICKER_IDLE_MS = 15_000
+
+/**
+ * v0.8.228: "Play on" — Spotify Connect devices (on and signed in right now), above the Now playing card at
+ * its width. Tap one = the music moves there and keeps playing. Asked again every 5 s while open; closes by
+ * itself after 15 s untouched, or with a tap anywhere else.
+ */
+function SpeakerPicker({ onClose, onError }: { onClose: () => void; onError: (e: string | null) => void }) {
+  const queryClient = useQueryClient()
+  const [touchedAt, setTouchedAt] = useState(() => Date.now())
+  const [t, setT] = useState(() => Date.now())
+  const { data: list, isLoading, error } = useQuery({
+    queryKey: ['spotify', 'devices'],
+    queryFn: () => ipcInvoke('spotify:devices', undefined),
+    refetchInterval: 5000,
+    refetchIntervalInBackground: true,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false
+  })
+  const [switching, setSwitching] = useState<string | null>(null)
+  const transfer = useMutation({
+    mutationFn: (d: SpotifyDeviceDto) => ipcInvoke('spotify:transfer', { deviceId: d.id! }),
+    onMutate: (d) => {
+      setSwitching(d.id)
+      onError(null)
+    },
+    onSuccess: (fresh, d) => {
+      // Spotify can take a moment to report the new speaker: show the one picked meanwhile
+      queryClient.setQueryData<NowPlayingDto | null>(['spotify', 'nowPlaying'], (old) => {
+        const base = fresh ?? old
+        return base ? { ...base, device: { name: d.name, kind: d.kind } } : base
+      })
+      onClose()
+    },
+    onError: (e) => {
+      onError(e instanceof Error ? e.message : 'That did not work')
+      void queryClient.invalidateQueries({ queryKey: ['spotify', 'devices'] })
+    },
+    onSettled: () => setSwitching(null)
+  })
+  useEffect(() => {
+    const id = setInterval(() => setT(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [])
+  const left = Math.max(0, Math.ceil((touchedAt + PICKER_IDLE_MS - t) / 1000))
+  useEffect(() => {
+    if (left === 0 && !switching) onClose()
+  }, [left, switching, onClose])
+  const touch = (e: React.PointerEvent): void => {
+    e.stopPropagation()
+    setTouchedAt(Date.now())
+    setT(Date.now())
+    void ipcInvoke('kiosk:controlTap', undefined)
+  }
+  return (
+    <div
+      className={`${GLANCE_CARD} absolute bottom-full left-0 mb-2.5 w-[37.5rem] !bg-[rgba(22,26,32,0.86)]`}
+      style={{ ...STACK_CARD, animation: 'fade-in 0.25s ease both' }}
+      data-speaker-picker
+      role="dialog"
+      aria-label="Play on"
+      onPointerDown={touch}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <div className={SMALL_HEADER}>Play on</div>
+        <div className="text-sm font-bold text-white/50" data-speaker-countdown>
+          Closes by itself in {left} s
+        </div>
+      </div>
+      <div className="mt-1.5 max-h-[22.5rem] overflow-y-auto" data-speaker-list>
+        {isLoading ? (
+          <div className="py-3 text-lg font-bold text-white/70">Looking for speakers…</div>
+        ) : error ? (
+          <div className="py-3 text-lg font-bold text-amber-200" data-speaker-list-error>
+            {error instanceof Error ? error.message : "Couldn't get the speakers"}
+          </div>
+        ) : !list || list.length === 0 ? (
+          <div className="py-3 text-lg font-bold text-white/70" data-speaker-empty>
+            No speakers found. Open Spotify on a speaker, TV or phone and it shows up here.
+          </div>
+        ) : (
+          list.map((d) => {
+            const busy = switching !== null && switching === d.id
+            const off = d.restricted
+            return (
+              <button
+                key={d.id ?? d.name}
+                type="button"
+                disabled={off || d.active || switching !== null}
+                data-speaker-row={d.id ?? ''}
+                data-speaker-active={d.active || undefined}
+                data-speaker-restricted={off || undefined}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (!off && !d.active && d.id) transfer.mutate(d)
+                }}
+                className={`flex h-16 w-full cursor-auto items-center gap-3.5 rounded-xl px-2 text-left active:bg-white/10 ${off ? 'opacity-45' : ''} ${d.active ? 'bg-white/8' : ''}`}
+              >
+                <span
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${d.active ? 'bg-[#1ed760] text-black' : 'bg-white/14 text-white'}`}
+                >
+                  <SpeakerIcon kind={d.kind} className="h-6 w-6" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[19px] font-bold text-white">{d.name}</span>
+                  <span className={`flex items-center gap-2 text-[15px] font-bold ${d.active ? 'text-[#1ed760]' : 'text-white/60'}`}>
+                    {busy ? (
+                      <>
+                        <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden />
+                        Switching…
+                      </>
+                    ) : d.active ? (
+                      <>
+                        <PlayingBars />
+                        Playing here
+                      </>
+                    ) : off ? (
+                      "Can't switch from here"
+                    ) : (
+                      d.typeLabel
+                    )}
+                  </span>
+                </span>
+              </button>
+            )
+          })
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Three little bars that bounce, beside "Playing here". */
+const PlayingBars = () => (
+  <span className="flex h-3.5 items-end gap-[2px]" aria-hidden>
+    {[0, 0.2, 0.4].map((delay) => (
+      <span
+        key={delay}
+        className="w-[3px] origin-bottom rounded-sm bg-current"
+        style={{ height: '100%', animation: `np-bar 0.9s ease-in-out ${delay}s infinite` }}
+      />
+    ))}
+  </span>
+)
+
+/** Line icons for the speaker chip and the list. */
+function SpeakerIcon({ kind, className }: { kind: SpeakerKind; className?: string }) {
+  const common = {
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 2,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    className,
+    'aria-hidden': true
+  }
+  switch (kind) {
+    case 'tv':
+      return (
+        <svg {...common}>
+          <rect x="2.5" y="4.5" width="19" height="12.5" rx="2" />
+          <path d="M8 20.5h8" />
+        </svg>
+      )
+    case 'tablet':
+      return (
+        <svg {...common}>
+          <rect x="4.5" y="2.5" width="15" height="19" rx="2" />
+          <path d="M11 18h2" />
+        </svg>
+      )
+    case 'phone':
+      return (
+        <svg {...common}>
+          <rect x="7" y="2.5" width="10" height="19" rx="2" />
+          <path d="M11 18h2" />
+        </svg>
+      )
+    case 'computer':
+      return (
+        <svg {...common}>
+          <rect x="3.5" y="4.5" width="17" height="11" rx="1.5" />
+          <path d="M2 19.5h20" />
+        </svg>
+      )
+    default:
+      return (
+        <svg {...common}>
+          <rect x="5.5" y="2.5" width="13" height="19" rx="2.5" />
+          <circle cx="12" cy="14.5" r="3.5" />
+          <circle cx="12" cy="7" r="1" fill="currentColor" />
+        </svg>
+      )
+  }
+}
 
 /** Today's meals, Next up's twin: breakfast goes at 9 am, lunch at 1 pm, dinner at 6 pm; the snack stays, last. */
 function ScreensaverMeals({ now }: { now: DateTime }) {

@@ -4,7 +4,17 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('electron', () => ({ safeStorage: { isEncryptionAvailable: () => false }, shell: { openExternal: () => undefined } }))
 
 import { createSpotifyService } from '../../src/main/services/spotifyService'
-import { PAUSED_HOLD_MS, parseCurrentlyPlaying, pickArt, progressNow, type CurrentlyPlayingJson } from '../../src/shared/spotify'
+import {
+  PAUSED_HOLD_MS,
+  deviceKind,
+  formatTrackTime,
+  parseCurrentlyPlaying,
+  parseDevice,
+  pickArt,
+  progressNow,
+  sortDevices,
+  type CurrentlyPlayingJson
+} from '../../src/shared/spotify'
 import { screensaverShouldShow } from '../../src/shared/screensaverHold'
 import { spotifyClientIdSchema } from '../../src/shared/ipc/schemas'
 
@@ -230,5 +240,94 @@ describe('screensaver stays up through a card button tap', () => {
     expect(screensaverShouldShow({ ...base, idleSeconds: 1, sinceControlMs: Infinity })).toBe(false)
     // not showing: a card tap can't start it
     expect(screensaverShouldShow({ ...base, showing: false, idleSeconds: 3, sinceControlMs: 3_000 })).toBe(false)
+  })
+})
+
+describe('speaker picker (v0.8.228)', () => {
+  it('device types → icons; no id = cannot be picked; playing one first, then A–Z', () => {
+    expect(['Speaker', 'AVR', 'CastAudio', 'Unknown', undefined].map(deviceKind)).toEqual(['speaker', 'speaker', 'speaker', 'speaker', 'speaker'])
+    expect(['TV', 'STB', 'CastVideo', 'GameConsole'].map(deviceKind)).toEqual(['tv', 'tv', 'tv', 'tv'])
+    expect([deviceKind('Smartphone'), deviceKind('Tablet'), deviceKind('Computer')]).toEqual(['phone', 'tablet', 'computer'])
+    expect(parseDevice({ id: 'k', name: 'Kitchen', type: 'Speaker', is_active: false, is_restricted: false })).toEqual({
+      id: 'k',
+      name: 'Kitchen',
+      kind: 'speaker',
+      typeLabel: 'Speaker',
+      active: false,
+      restricted: false
+    })
+    expect(parseDevice({ id: null, name: 'Car', type: 'Automobile' }).restricted).toBe(true)
+    const sorted = sortDevices([
+      parseDevice({ id: 'b', name: 'bedroom' }),
+      parseDevice({ id: 'z', name: 'Zulu TV', type: 'TV', is_active: true }),
+      parseDevice({ id: 'a', name: 'Attic' })
+    ])
+    expect(sorted.map((d) => d.id)).toEqual(['z', 'a', 'b'])
+  })
+
+  it('times on the card', () => {
+    expect(formatTrackTime(63_400)).toBe('1:03')
+    expect(formatTrackTime(185_000)).toBe('3:05')
+    expect(formatTrackTime(3_723_000)).toBe('1:02:03')
+  })
+
+  it('the card asks the whole player state and names the speaker', async () => {
+    const { svc, calls } = setup([tokenOk(), () => json(200, { ...TRACK, device: { id: 'tv1', name: 'Living room TV', type: 'TV', is_active: true } }), image])
+    const np = await svc.nowPlaying()
+    expect(calls[1]).toMatch(/\/v1\/me\/player$/)
+    expect(np?.device).toEqual({ name: 'Living room TV', kind: 'tv' })
+  })
+
+  it('lists the devices, playing one first', async () => {
+    const { svc, calls } = setup([
+      tokenOk(),
+      () =>
+        json(200, {
+          devices: [
+            { id: 'p', name: 'Phone', type: 'Smartphone', is_active: false },
+            { id: 'k', name: 'Kitchen', type: 'Speaker', is_active: true },
+            { id: 'x', name: 'Locked box', type: 'Speaker', is_restricted: true }
+          ]
+        })
+    ])
+    const list = await svc.devices()
+    expect(calls[1]).toMatch(/\/me\/player\/devices$/)
+    expect(list.map((d) => [d.name, d.active, d.restricted])).toEqual([
+      ['Kitchen', true, false],
+      ['Locked box', false, true],
+      ['Phone', false, false]
+    ])
+  })
+
+  it('moving the music: PUT /me/player with the device and play, then the fresh state', async () => {
+    const bodies: string[] = []
+    const { svc, calls } = setup([
+      tokenOk(),
+      (_u, init) => {
+        expect(init?.method).toBe('PUT')
+        bodies.push(String(init?.body))
+        return noContent()
+      },
+      () => json(200, { ...TRACK, device: { id: 'k', name: 'Kitchen', type: 'Speaker', is_active: true } }),
+      image
+    ])
+    const after = await svc.transfer('k')
+    expect(calls[1]).toMatch(/\/me\/player$/)
+    expect(JSON.parse(bodies[0])).toEqual({ device_ids: ['k'], play: true })
+    expect(after?.device?.name).toBe('Kitchen')
+  })
+
+  it('moving the music: readable errors; old sign-in never asks', async () => {
+    const premium = setup([tokenOk(), () => json(403, { error: { status: 403, message: 'x', reason: 'PREMIUM_REQUIRED' } })])
+    await expect(premium.svc.transfer('k')).rejects.toThrow(/Premium/)
+    const locked = setup([tokenOk(), () => json(403, { error: { status: 403, message: 'Restriction violated', reason: 'UNKNOWN' } })])
+    await expect(locked.svc.transfer('k')).rejects.toThrow(/can't be switched/)
+    const gone = setup([tokenOk(), () => json(404, { error: { status: 404, message: 'Device not found' } })])
+    await expect(gone.svc.transfer('k')).rejects.toThrow(/gone/)
+    const old = setup([])
+    old.settings.map.set('spotify.scope', 'user-read-currently-playing user-read-playback-state')
+    await expect(old.svc.devices()).rejects.toThrow(/Reconnect/)
+    await expect(old.svc.transfer('k')).rejects.toThrow(/Reconnect/)
+    expect(old.calls).toHaveLength(0)
   })
 })

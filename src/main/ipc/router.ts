@@ -421,6 +421,13 @@ export function buildChannelTable(services: Services): ChannelTable {
     services.kiosk.controlTap()
     return services.spotify.control(req.action)
   })
+  // v0.8.228: the speaker picker on the same card (taps there don't close the screensaver either)
+  // (the list is re-asked every 5 s while open, so this one doesn't count as a tap: the chip calls kiosk:controlTap)
+  handle('spotify:devices', null, () => services.spotify.devices())
+  handle('spotify:transfer', s.spotifyTransferSchema, (req) => {
+    services.kiosk.controlTap()
+    return services.spotify.transfer(req.deviceId)
+  })
   handle('notify:publicKey', null, () => services.notify.publicKey())
   handle('notify:get', s.notifyEndpointSchema, (req) => services.notify.get(req.endpoint))
   handle('notify:subscribe', s.notifySubscribeSchema, (req) => services.notify.subscribe(req))
@@ -464,6 +471,7 @@ export function buildChannelTable(services: Services): ChannelTable {
   handle('screensaver:listPhotos', null, () => services.kiosk.listPhotos())
   handle('kiosk:previewScreensaver', null, () => services.kiosk.previewScreensaver())
   handle('kiosk:wake', null, () => services.kiosk.wake())
+  handle('kiosk:controlTap', null, () => services.kiosk.controlTap())
 
   handle('companion:getStatus', null, async () => ({ ...services.companion.getStatus(), secure: await services.companion.secure() }))
   handle('companion:issueToken', null, () => services.companion.issueToken())

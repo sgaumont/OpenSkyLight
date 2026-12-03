@@ -1235,6 +1235,22 @@ Add unit tests where sensible.
   router calls `kiosk.controlTap()` and `screensaverShouldShow` (shared/screensaverHold.ts) keeps it up while the last
   input was that tap (idle×1000 + 2 s slack ≥ ms since the tap); any other touch ends it as before. Tests: spotify.test.ts
   (18). Check script verify-controls.mjs (11, CDP touch) + verify-nowplaying.mjs (9) in session 150949820209's scratchpad.
+- v0.8.228: **choose the speaker** from the screensaver's Now playing card (user picked mockup option A). Under the
+  progress bar: a speaker chip (`data-speaker-chip`: icon + the device Spotify plays on, or "Choose speaker"; only when
+  `controls`) and "1:03 / 3:05" (`data-now-playing-time`, `formatTrackTime`). Tap the chip → "Play on" list above the
+  card at its width (`SpeakerPicker`, `data-speaker-picker`, rows `data-speaker-row=<id>`): Spotify Connect devices that
+  are on and signed in, playing one first with "Playing here", restricted (or id-less) ones greyed "Can't switch from
+  here"; asked again every 5 s while open; closes after 15 s untouched (`PICKER_IDLE_MS`), on a tap anywhere else
+  (transparent `data-speaker-backdrop`, z-1 under the card's z-2 wrapper) or on the card. Tap a device → "Switching…",
+  then the chip shows it (set at once; Spotify can lag). The open state lives in `ScreensaverNowPlaying` (the card is
+  keyed by song). Main: `ask()` now reads GET /v1/me/player (gives `device`; `NowPlayingDto.device` {name, kind}),
+  `devices()` GET /me/player/devices, `transfer(id)` PUT /me/player {device_ids:[id], play:true} then the fresh state;
+  `failed()` maps errors for control and transfer (Premium; 404 → "That speaker has gone"; 403/UNKNOWN →
+  "can't be switched from here"). Shared: `SpeakerKind`, `deviceKind`/`deviceTypeLabel`/`parseDevice`/`sortDevices`.
+  Channels `spotify:devices`, `spotify:transfer` {deviceId} (not PIN-gated) and **`kiosk:controlTap`** (a card tap that
+  isn't a wake tap: chip, list, backdrop — keeps main's idle loop from closing the screensaver; `spotify:transfer` calls
+  it too, `spotify:devices` doesn't since it polls). Tests spotify.test.ts (24); check script verify-speaker.mjs (12, CDP
+  touch) in session 150949820209's scratchpad. A speaker that's asleep doesn't appear until woken (Spotify's rule).
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

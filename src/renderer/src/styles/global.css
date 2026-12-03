@@ -109,6 +109,17 @@ body::before {
   }
 }
 
+/* v0.8.228: the "Playing here" bars in the screensaver's speaker list */
+@keyframes np-bar {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
 @keyframes pop {
   0% {
     transform: scale(0.92);

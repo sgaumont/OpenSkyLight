@@ -17,6 +17,112 @@ export const NOW_PLAYING_POLL_MS = 5_000
 
 export type SpotifyControl = 'pause' | 'play' | 'next'
 
+/** v0.8.228: the speaker picker's icon for a Spotify Connect device. */
+export type SpeakerKind = 'speaker' | 'tv' | 'tablet' | 'phone' | 'computer'
+
+/** Where the music is playing (shown on the card's speaker chip). */
+export interface PlayingDevice {
+  name: string
+  kind: SpeakerKind
+}
+
+/** One row of the "Play on" list (GET /v1/me/player/devices). */
+export interface SpotifyDeviceDto {
+  /** null for a device Spotify won't name (can't be picked) */
+  id: string | null
+  name: string
+  kind: SpeakerKind
+  /** "Speaker", "TV", "Phone"… */
+  typeLabel: string
+  /** the music is playing here now */
+  active: boolean
+  /** Spotify refuses commands for it ("Can't switch from here") */
+  restricted: boolean
+}
+
+/** Spotify's device type (case varies) → the icon we draw. */
+export function deviceKind(type: string | null | undefined): SpeakerKind {
+  switch ((type ?? '').toLowerCase()) {
+    case 'tv':
+    case 'stb':
+    case 'castvideo':
+    case 'gameconsole':
+      return 'tv'
+    case 'smartphone':
+      return 'phone'
+    case 'tablet':
+      return 'tablet'
+    case 'computer':
+      return 'computer'
+    default:
+      return 'speaker'
+  }
+}
+
+/** Spotify's device type → a short label for the list's second line. */
+export function deviceTypeLabel(type: string | null | undefined): string {
+  switch ((type ?? '').toLowerCase()) {
+    case 'tv':
+      return 'TV'
+    case 'stb':
+      return 'TV box'
+    case 'castvideo':
+      return 'Chromecast'
+    case 'castaudio':
+      return 'Cast speaker'
+    case 'gameconsole':
+      return 'Game console'
+    case 'smartphone':
+      return 'Phone'
+    case 'tablet':
+      return 'Tablet'
+    case 'computer':
+      return 'Computer'
+    case 'avr':
+      return 'Receiver'
+    case 'automobile':
+      return 'Car'
+    default:
+      return 'Speaker'
+  }
+}
+
+/** The bits of a Spotify device object we read. */
+export interface DeviceJson {
+  id?: string | null
+  name?: string
+  type?: string
+  is_active?: boolean
+  is_restricted?: boolean
+}
+
+export function parseDevice(d: DeviceJson): SpotifyDeviceDto {
+  return {
+    id: d.id ?? null,
+    name: d.name?.trim() || 'Unnamed device',
+    kind: deviceKind(d.type),
+    typeLabel: deviceTypeLabel(d.type),
+    active: d.is_active === true,
+    restricted: d.is_restricted === true || !d.id
+  }
+}
+
+/** The list order: the one playing first, then A–Z. */
+export function sortDevices(list: SpotifyDeviceDto[]): SpotifyDeviceDto[] {
+  return [...list].sort((a, b) =>
+    a.active !== b.active ? (a.active ? -1 : 1) : a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+  )
+}
+
+/** "1:03" (or "1:02:03"). */
+export function formatTrackTime(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const ss = String(s % 60).padStart(2, '0')
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`
+}
+
 export interface NowPlayingDto {
   /** false only while the card holds a song paused from it (PAUSED_HOLD_MS) */
   playing: boolean
@@ -30,6 +136,8 @@ export interface NowPlayingDto {
   durationMs: number
   /** when the main process heard progressMs (ms since epoch) */
   fetchedAt: number
+  /** v0.8.228: the speaker it's playing on (null when Spotify doesn't say) */
+  device: PlayingDevice | null
 }
 
 export interface SpotifyStatus {
@@ -47,6 +155,8 @@ export interface SpotifyStatus {
 
 /** The bits of Spotify's GET /v1/me/player/currently-playing reply we read. */
 export interface CurrentlyPlayingJson {
+  /** present on GET /v1/me/player (v0.8.228), not on /currently-playing */
+  device?: DeviceJson | null
   is_playing?: boolean
   progress_ms?: number | null
   currently_playing_type?: string

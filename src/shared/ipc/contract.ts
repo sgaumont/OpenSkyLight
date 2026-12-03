@@ -1,6 +1,6 @@
 import type { WeatherAlert } from '../weatherAlerts'
 import type { PushPrefs } from '../pushAlerts'
-import type { NowPlayingDto, SpotifyControl, SpotifyStatus } from '../spotify'
+import type { NowPlayingDto, SpotifyControl, SpotifyDeviceDto, SpotifyStatus } from '../spotify'
 import type {
   NotifyStatusDto,
   AppSettings,
@@ -183,6 +183,10 @@ export type IpcContract = {
   'spotify:nowPlaying': { req: void; res: NowPlayingDto | null }
   /** v0.8.227: Pause / Play / Next from the screensaver card; returns the state after it */
   'spotify:control': { req: { action: SpotifyControl }; res: NowPlayingDto | null }
+  /** v0.8.228: the card's "Play on" list */
+  'spotify:devices': { req: void; res: SpotifyDeviceDto[] }
+  /** v0.8.228: move the music to that speaker (keeps playing) */
+  'spotify:transfer': { req: { deviceId: string }; res: NowPlayingDto | null }
 
   /** phone notifications (Web Push): the kiosk's public key, for the phone to subscribe with */
   'notify:publicKey': { req: void; res: { publicKey: string } }
@@ -303,6 +307,8 @@ export type IpcContract = {
   'screensaver:listPhotos': { req: void; res: string[] }
   'kiosk:previewScreensaver': { req: void; res: void }
   'kiosk:wake': { req: void; res: void }
+  /** v0.8.228: a tap on a screensaver card control (not a wake tap): keep the screensaver up */
+  'kiosk:controlTap': { req: void; res: void }
 
   'companion:getStatus': {
     req: void
