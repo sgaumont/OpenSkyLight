@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { DateTime } from 'luxon'
 import type { SettingsService } from '../services/settingsService'
 import { isInSleepWindow, stillAwake } from '@shared/sleepWindow'
+import { screensaverShouldShow } from '@shared/screensaverHold'
 import { PHONE_FOLDER, PHOTO_EXTENSIONS } from '../companion/photoUpload'
 
 const IDLE_POLL_MS = 5_000
@@ -15,6 +16,8 @@ export function createKiosk(deps: { settings: SettingsService; broadcast: (ch: s
   let idleTimer: NodeJS.Timeout | null = null
   let sleepTimer: NodeJS.Timeout | null = null
   let screensaverOn = false
+  /** last tap on a screensaver card button (v0.8.227) */
+  let controlTapAt = 0
   let sleeping = false
   /** woken by a tap during the sleep window */
   let awake = false
@@ -96,6 +99,11 @@ export function createKiosk(deps: { settings: SettingsService; broadcast: (ch: s
     }
   }
 
+  /** A screensaver card button was tapped: that touch doesn't end the screensaver (screensaverHold.ts). */
+  function controlTap(): void {
+    controlTapAt = Date.now()
+  }
+
   /** Used by the settings "Preview" button. */
   function previewScreensaver(): void {
     broadcast('push:kioskIdle', { state: 'screensaver' })
@@ -108,8 +116,15 @@ export function createKiosk(deps: { settings: SettingsService; broadcast: (ch: s
 
     idleTimer = setInterval(() => {
       const s = settings.getAll().screensaver
-      const idleSeconds = powerMonitor.getSystemIdleTime()
-      setScreensaver(s.folder !== null && idleSeconds >= s.idleMinutes * 60)
+      setScreensaver(
+        screensaverShouldShow({
+          enabled: s.folder !== null,
+          showing: screensaverOn,
+          idleSeconds: powerMonitor.getSystemIdleTime(),
+          idleMinutes: s.idleMinutes,
+          sinceControlMs: controlTapAt ? Date.now() - controlTapAt : Infinity
+        })
+      )
     }, IDLE_POLL_MS)
 
     sleepTimer = setInterval(updateSleep, SLEEP_POLL_MS)
@@ -147,7 +162,7 @@ export function createKiosk(deps: { settings: SettingsService; broadcast: (ch: s
     app.setLoginItemSettings({ openAtLogin: enabled, path: process.env.PORTABLE_EXECUTABLE_FILE ?? process.execPath })
   }
 
-  return { start, stop, listPhotos, pickFolder, previewScreensaver, setLaunchOnStartup, applyTextSize, wake }
+  return { start, stop, listPhotos, pickFolder, previewScreensaver, setLaunchOnStartup, applyTextSize, wake, controlTap }
 }
 
 export type Kiosk = ReturnType<typeof createKiosk>

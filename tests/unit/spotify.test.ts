@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('electron', () => ({ safeStorage: { isEncryptionAvailable: () => false }, shell: { openExternal: () => undefined } }))
 
 import { createSpotifyService } from '../../src/main/services/spotifyService'
-import { parseCurrentlyPlaying, pickArt, progressNow, type CurrentlyPlayingJson } from '../../src/shared/spotify'
+import { PAUSED_HOLD_MS, parseCurrentlyPlaying, pickArt, progressNow, type CurrentlyPlayingJson } from '../../src/shared/spotify'
+import { screensaverShouldShow } from '../../src/shared/screensaverHold'
 import { spotifyClientIdSchema } from '../../src/shared/ipc/schemas'
 
 const TRACK: CurrentlyPlayingJson = {
@@ -28,6 +29,7 @@ const TRACK: CurrentlyPlayingJson = {
 describe('what counts as playing (music only)', () => {
   it('a playing track → title, artists, smallest ≥128px picture', () => {
     expect(parseCurrentlyPlaying(TRACK)).toEqual({
+      playing: true,
       title: 'Song A',
       artist: 'Band, Guest',
       artUrl: 'https://i.example/300',
@@ -35,8 +37,8 @@ describe('what counts as playing (music only)', () => {
       durationMs: 200_000
     })
   })
-  it('paused, podcast, ad, nothing → null', () => {
-    expect(parseCurrentlyPlaying({ ...TRACK, is_playing: false })).toBeNull()
+  it('paused = the track, not playing; podcast, ad, nothing → null', () => {
+    expect(parseCurrentlyPlaying({ ...TRACK, is_playing: false })?.playing).toBe(false)
     expect(parseCurrentlyPlaying({ ...TRACK, currently_playing_type: 'episode' })).toBeNull()
     expect(parseCurrentlyPlaying({ ...TRACK, currently_playing_type: 'ad', item: null })).toBeNull()
     expect(parseCurrentlyPlaying({ is_playing: true, currently_playing_type: 'track', item: null })).toBeNull()
@@ -54,6 +56,7 @@ describe('progress bar', () => {
     expect(progressNow(np, 4_000)).toBe(13_000)
     expect(progressNow(np, 100_000)).toBe(20_000)
     expect(progressNow(np, 0)).toBe(10_000) // clock behind: never backwards
+    expect(progressNow({ ...np, playing: false }, 4_000)).toBe(10_000) // paused: stays put
   })
 })
 
@@ -79,7 +82,11 @@ const json = (status: number, body: unknown, headers: Record<string, string> = {
   new Response(body === null ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } })
 
 function setup(replies: ((url: string, init?: RequestInit) => Response)[]) {
-  const settings = memSettings({ 'spotify.clientId': 'abcdefabcdefabcdef', 'spotify.refreshTokenEnc': plain('rt-1') })
+  const settings = memSettings({
+    'spotify.clientId': 'abcdefabcdefabcdef',
+    'spotify.refreshTokenEnc': plain('rt-1'),
+    'spotify.scope': 'user-read-currently-playing user-read-playback-state user-modify-playback-state'
+  })
   const calls: string[] = []
   let t = 1_000_000
   const fetchFn = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
@@ -89,7 +96,7 @@ function setup(replies: ((url: string, init?: RequestInit) => Response)[]) {
     if (!next) throw new Error(`unexpected fetch ${u}`)
     return next(u, init)
   })
-  const svc = createSpotifyService({ settings, fetch: fetchFn as unknown as typeof fetch, now: () => t })
+  const svc = createSpotifyService({ settings, fetch: fetchFn as unknown as typeof fetch, now: () => t, settleMs: 0 })
   return { svc, settings, calls, advance: (ms: number) => (t += ms) }
 }
 const tokenOk = (rotated?: string) => () => json(200, { access_token: 'at', expires_in: 3600, ...(rotated ? { refresh_token: rotated } : {}) })
@@ -152,5 +159,76 @@ describe('spotify service', () => {
     expect(svc.status().connected).toBe(false)
     expect(await svc.nowPlaying()).toBeNull()
     expect(calls).toHaveLength(0)
+  })
+})
+
+const PAUSED: CurrentlyPlayingJson = { ...TRACK, is_playing: false }
+const noContent = () => new Response(null, { status: 204 })
+
+describe('pause / play / next (v0.8.227)', () => {
+  it('a pause made elsewhere hides the card', async () => {
+    const { svc } = setup([tokenOk(), () => json(200, PAUSED)])
+    expect(await svc.nowPlaying()).toBeNull()
+  })
+
+  it('Pause from the card keeps it up, paused, for 5 minutes', async () => {
+    const { svc, calls, advance } = setup([tokenOk(), noContent, () => json(200, PAUSED), image, () => json(200, PAUSED), () => json(200, PAUSED)])
+    const after = await svc.control('pause')
+    expect(calls[1]).toMatch(/\/me\/player\/pause$/)
+    expect(after?.playing).toBe(false)
+    expect(after?.controls).toBe(true)
+    advance(PAUSED_HOLD_MS - 10_000)
+    expect((await svc.nowPlaying())?.playing).toBe(false)
+    advance(20_000)
+    expect(await svc.nowPlaying()).toBeNull() // hold over: hidden as usual
+    expect(svc.status().lastError).toBeNull()
+    expect(calls).toHaveLength(6)
+  })
+
+  it('Play and Next', async () => {
+    const { svc, calls } = setup([tokenOk(), noContent, () => json(200, TRACK), image, noContent, () => json(200, TRACK)])
+    expect((await svc.control('play'))?.playing).toBe(true)
+    await svc.control('next')
+    expect(calls.filter((c) => c.includes('/me/player/play'))).toHaveLength(1)
+    expect(calls.filter((c) => c.includes('/me/player/next'))).toHaveLength(1)
+  })
+
+  it('readable errors: Premium, no device, old sign-in without the scope', async () => {
+    const premium = setup([tokenOk(), () => json(403, { error: { status: 403, message: 'x', reason: 'PREMIUM_REQUIRED' } })])
+    await expect(premium.svc.control('pause')).rejects.toThrow(/Premium/)
+    const nodev = setup([tokenOk(), () => json(404, { error: { status: 404, message: 'x', reason: 'NO_ACTIVE_DEVICE' } })])
+    await expect(nodev.svc.control('next')).rejects.toThrow(/Nothing is playing/)
+    const old = setup([])
+    old.settings.map.set('spotify.scope', 'user-read-currently-playing user-read-playback-state')
+    expect(old.svc.status().canControl).toBe(false)
+    await expect(old.svc.control('pause')).rejects.toThrow(/Reconnect/)
+    expect(old.calls).toHaveLength(0)
+  })
+
+  it('a refreshed token records the granted scope', async () => {
+    const { svc, settings } = setup([() => json(200, { access_token: 'at', expires_in: 3600, scope: 'user-read-currently-playing' }), noContent])
+    await svc.nowPlaying()
+    expect(settings.map.get('spotify.scope')).toBe('user-read-currently-playing')
+    expect(svc.status().canControl).toBe(false)
+  })
+})
+
+describe('screensaver stays up through a card button tap', () => {
+  const base = { enabled: true, showing: true, idleMinutes: 10 }
+  it('idle long enough → on; disabled → off', () => {
+    expect(screensaverShouldShow({ ...base, showing: false, idleSeconds: 600, sinceControlMs: Infinity })).toBe(true)
+    expect(screensaverShouldShow({ ...base, enabled: false, idleSeconds: 9999, sinceControlMs: Infinity })).toBe(false)
+  })
+  it('the last touch was a card button → stays; any later touch → closes', () => {
+    // tapped Next 3 s ago, no input since (idle 3 s)
+    expect(screensaverShouldShow({ ...base, idleSeconds: 3, sinceControlMs: 3_400 })).toBe(true)
+    // the IPC arrived a moment after the touch
+    expect(screensaverShouldShow({ ...base, idleSeconds: 4, sinceControlMs: 3_000 })).toBe(true)
+    // a different touch 1 s ago, card button 8 s ago
+    expect(screensaverShouldShow({ ...base, idleSeconds: 1, sinceControlMs: 8_000 })).toBe(false)
+    // a normal touch with no card tap ever
+    expect(screensaverShouldShow({ ...base, idleSeconds: 1, sinceControlMs: Infinity })).toBe(false)
+    // not showing: a card tap can't start it
+    expect(screensaverShouldShow({ ...base, showing: false, idleSeconds: 3, sinceControlMs: 3_000 })).toBe(false)
   })
 })

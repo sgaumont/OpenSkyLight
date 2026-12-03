@@ -1218,6 +1218,23 @@ Add unit tests where sensible.
   redirect URI + Copy, Client ID, Connect / Disconnect / Change app, last error. The Spotify app is in development
   mode, so the account must be added under the app's User Management. Tests tests/unit/spotify.test.ts; check script
   verify-nowplaying.mjs (9 checks, fake song via a replaced ipcMain handler) in session 150949820209's scratchpad.
+- v0.8.227: **Pause / Play and Next on the screensaver's Now playing card** (user's ask) + the card 25% wider
+  (`w-[37.5rem]`, ~562px on screen) for longer song names. Two 56px round `CardButton`s right of the title (`data-now-
+  playing-toggle` aria Pause/Play, `data-now-playing-next`), only when `NowPlayingDto.controls`. Scope
+  `user-modify-playback-state` added (`SPOTIFY_CONTROL_SCOPE`); the granted scope is stored from every token reply (raw
+  `spotify.scope`) → `SpotifyStatus.canControl`; 0.8.226 sign-ins lack it, so Settings shows **Reconnect** (`data-spotify-
+  reconnect`). Spotify needs **Premium** for these (403 PREMIUM_REQUIRED → "Pause and Next need Spotify Premium"; 404/
+  NO_ACTIVE_DEVICE → "Nothing is playing…"), shown under the card for 5 s (`data-now-playing-error`). `spotify:control`
+  {action pause|play|next} (not PIN-gated) → PUT /me/player/pause|play, POST /me/player/next, waits 700 ms
+  (`SETTLE_MS`) and returns the fresh state; the card flips the button at once (optimistic) and takes that answer.
+  **Paused rule (user's pick):** a pause made elsewhere still hides the card; a pause from the card keeps it up as "Now
+  playing · Paused" with Play for `PAUSED_HOLD_MS` (5 min, main's `holdUntil`), progress bar frozen (`progressNow`
+  ignores time while `playing === false`). `parseCurrentlyPlaying` now returns paused tracks with `playing: false`.
+  **Taps on the buttons don't close the screensaver:** pointerdown stops before the overlay's wake handler, AND main's
+  idle loop (kiosk.ts) would otherwise close it on the next 5 s check since a touch zeroes Windows' idle time — the
+  router calls `kiosk.controlTap()` and `screensaverShouldShow` (shared/screensaverHold.ts) keeps it up while the last
+  input was that tap (idle×1000 + 2 s slack ≥ ms since the tap); any other touch ends it as before. Tests: spotify.test.ts
+  (18). Check script verify-controls.mjs (11, CDP touch) + verify-nowplaying.mjs (9) in session 150949820209's scratchpad.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

@@ -5,7 +5,10 @@ import {
   SPOTIFY_REDIRECT_PORT,
   SPOTIFY_REDIRECT_URI,
   SPOTIFY_SCOPES,
+  SPOTIFY_CONTROL_SCOPE,
+  PAUSED_HOLD_MS,
   parseCurrentlyPlaying,
+  type SpotifyControl,
   type CurrentlyPlayingJson,
   type NowPlayingDto,
   type SpotifyStatus
@@ -24,6 +27,9 @@ const KEY_CLIENT_ID = 'spotify.clientId'
 const KEY_REFRESH = 'spotify.refreshTokenEnc'
 const KEY_ACCOUNT = 'spotify.account'
 const KEY_SHOW = 'spotify.show' // '0' = hidden; anything else = shown
+const KEY_SCOPE = 'spotify.scope' // what the sign-in was granted (space-separated)
+/** Spotify takes a moment to report a change made through the API. */
+const SETTLE_MS = 700
 const AUTH_URL = 'https://accounts.spotify.com/authorize'
 const TOKEN_URL = 'https://accounts.spotify.com/api/token'
 const API = 'https://api.spotify.com/v1'
@@ -54,6 +60,8 @@ export function createSpotifyService(deps: {
   fetch?: Fetch
   now?: () => number
   openExternal?: (url: string) => Promise<void> | void
+  /** tests: no wait after a control */
+  settleMs?: number
 }) {
   const doFetch: Fetch = deps.fetch ?? fetch
   const now = deps.now ?? Date.now
@@ -67,6 +75,8 @@ export function createSpotifyService(deps: {
   let inFlight: Promise<NowPlayingDto | null> | null = null
   let art: { url: string; data: string | null } | null = null
   let connectInFlight = false
+  /** after Pause on the card: keep showing the paused song until then */
+  let holdUntil = 0
 
   const clientId = (): string | null => deps.settings.getRaw(KEY_CLIENT_ID) || null
   const refreshToken = (): string | null => {
@@ -90,9 +100,14 @@ export function createSpotifyService(deps: {
       connected: refreshToken() !== null,
       account: deps.settings.getRaw(KEY_ACCOUNT) || null,
       show: deps.settings.getRaw(KEY_SHOW) !== '0',
+      canControl: canControl(),
       lastError,
       redirectUri: SPOTIFY_REDIRECT_URI
     }
+  }
+
+  function canControl(): boolean {
+    return (deps.settings.getRaw(KEY_SCOPE) ?? '').split(' ').includes(SPOTIFY_CONTROL_SCOPE)
   }
 
   function setClientId(id: string | null): void {
@@ -101,6 +116,7 @@ export function createSpotifyService(deps: {
       // tokens belong to the old app: sign out
       deps.settings.deleteRaw(KEY_REFRESH)
       deps.settings.deleteRaw(KEY_ACCOUNT)
+      deps.settings.deleteRaw(KEY_SCOPE)
       forgetSession()
     }
     if (next) deps.settings.setRaw(KEY_CLIENT_ID, next)
@@ -116,6 +132,7 @@ export function createSpotifyService(deps: {
   function disconnect(): void {
     deps.settings.deleteRaw(KEY_REFRESH)
     deps.settings.deleteRaw(KEY_ACCOUNT)
+    deps.settings.deleteRaw(KEY_SCOPE)
     forgetSession()
     lastError = null
   }
@@ -131,6 +148,7 @@ export function createSpotifyService(deps: {
     const json = (await res.json().catch(() => ({}))) as {
       access_token?: string
       refresh_token?: string
+      scope?: string
       expires_in?: number
       error?: string
       error_description?: string
@@ -147,6 +165,7 @@ export function createSpotifyService(deps: {
     accessToken = json.access_token
     accessExpires = now() + Math.max(60, json.expires_in ?? 3600) * 1000 - 60_000
     if (json.refresh_token) deps.settings.setRaw(KEY_REFRESH, encrypt(json.refresh_token))
+    if (typeof json.scope === 'string') deps.settings.setRaw(KEY_SCOPE, json.scope)
     return accessToken
   }
 
@@ -280,7 +299,12 @@ export function createSpotifyService(deps: {
     if (!res.ok) throw new AppError('SPOTIFY_ERROR', `Spotify error ${res.status}`)
     const track = parseCurrentlyPlaying((await res.json().catch(() => null)) as CurrentlyPlayingJson | null)
     if (!track) return null
+    if (track.playing) holdUntil = 0
+    // paused: hidden, unless it was paused from the card in the last few minutes
+    else if (now() >= holdUntil) return null
     return {
+      playing: track.playing,
+      controls: canControl(),
       title: track.title,
       artist: track.artist,
       art: await artData(track.artUrl),
@@ -314,7 +338,38 @@ export function createSpotifyService(deps: {
     return inFlight
   }
 
-  return { status, setClientId, setShow, connect, disconnect, nowPlaying }
+  /**
+   * Pause / Play / Next from the screensaver card (v0.8.227). Needs the control scope and Spotify Premium.
+   * Returns the fresh state (asked again once Spotify has caught up); throws a readable error otherwise.
+   */
+  async function control(action: SpotifyControl, retried = false): Promise<NowPlayingDto | null> {
+    if (!canControl()) throw new AppError('SPOTIFY_RECONNECT', 'Reconnect Spotify in Settings to turn on Pause and Next')
+    const t = await token(retried)
+    if (!t) throw new AppError('NOT_CONFIGURED', 'Spotify is not connected')
+    const res = await doFetch(`${API}/me/player/${action}`, {
+      method: action === 'next' ? 'POST' : 'PUT',
+      headers: { Authorization: `Bearer ${t}` },
+      signal: AbortSignal.timeout(10_000)
+    })
+    if (res.status === 401 && !retried) return control(action, true)
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: { message?: string; reason?: string } }
+      const reason = body.error?.reason ?? ''
+      if (reason === 'PREMIUM_REQUIRED') throw new AppError('SPOTIFY_PREMIUM', 'Pause and Next need Spotify Premium')
+      if (res.status === 404 || reason === 'NO_ACTIVE_DEVICE') throw new AppError('SPOTIFY_NO_DEVICE', 'Nothing is playing on Spotify right now')
+      if (res.status === 429) throw new AppError('SPOTIFY_BUSY', 'Spotify asked us to slow down, try again in a moment')
+      throw new AppError('SPOTIFY_ERROR', body.error?.message ?? `Spotify error ${res.status}`)
+    }
+    holdUntil = action === 'pause' ? now() + PAUSED_HOLD_MS : 0
+    cached = null
+    await new Promise((r) => setTimeout(r, deps.settleMs ?? SETTLE_MS))
+    if (inFlight) await inFlight
+    cached = null
+    backoffUntil = 0
+    return nowPlaying()
+  }
+
+  return { status, setClientId, setShow, connect, disconnect, nowPlaying, control }
 }
 
 export type SpotifyService = ReturnType<typeof createSpotifyService>

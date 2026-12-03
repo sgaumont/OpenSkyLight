@@ -7,11 +7,21 @@
 /** Spotify redirects the sign-in back here; the same URI must be added to the Spotify app. */
 export const SPOTIFY_REDIRECT_PORT = 43180
 export const SPOTIFY_REDIRECT_URI = `http://127.0.0.1:${SPOTIFY_REDIRECT_PORT}/callback`
-export const SPOTIFY_SCOPES = ['user-read-currently-playing', 'user-read-playback-state']
+export const SPOTIFY_SCOPES = ['user-read-currently-playing', 'user-read-playback-state', 'user-modify-playback-state']
+/** v0.8.227: Pause / Next need this scope (and Spotify Premium); older sign-ins must reconnect. */
+export const SPOTIFY_CONTROL_SCOPE = 'user-modify-playback-state'
+/** After Pause on the card, it stays up (with Play) this long, then hides as usual. */
+export const PAUSED_HOLD_MS = 5 * 60_000
 /** How often the screensaver asks while it is open. */
 export const NOW_PLAYING_POLL_MS = 5_000
 
+export type SpotifyControl = 'pause' | 'play' | 'next'
+
 export interface NowPlayingDto {
+  /** false only while the card holds a song paused from it (PAUSED_HOLD_MS) */
+  playing: boolean
+  /** the sign-in allows Pause / Next */
+  controls: boolean
   title: string
   artist: string
   /** small album picture as a data: URL (the page's CSP blocks remote images), or null */
@@ -29,6 +39,8 @@ export interface SpotifyStatus {
   account: string | null
   /** "Show on screensaver" */
   show: boolean
+  /** the sign-in includes Pause / Next (false = reconnect to add it) */
+  canControl: boolean
   lastError: string | null
   redirectUri: string
 }
@@ -47,6 +59,7 @@ export interface CurrentlyPlayingJson {
 }
 
 export interface ParsedTrack {
+  playing: boolean
   title: string
   artist: string
   artUrl: string | null
@@ -54,10 +67,9 @@ export interface ParsedTrack {
   durationMs: number
 }
 
-/** A playing music track, or null for paused / nothing / podcast / ad. */
+/** A music track (playing or paused), or null for nothing / podcast / ad. */
 export function parseCurrentlyPlaying(json: CurrentlyPlayingJson | null | undefined): ParsedTrack | null {
-  if (!json || json.is_playing !== true) return null
-  if (json.currently_playing_type !== 'track') return null
+  if (!json || json.currently_playing_type !== 'track') return null
   const item = json.item
   if (!item?.name) return null
   const artist = (item.artists ?? [])
@@ -65,6 +77,7 @@ export function parseCurrentlyPlaying(json: CurrentlyPlayingJson | null | undefi
     .filter((n): n is string => !!n)
     .join(', ')
   return {
+    playing: json.is_playing === true,
     title: item.name,
     artist,
     artUrl: pickArt(item.album?.images ?? []),
@@ -82,8 +95,11 @@ export function pickArt(images: { url?: string; width?: number | null }[]): stri
   return [...withUrl].sort((a, b) => (b.width ?? 0) - (a.width ?? 0))[0].url
 }
 
-/** Where the song is now, moving the last report forward by the time since; never past the end. */
-export function progressNow(np: Pick<NowPlayingDto, 'progressMs' | 'durationMs' | 'fetchedAt'>, now: number): number {
-  const p = np.progressMs + Math.max(0, now - np.fetchedAt)
+/** Where the song is now, moving the last report forward by the time since (not while paused); never past the end. */
+export function progressNow(
+  np: Pick<NowPlayingDto, 'progressMs' | 'durationMs' | 'fetchedAt'> & { playing?: boolean },
+  now: number
+): number {
+  const p = np.progressMs + (np.playing === false ? 0 : Math.max(0, now - np.fetchedAt))
   return np.durationMs > 0 ? Math.min(p, np.durationMs) : p
 }

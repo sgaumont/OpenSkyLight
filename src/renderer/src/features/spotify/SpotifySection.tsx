@@ -89,6 +89,17 @@ export function SpotifySection() {
           </>
         )}
 
+        {status.connected && !status.canControl && (
+          // v0.8.227: sign-ins from 0.8.226 lack the scope for the card's Pause / Next
+          <div className="flex items-center gap-3" data-spotify-reconnect>
+            <span className="flex-1 text-base font-semibold text-ink-soft">
+              Reconnect to add Pause and Next buttons to the screensaver card (they need Spotify Premium).
+            </span>
+            <BigButton disabled={m.connect.isPending} onClick={() => m.connect.mutate()}>
+              {m.connect.isPending ? 'Waiting for Spotify…' : 'Reconnect'}
+            </BigButton>
+          </div>
+        )}
         {status.connected && (
           <p className="text-sm font-semibold text-ink-faint">
             App {status.clientId?.slice(0, 6)}… ·{' '}

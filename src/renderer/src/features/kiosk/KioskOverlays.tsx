@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { DateTime } from 'luxon'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ipcInvoke } from '../../api/client'
 import { useChecklistsDay, useCountdowns, useGameTimers, useLeaveTimes, useMeals, useNowPlaying, useSettings, useWeather } from '../../api/hooks'
-import { progressNow, type NowPlayingDto } from '@shared/spotify'
+import { progressNow, type NowPlayingDto, type SpotifyControl } from '@shared/spotify'
 import { SLOT_META } from '../meals/Meals'
 import { mealsAhead } from '@shared/mealsAhead'
 import { ClothingEmoji } from '../weather/Clothing'
@@ -271,9 +271,12 @@ function ScreensaverBottomCards({ now }: { now: DateTime }) {
 
 /**
  * Spotify "Now playing" (v0.8.226), above Meals today: album picture, song, artist and a thin progress
- * bar that moves on between the 5-second checks. Music only, and only while it plays — a paused song,
- * a podcast or nothing at all hides the card (main answers null). Mounted only while the screensaver
- * is up, so Spotify is never asked otherwise.
+ * bar that moves on between the 5-second checks. Music only, and only while it plays — a podcast or
+ * nothing at all hides the card (main answers null), and so does a pause made elsewhere. Mounted only
+ * while the screensaver is up, so Spotify is never asked otherwise.
+ * v0.8.227: Pause / Play and Next buttons (when the sign-in allows them). Paused from here, the card stays
+ * up with Play for PAUSED_HOLD_MS (main decides). Their taps don't close the screensaver: pointerdown
+ * stops before the overlay's wake handler, and main's idle check ignores a card tap (kiosk.controlTap).
  */
 function ScreensaverNowPlaying() {
   const { data } = useNowPlaying(true)
@@ -283,15 +286,38 @@ function ScreensaverNowPlaying() {
 }
 
 function NowPlayingCard({ np }: { np: NowPlayingDto }) {
+  const queryClient = useQueryClient()
   const [t, setT] = useState(() => Date.now())
+  const [error, setError] = useState<string | null>(null)
   useEffect(() => {
     const id = setInterval(() => setT(Date.now()), 1000)
     return () => clearInterval(id)
   }, [])
+  useEffect(() => {
+    if (!error) return
+    const id = setTimeout(() => setError(null), 5000)
+    return () => clearTimeout(id)
+  }, [error])
+  const control = useMutation({
+    mutationFn: (action: SpotifyControl) => ipcInvoke('spotify:control', { action }),
+    onMutate: (action) => {
+      setError(null)
+      // flip the button straight away; the real state follows
+      if (action !== 'next')
+        queryClient.setQueryData<NowPlayingDto | null>(['spotify', 'nowPlaying'], (old) =>
+          old ? { ...old, playing: action === 'play', progressMs: progressNow(old, Date.now()), fetchedAt: Date.now() } : old
+        )
+    },
+    onSuccess: (fresh) => queryClient.setQueryData(['spotify', 'nowPlaying'], fresh),
+    onError: (e) => {
+      setError(e instanceof Error ? e.message : 'That did not work')
+      void queryClient.invalidateQueries({ queryKey: ['spotify', 'nowPlaying'] })
+    }
+  })
   const pct = np.durationMs > 0 ? (progressNow(np, t) / np.durationMs) * 100 : 0
   return (
-    <div className={`${GLANCE_CARD} w-[30rem]`} style={STACK_CARD} data-now-playing-card>
-      <div className={SMALL_HEADER}>Now playing</div>
+    <div className={`${GLANCE_CARD} w-[37.5rem]`} style={STACK_CARD} data-now-playing-card data-playing={np.playing}>
+      <div className={SMALL_HEADER}>{np.playing === false ? 'Now playing · Paused' : 'Now playing'}</div>
       <div className="mt-1.5 flex items-center gap-4">
         {np.art ? (
           <img src={np.art} alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover shadow-lg" data-now-playing-art />
@@ -310,13 +336,82 @@ function NowPlayingCard({ np }: { np: NowPlayingDto }) {
             </div>
           )}
         </div>
+        {np.controls && (
+          <div className="flex shrink-0 items-center gap-2">
+            <CardButton
+              label={np.playing ? 'Pause' : 'Play'}
+              disabled={control.isPending}
+              onTap={() => control.mutate(np.playing ? 'pause' : 'play')}
+              data-now-playing-toggle
+            >
+              {np.playing ? <PauseGlyph /> : <PlayGlyph />}
+            </CardButton>
+            <CardButton label="Next song" disabled={control.isPending} onTap={() => control.mutate('next')} data-now-playing-next>
+              <NextGlyph />
+            </CardButton>
+          </div>
+        )}
       </div>
       <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-white/25" aria-hidden>
         <div className="h-full rounded-full bg-white/85" style={{ width: `${pct}%` }} data-now-playing-progress />
       </div>
+      {error && (
+        <div className="mt-2 text-base font-bold text-amber-200" data-now-playing-error>
+          {error}
+        </div>
+      )}
     </div>
   )
 }
+
+/** A round button on the screensaver card whose tap never reaches the overlay's wake handler. */
+function CardButton({
+  label,
+  disabled,
+  onTap,
+  children,
+  ...data
+}: {
+  label: string
+  disabled?: boolean
+  onTap: () => void
+  children: React.ReactNode
+  [k: `data-${string}`]: unknown
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      {...data}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation()
+        onTap()
+      }}
+      className="flex h-14 w-14 cursor-auto items-center justify-center rounded-full bg-white/20 text-white active:bg-white/40 disabled:opacity-50"
+    >
+      {children}
+    </button>
+  )
+}
+
+const PauseGlyph = () => (
+  <svg viewBox="0 0 24 24" className="h-7 w-7" fill="currentColor" aria-hidden>
+    <rect x="6" y="5" width="4" height="14" rx="1" />
+    <rect x="14" y="5" width="4" height="14" rx="1" />
+  </svg>
+)
+const PlayGlyph = () => (
+  <svg viewBox="0 0 24 24" className="h-7 w-7" fill="currentColor" aria-hidden>
+    <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" />
+  </svg>
+)
+const NextGlyph = () => (
+  <svg viewBox="0 0 24 24" className="h-7 w-7" fill="currentColor" aria-hidden>
+    <path d="M5 6.2v11.6a1 1 0 0 0 1.53.85L15 13.3V17a1 1 0 0 0 2 0V7a1 1 0 0 0-2 0v3.7L6.53 5.35A1 1 0 0 0 5 6.2z" />
+  </svg>
+)
 
 /** Today's meals, Next up's twin: breakfast goes at 9 am, lunch at 1 pm, dinner at 6 pm; the snack stays, last. */
 function ScreensaverMeals({ now }: { now: DateTime }) {

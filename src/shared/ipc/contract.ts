@@ -1,6 +1,6 @@
 import type { WeatherAlert } from '../weatherAlerts'
 import type { PushPrefs } from '../pushAlerts'
-import type { NowPlayingDto, SpotifyStatus } from '../spotify'
+import type { NowPlayingDto, SpotifyControl, SpotifyStatus } from '../spotify'
 import type {
   NotifyStatusDto,
   AppSettings,
@@ -181,6 +181,8 @@ export type IpcContract = {
   'spotify:setShow': { req: { show: boolean }; res: void }
   /** the song playing right now, or null (paused, nothing, a podcast, not set up, or turned off) */
   'spotify:nowPlaying': { req: void; res: NowPlayingDto | null }
+  /** v0.8.227: Pause / Play / Next from the screensaver card; returns the state after it */
+  'spotify:control': { req: { action: SpotifyControl }; res: NowPlayingDto | null }
 
   /** phone notifications (Web Push): the kiosk's public key, for the phone to subscribe with */
   'notify:publicKey': { req: void; res: { publicKey: string } }

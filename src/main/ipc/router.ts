@@ -416,6 +416,11 @@ export function buildChannelTable(services: Services): ChannelTable {
   handle('spotify:disconnect', null, () => services.spotify.disconnect())
   handle('spotify:setShow', s.spotifyShowSchema, (req) => services.spotify.setShow(req.show))
   handle('spotify:nowPlaying', null, () => services.spotify.nowPlaying())
+  // a tap on the screensaver card: keep the screensaver up (kiosk.controlTap), then tell Spotify
+  handle('spotify:control', s.spotifyControlSchema, (req) => {
+    services.kiosk.controlTap()
+    return services.spotify.control(req.action)
+  })
   handle('notify:publicKey', null, () => services.notify.publicKey())
   handle('notify:get', s.notifyEndpointSchema, (req) => services.notify.get(req.endpoint))
   handle('notify:subscribe', s.notifySubscribeSchema, (req) => services.notify.subscribe(req))

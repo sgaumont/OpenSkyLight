@@ -452,6 +452,7 @@ export const notifySubscribeFcmSchema = z.object({
 })
 export const spotifyClientIdSchema = z.object({ clientId: z.string().trim().regex(/^[0-9a-zA-Z]{16,64}$/).nullable() })
 export const spotifyShowSchema = z.object({ show: z.boolean() })
+export const spotifyControlSchema = z.object({ action: z.enum(['pause', 'play', 'next']) })
 export const travelTestSchema = z.object({ destination: z.string().trim().min(3).max(300) })
 
 export const citySearchSchema = z.object({ query: z.string().trim().min(2).max(80) })
