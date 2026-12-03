@@ -29,8 +29,9 @@ describe('group calls: the room (v0.8.221)', () => {
   })
 
   it(`no one can be added once ${MAX_ROOM_PHONES} phones are on (or being rung for) the call`, () => {
-    const four = [dad, mom, gma, { id: 'phone-gpa-0004', name: 'Grandpa', state: 'on' as const, muted: false }]
-    expect(addablePhones(four, phones)).toEqual([])
+    const full: RoomLeg[] = Array.from({ length: MAX_ROOM_PHONES }, (_, i) => ({ id: `phone-full-${i}`, name: `P${i}`, state: 'on', muted: false }))
+    expect(addablePhones(full, phones)).toEqual([])
+    expect(addablePhones(full.slice(1), phones).length).toBeGreaterThan(0)
     expect(addablePhones([dad], phones).map((p) => p.name)).toEqual(['Mom', 'Grandma', 'Grandpa', 'Aunt Kate'])
   })
 

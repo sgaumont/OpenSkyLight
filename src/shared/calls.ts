@@ -90,7 +90,7 @@ export interface CallPhoneEntry extends CallPhone {
  * the call over the call's "ctl" data channel ({ room: RoomInfo }). A phone asks to add someone
  * with { add: phoneId } and says it muted with { muted: boolean } on the same channel.
  */
-export const MAX_ROOM_PHONES = 4
+export const MAX_ROOM_PHONES = 6
 
 /** The tablet itself, as a member of a group call (the phones show it as "Home"). */
 export const HOME_MEMBER_ID = 'home'

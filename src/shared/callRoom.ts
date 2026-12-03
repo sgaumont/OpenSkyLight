@@ -103,7 +103,8 @@ export function compositeLayout(count: number, w: number, h: number, gap: number
   if (count <= 0) return []
   if (count === 1) return [{ x: 0, y: 0, w, h }]
   const others = count - 1
-  const homeH = Math.round((h - gap) * 0.58)
+  // v0.8.225 (up to 6 phones): with 4–5 others (2–3 rows below) Home gives up some height
+  const homeH = Math.round((h - gap) * (others > 3 ? 0.44 : 0.58))
   const rects: TileRect[] = [{ x: 0, y: 0, w, h: homeH }]
   const cols = others === 1 ? 1 : 2
   const rows = Math.ceil(others / cols)

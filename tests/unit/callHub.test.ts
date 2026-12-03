@@ -1,3 +1,4 @@
+import { MAX_ROOM_PHONES } from '../../src/shared/calls'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createCallHub } from '../../src/main/calls/callHub'
 import type { CallPhone, CallSignal } from '../../src/shared/calls'
@@ -101,18 +102,17 @@ describe('voice call hub (v0.8.214)', () => {
     expect(hub.legs().map((l) => l.id)).toEqual(['grp-mom2'])
   })
 
-  it('group call: one leg per phone, at most 4 phones', () => {
-    const more: CallPhone[] = [3, 4, 5].map((n) => ({ id: `phone-more-000${n}`, name: `Phone ${n}` }))
+  it(`group call: one leg per phone, at most ${MAX_ROOM_PHONES} phones`, () => {
+    const more: CallPhone[] = [3, 4, 5, 6, 7].map((n) => ({ id: `phone-more-000${n}`, name: `Phone ${n}` }))
     online = [mom, dad, ...more]
     hub.fromKiosk(mom.id, { t: 'invite', id: 'leg-1', sdp: SDP })
     hub.fromKiosk(mom.id, { t: 'invite', id: 'leg-1b', sdp: SDP })
     expect(toKiosk.at(-1)?.signal).toEqual({ t: 'end', id: 'leg-1b', reason: 'busy' })
     hub.fromKiosk(dad.id, { t: 'invite', id: 'leg-2', sdp: SDP })
-    hub.fromKiosk(more[0].id, { t: 'invite', id: 'leg-3', sdp: SDP })
-    hub.fromKiosk(more[1].id, { t: 'invite', id: 'leg-4', sdp: SDP })
-    hub.fromKiosk(more[2].id, { t: 'invite', id: 'leg-5', sdp: SDP })
-    expect(toKiosk.at(-1)?.signal).toEqual({ t: 'end', id: 'leg-5', reason: 'busy' })
-    expect(hub.legs()).toHaveLength(4)
+    more.forEach((p, i) => hub.fromKiosk(p.id, { t: 'invite', id: `leg-${i + 3}`, sdp: SDP }))
+    // the 7th phone is one too many
+    expect(toKiosk.at(-1)?.signal).toEqual({ t: 'end', id: 'leg-7', reason: 'busy' })
+    expect(hub.legs()).toHaveLength(MAX_ROOM_PHONES)
   })
 
   it("ignores signals for another call or from the wrong phone", () => {

@@ -1185,6 +1185,21 @@ Add unit tests where sensible.
   Family voice, tablet adds Dad = group with "Family"/"Home" per phone and no Add for her, forged {add} rings no one,
   tablet video-calls her, Remove → pairing screen, Dad unaffected). Reaching the tablet from the grandparents' house
   (Tailscale share vs Funnel + relay) is NOT decided yet.
+- v0.8.225: **"Call a phone" picker with tick boxes again + up to 6 phones a call** (user's decisions, with the grandparents
+  now on calls-only phones). Calls.tsx `CallPhoneButton`: the top row is **"Parents"** (🎥 + 📞; household phones only —
+  `!isCallsOnly`, never the grandparents; still `data-call-everyone*`); a "Family" and a "Grandparents" heading
+  (`data-call-section`) when there are calls-only phones; every row = `Tick` (role=checkbox "Pick <name>"; the name is a
+  hidden-from-AT button that ticks too) · name · 🎥 · 📞. While anyone is ticked the rows' own buttons and the Parents row
+  step aside and `data-call-picked-bar` shows "Call Dad and Grandma" on its own line (too long beside the buttons) +
+  **Video** and **Voice** (`data-call-picked-video/voice`; video for any number now). Hint line `data-call-pick-hint`
+  ("Tick names to call several at once" / "N picked · tap a name again to untick it · up to 6 at once"); at the limit the
+  rest grey out; closing clears the ticks; a phone that drops off the list stops counting. **`MAX_ROOM_PHONES` 4 → 6**
+  (voice AND video, user's choice; hub, room, picker and addablePhones all follow the constant). `compositeLayout`: with
+  4–5 others Home takes 44% of the phone's picture (was 58%) so three rows of two fit. Tests follow the constant (callHub,
+  callRoom). Checks: scratchpad verify-picker.mjs (7 phones: ticks, bar, cap at 6 with the 7th greyed, six on group video
+  = six 544×992 pictures at 14–15 fps + 7 tablet tiles, bar video rings only the ticked) + verify-picker-gp.mjs (2 family
+  + 2 calls-only: headings, Parents skips the grandparents, Dad + Grandma ticked rings both) + verify-groupvideo 37/37.
+  Not measured: the Surface's CPU with six phones on video.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",
