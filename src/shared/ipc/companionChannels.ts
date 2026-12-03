@@ -29,6 +29,8 @@ export const COMPANION_CHANNELS: ReadonlySet<IpcChannel> = new Set<IpcChannel>([
   'notes:add',
   'chat:timeline',
   'chat:send',
+  // v0.8.234: a parent's phone clears the whole conversation (Chat tab → trash icon)
+  'chat:clear',
   'notes:done',
   'notes:recent',
   'notes:reply',

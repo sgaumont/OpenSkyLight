@@ -145,6 +145,11 @@ export function useChatSend() {
   )
 }
 
+/** v0.8.234: delete the whole family conversation, for everyone. */
+export function useChatClear() {
+  return useInvalidatingMutation((_: void) => rpc('chat:clear', undefined), [['notes']])
+}
+
 export function useNoteMutations() {
   const keys = [['notes']]
   return {

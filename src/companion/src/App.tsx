@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTabSwipe } from './lib/useTabSwipe'
 import { startBackButton } from './lib/backButton'
-import { SettingsIcon, TabChatIcon, TabListIcon, TabMealIcon, TabPhotoIcon, TabStarIcon, TabTodayIcon } from './components/icons'
+import { SettingsIcon, TrashIcon, TabChatIcon, TabListIcon, TabMealIcon, TabPhotoIcon, TabStarIcon, TabTodayIcon } from './components/icons'
 import { getPhoneName } from './lib/phoneName'
 import { DateTime } from 'luxon'
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core'
@@ -14,7 +14,7 @@ import { MealsPage } from './pages/MealsPage'
 import { ChoresPage } from './pages/ChoresPage'
 import { TimersStrip } from './pages/TimersCard'
 import { PhotosPage } from './pages/PhotosPage'
-import { NotesPage } from './pages/NotesPage'
+import { ClearChatSheet, NotesPage } from './pages/NotesPage'
 import { PairScreen } from './pages/PairScreen'
 import { NotificationsSheet } from './pages/NotificationsSheet'
 import { forgetNativePush, startNativePush } from './api/push'
@@ -59,6 +59,7 @@ export default function App() {
   const [paired, setPaired] = useState(() => getToken() !== null)
   const [tab, setTab] = useState<TabId>(() => tabFromUrl() ?? lastTab() ?? 'today')
   const [notifications, setNotifications] = useState(false)
+  const [clearChat, setClearChat] = useState(false)
   // photos shared from the Gallery (Share → Family Skyview), on their way to the Photos tab's upload
   const [shared, setShared] = useState<{ id: number; files: File[] } | null>(null)
   // which way the last change went, so the new tab slides in from that side (taps just rise)
@@ -181,6 +182,18 @@ export default function App() {
         <UpdateBanner />
         {/* voice call to the tablet (v0.8.214) */}
         <CallTabletButton />
+        {tab === 'notes' && (
+          // v0.8.234: clear the whole chat (asks first)
+          <button
+            type="button"
+            onClick={() => setClearChat(true)}
+            aria-label="Clear chat history"
+            className="pressable flex h-11 w-11 items-center justify-center rounded-full text-ink-soft"
+            data-clear-chat
+          >
+            <TrashIcon />
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setNotifications(true)}
@@ -191,6 +204,7 @@ export default function App() {
         </button>
       </header>
       {notifications && <NotificationsSheet onClose={() => setNotifications(false)} />}
+      {clearChat && <ClearChatSheet onClose={() => setClearChat(false)} />}
       <CallScreen />
       {/* the kids' running timers, one slim line each on every tab; tap one to change it */}
       <TimersStrip />

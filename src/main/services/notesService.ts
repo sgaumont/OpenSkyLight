@@ -223,7 +223,19 @@ export function createNotesService(db: AppDb, deviceTz: () => string, now: () =>
     db.update(notes).set({ doneAt: isoUtc(now()) }).where(eq(notes.id, id)).run()
   }
 
-  return { list, recent, add, reply, done, timeline, pushFeed, send, seen }
+  /**
+   * v0.8.234: clear the whole family conversation (from a parent's phone): every message and reply, for the tablet and
+   * every phone. Gone from the database; older nightly backups still hold them.
+   */
+  function clearAll(): { deleted: number } {
+    return db.transaction((tx) => {
+      const replies = tx.delete(noteReplies).run().changes
+      const roots = tx.delete(notes).run().changes
+      return { deleted: replies + roots }
+    })
+  }
+
+  return { list, recent, add, reply, done, timeline, pushFeed, send, seen, clearAll }
 }
 
 export type NotesService = ReturnType<typeof createNotesService>

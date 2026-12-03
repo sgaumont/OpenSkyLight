@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { DateTime } from 'luxon'
 import type { ChatMessageDto, PersonDto } from '@shared/types'
-import { useChat, useChatSend, usePeople } from '../api/hooks'
-import { EmptyNote, PrimaryButton } from '../components/ui'
+import { useChat, useChatClear, useChatSend, usePeople } from '../api/hooks'
+import { BottomSheet, EmptyNote, GhostButton, PrimaryButton } from '../components/ui'
 import { currentSubscription } from '../api/push'
 import { getPhoneName } from '../lib/phoneName'
 
@@ -209,5 +209,57 @@ function Message({ m, byId, mine }: { m: ChatMessageDto; byId: Map<string, Perso
         {when(m.createdAt)}
       </span>
     </div>
+  )
+}
+
+/**
+ * v0.8.234: "Clear chat history" (the trash icon in the header on the Chat tab). The family conversation is one
+ * shared chat, so this deletes every message for everyone: the tablet and every phone. Asks first.
+ */
+export function ClearChatSheet({ onClose }: { onClose: () => void }) {
+  const { data: messages = [] } = useChat()
+  const clear = useChatClear()
+  const n = messages.length
+  return (
+    <BottomSheet onClose={onClose} label="Clear chat history">
+      <div data-clear-chat-sheet>
+        <h2 className="font-display text-xl font-semibold">Clear chat history?</h2>
+        {clear.isSuccess ? (
+          <>
+            <p className="mt-2 text-base font-semibold text-ink-soft" data-clear-chat-done>
+              Done: the chat is empty on the tablet and every phone.
+            </p>
+            <div className="mt-4 flex [&>*]:flex-1">
+              <PrimaryButton onClick={onClose}>OK</PrimaryButton>
+            </div>
+          </>
+        ) : n === 0 ? (
+          <>
+            <p className="mt-2 text-base font-semibold text-ink-soft">There's nothing to clear.</p>
+            <div className="mt-4 flex [&>*]:flex-1">
+              <GhostButton onClick={onClose}>OK</GhostButton>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="mt-2 text-base font-semibold text-ink-soft">
+              This deletes all {n === 1 ? '1 message' : `${n} messages`} for everyone: the tablet and every phone. It can't be
+              undone.
+            </p>
+            {clear.error && (
+              <p className="mt-2 text-sm font-bold text-ember" role="alert">
+                {clear.error instanceof Error ? clear.error.message : "Couldn't clear the chat"}
+              </p>
+            )}
+            <div className="mt-4 flex gap-2 [&>*]:flex-1">
+              <GhostButton onClick={onClose}>Cancel</GhostButton>
+              <PrimaryButton onClick={() => clear.mutate(undefined)} disabled={clear.isPending}>
+                {clear.isPending ? 'Deleting…' : 'Delete all'}
+              </PrimaryButton>
+            </div>
+          </>
+        )}
+      </div>
+    </BottomSheet>
   )
 }

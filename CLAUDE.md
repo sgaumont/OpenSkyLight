@@ -1287,6 +1287,15 @@ Add unit tests where sensible.
   (Next up, Meals today, Countdowns, Now playing; the speaker list keeps its own `!bg` override).
 - v0.8.233: wrong direction in 0.8.232 — the user wanted the cards easier to see THROUGH: `GLANCE_CARD` now
   `bg-black/20` (lighter than the original 34%; blur unchanged).
+- v0.8.234: **clear the chat history from a parent's phone.** Phone Chat tab: a trash icon in the header
+  (`data-clear-chat`, Chat tab only) opens `ClearChatSheet` (companion pages/NotesPage.tsx, `data-clear-chat-sheet`):
+  "This deletes all N messages for everyone: the tablet and every phone. It can't be undone." Cancel / Delete all →
+  `data-clear-chat-done`; empty chat → "There's nothing to clear." Channel `chat:clear` → `notesService.clearAll()`
+  (hard-deletes every `notes` and `note_replies` row in one transaction, returns {deleted}); companion channel (any
+  full-scope phone; calls-only phones get 403 like every rpc), PIN-gated on the tablet (no tablet button), push domain
+  'notes' so the tablet and other phones empty at once. Older nightly backups still hold the messages. The Android app
+  carries the phone page, so it needs the 0.8.234 app update (the ⬆ Update chip) for the button. Tests chat.test.ts;
+  check script verify-clearchat.mjs (10, phone web app + real tablet) in session 150949820209's scratchpad.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

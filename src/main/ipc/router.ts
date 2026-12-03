@@ -79,6 +79,7 @@ export interface Services {
  */
 const PARENT_GATED: Set<IpcChannel> = new Set([
   'settings:set',
+  'chat:clear',
   'bins:setUrl',
   'travel:setApiKey',
   'travel:test',
@@ -177,6 +178,7 @@ const MUTATION_DOMAINS: Partial<Record<IpcChannel, MutationDomain>> = {
   'chat:send': 'notes',
   'chat:kioskSend': 'notes',
   'chat:seen': 'notes',
+  'chat:clear': 'notes',
   'chores:create': 'chores',
   'chores:update': 'chores',
   'chores:delete': 'chores',
@@ -443,6 +445,7 @@ export function buildChannelTable(services: Services): ChannelTable {
   handle('chat:send', s.chatSendSchema, (req) => services.notes.send(req, false))
   handle('chat:kioskSend', s.chatKioskSendSchema, (req) => services.notes.send({ text: req.text, authorId: null }, true))
   handle('chat:seen', null, () => services.notes.seen())
+  handle('chat:clear', null, () => services.notes.clearAll())
   handle('notes:kioskAdd', s.noteKioskAddSchema, (req) => services.notes.add({ text: req.text, authorId: null, untilTonight: req.untilTonight }, true))
   handle('notes:done', s.noteDoneSchema, (req) => services.notes.done(req.id))
   handle('notes:recent', null, () => services.notes.recent())

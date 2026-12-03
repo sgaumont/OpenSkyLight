@@ -19,6 +19,21 @@ describe('Chat: one family conversation', () => {
     now = now.plus({ minutes: min })
   }
 
+  it('clear (v0.8.234): every message and reply goes, for everyone; phones may ask for it', () => {
+    const chat = svc()
+    const n = chat.add({ text: 'Old note', authorId: null, untilTonight: false })
+    chat.reply({ noteId: n.id, text: 'Old reply', authorId: null, fromKiosk: true })
+    chat.send({ text: 'Running late', authorId: null }, false)
+    expect(chat.timeline()).toHaveLength(3)
+    expect(chat.clearAll()).toEqual({ deleted: 3 })
+    expect(chat.timeline()).toEqual([])
+    expect(chat.list()).toEqual([]) // nothing left to pop up on the tablet
+    expect(chat.clearAll()).toEqual({ deleted: 0 })
+    chat.send({ text: 'Fresh start', authorId: null }, false)
+    expect(chat.timeline().map((m) => m.text)).toEqual(['Fresh start'])
+    expect(COMPANION_CHANNELS.has('chat:clear')).toBe(true)
+  })
+
   it('every message, tablet and phones, lands in one stream, oldest first', () => {
     const chat = svc()
     chat.send({ text: 'Pick up milk', authorId: 'mom' }, false)

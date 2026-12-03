@@ -231,6 +231,8 @@ export type IpcContract = {
   'chat:kioskSend': { req: { text: string }; res: ChatMessageDto }
   /** the tablet has seen every phone message so far */
   'chat:seen': { req: void; res: void }
+  /** v0.8.234: delete the whole family conversation (phones; PIN-gated on the tablet) */
+  'chat:clear': { req: void; res: { deleted: number } }
   /** a chat started on the tablet (to the phones) */
   'notes:kioskAdd': { req: { text: string; untilTonight: boolean }; res: NoteDto }
   'notes:done': { req: { id: string }; res: void }
