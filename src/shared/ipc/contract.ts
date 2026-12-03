@@ -179,6 +179,8 @@ export type IpcContract = {
   'spotify:connect': { req: void; res: { account: string } }
   'spotify:disconnect': { req: void; res: void }
   'spotify:setShow': { req: { show: boolean }; res: void }
+  /** v0.8.229: lyrics on the Now playing card */
+  'spotify:setLyrics': { req: { on: boolean }; res: void }
   /** the song playing right now, or null (paused, nothing, a podcast, not set up, or turned off) */
   'spotify:nowPlaying': { req: void; res: NowPlayingDto | null }
   /** v0.8.227: Pause / Play / Next from the screensaver card; returns the state after it */

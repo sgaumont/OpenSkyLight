@@ -1251,6 +1251,20 @@ Add unit tests where sensible.
   isn't a wake tap: chip, list, backdrop — keeps main's idle loop from closing the screensaver; `spotify:transfer` calls
   it too, `spotify:devices` doesn't since it polls). Tests spotify.test.ts (24); check script verify-speaker.mjs (12, CDP
   touch) in session 150949820209's scratchpad. A speaker that's asleep doesn't appear until woken (Spotify's rule).
+- v0.8.229: **lyrics on the Now playing card** (user picked mockup option 1, https://claude.ai/artifact/NhVLjhFCdWmjMxaGHAYfYV):
+  the line being sung (26px, up to 2 lines, `data-lyrics-now`; ♪ in an instrumental gap or before singing starts) and the
+  next words dimmed (`data-lyrics-next`) between the title row and the progress bar, in a fixed-height box
+  (`data-now-playing-lyrics`) so the card doesn't jump; the card ticks every 250 ms while there are lyrics. Only
+  TIME-SYNCED lyrics are shown; plain-only or none = the card as before. Source: **LRCLIB** (shared/lyrics.ts
+  `LRCLIB_API`, free, no key, User-Agent "OpenSkyLight"; only title, first artist, album, length are sent): GET /api/get
+  (exact, needs the album) then /api/search picked by `pickRecord` (closest length within 3 s). `parseLrc`, `lineAt`,
+  `cardLines`. Main (spotifyService `lyricsFor`): looked up in the BACKGROUND the first time a song is seen and sent in
+  `NowPlayingDto.lyrics` (LyricLine[] | null) from the next 5-second check — no new polling channel. Cache 40 songs; a miss
+  is retried after 6 h, a failed lookup after 5 min. `ParsedTrack` gained `firstArtist` + `album`. Settings → Spotify:
+  "Show lyrics" switch under the show toggle (`data-spotify-lyrics-row`, raw key `spotify.lyrics` '0' = off, default on,
+  `spotify:setLyrics` {on} PIN-gated, `SpotifyStatus.lyrics`). Tests spotify.test.ts (29; setup() turns lyrics off unless a
+  test asks, since the lookup would take queued fake replies); check script verify-lyrics.mjs (7) in session
+  150949820209's scratchpad.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

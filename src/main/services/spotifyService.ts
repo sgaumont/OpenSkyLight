@@ -17,6 +17,7 @@ import {
   type NowPlayingDto,
   type SpotifyStatus
 } from '@shared/spotify'
+import { LRCLIB_API, parseLrc, pickRecord, type LrclibRecord, type LyricLine } from '@shared/lyrics'
 import { AppError } from './errors'
 
 /**
@@ -32,6 +33,11 @@ const KEY_REFRESH = 'spotify.refreshTokenEnc'
 const KEY_ACCOUNT = 'spotify.account'
 const KEY_SHOW = 'spotify.show' // '0' = hidden; anything else = shown
 const KEY_SCOPE = 'spotify.scope' // what the sign-in was granted (space-separated)
+const KEY_LYRICS = 'spotify.lyrics' // '0' = no lyrics on the card; anything else = shown
+/** A song with no lyrics is looked up again after this long; a failed lookup after LYRICS_RETRY_MS. */
+const LYRICS_MISS_MS = 6 * 3600_000
+const LYRICS_RETRY_MS = 5 * 60_000
+const LYRICS_CACHE_MAX = 40
 /** Spotify takes a moment to report a change made through the API. */
 const SETTLE_MS = 700
 const AUTH_URL = 'https://accounts.spotify.com/authorize'
@@ -81,6 +87,9 @@ export function createSpotifyService(deps: {
   let connectInFlight = false
   /** after Pause on the card: keep showing the paused song until then */
   let holdUntil = 0
+  /** v0.8.229: lyrics per song (null = none); `retryAt` = when a miss may be looked up again */
+  const lyricsCache = new Map<string, { lines: LyricLine[] | null; retryAt: number }>()
+  const lyricsInFlight = new Set<string>()
 
   const clientId = (): string | null => deps.settings.getRaw(KEY_CLIENT_ID) || null
   const refreshToken = (): string | null => {
@@ -105,6 +114,7 @@ export function createSpotifyService(deps: {
       account: deps.settings.getRaw(KEY_ACCOUNT) || null,
       show: deps.settings.getRaw(KEY_SHOW) !== '0',
       canControl: canControl(),
+      lyrics: deps.settings.getRaw(KEY_LYRICS) !== '0',
       lastError,
       redirectUri: SPOTIFY_REDIRECT_URI
     }
@@ -131,6 +141,66 @@ export function createSpotifyService(deps: {
   function setShow(show: boolean): void {
     deps.settings.setRaw(KEY_SHOW, show ? '1' : '0')
     cached = null
+  }
+
+  function setLyrics(on: boolean): void {
+    deps.settings.setRaw(KEY_LYRICS, on ? '1' : '0')
+    cached = null
+  }
+
+  /**
+   * v0.8.229: the song's synced lyrics if already known. Otherwise the lookup starts in the background and
+   * this answers null; the card's next 5-second check picks them up. Never throws.
+   */
+  function lyricsFor(track: { title: string; firstArtist: string; album: string; durationMs: number }): LyricLine[] | null {
+    if (deps.settings.getRaw(KEY_LYRICS) === '0' || !track.firstArtist) return null
+    const key = `${track.firstArtist}\n${track.title}\n${Math.round(track.durationMs / 1000)}`
+    const hit = lyricsCache.get(key)
+    if (hit && (hit.lines || now() < hit.retryAt)) return hit.lines
+    if (!lyricsInFlight.has(key)) {
+      lyricsInFlight.add(key)
+      void lookUpLyrics(track)
+        .then((lines) => remember(key, lines, LYRICS_MISS_MS))
+        .catch(() => remember(key, null, LYRICS_RETRY_MS))
+        .finally(() => lyricsInFlight.delete(key))
+    }
+    return null
+  }
+
+  function remember(key: string, lines: LyricLine[] | null, missMs: number): void {
+    lyricsCache.delete(key)
+    lyricsCache.set(key, { lines, retryAt: now() + missMs })
+    while (lyricsCache.size > LYRICS_CACHE_MAX) lyricsCache.delete(lyricsCache.keys().next().value!)
+  }
+
+  /** LRCLIB: the exact match first (title + artist + album + length), else a search picked by length. */
+  async function lookUpLyrics(track: { title: string; firstArtist: string; album: string; durationMs: number }): Promise<LyricLine[] | null> {
+    const ask = async (path: string, q: Record<string, string>): Promise<Response> =>
+      doFetch(`${LRCLIB_API}/${path}?${new URLSearchParams(q)}`, {
+        headers: { 'User-Agent': 'OpenSkyLight' },
+        signal: AbortSignal.timeout(8_000)
+      })
+    const toLines = (r: LrclibRecord | null): LyricLine[] | null => {
+      if (!r || r.instrumental) return null
+      const lines = parseLrc(r.syncedLyrics)
+      return lines.some((l) => l.text) ? lines : null
+    }
+    if (track.album) {
+      const res = await ask('get', {
+        track_name: track.title,
+        artist_name: track.firstArtist,
+        album_name: track.album,
+        duration: String(Math.round(track.durationMs / 1000))
+      })
+      if (res.ok) {
+        const lines = toLines((await res.json()) as LrclibRecord)
+        if (lines) return lines
+      } else if (res.status !== 404) throw new Error(`LRCLIB ${res.status}`)
+    }
+    const res = await ask('search', { track_name: track.title, artist_name: track.firstArtist })
+    if (!res.ok) throw new Error(`LRCLIB ${res.status}`)
+    const list = (await res.json()) as LrclibRecord[]
+    return toLines(pickRecord(Array.isArray(list) ? list : [], track.durationMs))
   }
 
   function disconnect(): void {
@@ -318,7 +388,8 @@ export function createSpotifyService(deps: {
       progressMs: track.progressMs,
       durationMs: track.durationMs,
       fetchedAt: now(),
-      device: dev ? { name: dev.name, kind: dev.kind } : null
+      device: dev ? { name: dev.name, kind: dev.kind } : null,
+      lyrics: lyricsFor(track)
     }
   }
 
@@ -420,7 +491,7 @@ export function createSpotifyService(deps: {
     return fresh()
   }
 
-  return { status, setClientId, setShow, connect, disconnect, nowPlaying, control, devices, transfer }
+  return { status, setClientId, setShow, setLyrics, connect, disconnect, nowPlaying, control, devices, transfer }
 }
 
 export type SpotifyService = ReturnType<typeof createSpotifyService>

@@ -4,6 +4,8 @@
  * ads are treated as "nothing playing", and so is a paused track.
  */
 
+import type { LyricLine } from './lyrics'
+
 /** Spotify redirects the sign-in back here; the same URI must be added to the Spotify app. */
 export const SPOTIFY_REDIRECT_PORT = 43180
 export const SPOTIFY_REDIRECT_URI = `http://127.0.0.1:${SPOTIFY_REDIRECT_PORT}/callback`
@@ -138,6 +140,8 @@ export interface NowPlayingDto {
   fetchedAt: number
   /** v0.8.228: the speaker it's playing on (null when Spotify doesn't say) */
   device: PlayingDevice | null
+  /** v0.8.229: time-synced lyrics (LRCLIB), or null — none found, still looking, or turned off */
+  lyrics: LyricLine[] | null
 }
 
 export interface SpotifyStatus {
@@ -149,6 +153,8 @@ export interface SpotifyStatus {
   show: boolean
   /** the sign-in includes Pause / Next (false = reconnect to add it) */
   canControl: boolean
+  /** v0.8.229: "Show lyrics" on the card */
+  lyrics: boolean
   lastError: string | null
   redirectUri: string
 }
@@ -164,7 +170,7 @@ export interface CurrentlyPlayingJson {
     name?: string
     duration_ms?: number
     artists?: { name?: string }[]
-    album?: { images?: { url?: string; width?: number | null; height?: number | null }[] }
+    album?: { name?: string; images?: { url?: string; width?: number | null; height?: number | null }[] }
   } | null
 }
 
@@ -172,6 +178,9 @@ export interface ParsedTrack {
   playing: boolean
   title: string
   artist: string
+  /** the first artist alone (what lyrics sites file a song under) */
+  firstArtist: string
+  album: string
   artUrl: string | null
   progressMs: number
   durationMs: number
@@ -182,14 +191,13 @@ export function parseCurrentlyPlaying(json: CurrentlyPlayingJson | null | undefi
   if (!json || json.currently_playing_type !== 'track') return null
   const item = json.item
   if (!item?.name) return null
-  const artist = (item.artists ?? [])
-    .map((a) => a.name)
-    .filter((n): n is string => !!n)
-    .join(', ')
+  const artists = (item.artists ?? []).map((a) => a.name).filter((n): n is string => !!n)
   return {
     playing: json.is_playing === true,
     title: item.name,
-    artist,
+    artist: artists.join(', '),
+    firstArtist: artists[0] ?? '',
+    album: item.album?.name ?? '',
     artUrl: pickArt(item.album?.images ?? []),
     progressMs: Math.max(0, json.progress_ms ?? 0),
     durationMs: Math.max(0, item.duration_ms ?? 0)

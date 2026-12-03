@@ -11,6 +11,7 @@ import {
   type SpotifyControl,
   type SpotifyDeviceDto
 } from '@shared/spotify'
+import { cardLines } from '@shared/lyrics'
 import { SLOT_META } from '../meals/Meals'
 import { mealsAhead } from '@shared/mealsAhead'
 import { ClothingEmoji } from '../weather/Clothing'
@@ -354,10 +355,12 @@ function NowPlayingCard({
 }) {
   const queryClient = useQueryClient()
   const [t, setT] = useState(() => Date.now())
+  // v0.8.229: lyrics change line on time, so tick faster while there are some
+  const hasLyrics = !!np.lyrics?.length
   useEffect(() => {
-    const id = setInterval(() => setT(Date.now()), 1000)
+    const id = setInterval(() => setT(Date.now()), hasLyrics ? 250 : 1000)
     return () => clearInterval(id)
-  }, [])
+  }, [hasLyrics])
   const control = useMutation({
     mutationFn: (action: SpotifyControl) => ipcInvoke('spotify:control', { action }),
     onMutate: (action) => {
@@ -376,6 +379,7 @@ function NowPlayingCard({
   })
   const at = progressNow(np, t)
   const pct = np.durationMs > 0 ? (at / np.durationMs) * 100 : 0
+  const sung = hasLyrics ? cardLines(np.lyrics!, at) : null
   return (
     <div className={`${GLANCE_CARD} w-[37.5rem]`} style={STACK_CARD} data-now-playing-card data-playing={np.playing}>
       <div className={SMALL_HEADER}>{np.playing === false ? 'Now playing · Paused' : 'Now playing'}</div>
@@ -413,6 +417,20 @@ function NowPlayingCard({
           </div>
         )}
       </div>
+      {sung && (
+        // v0.8.229: the line being sung (up to two lines) and the next one dimmed; fixed height so the card
+        // doesn't jump as lines get longer or shorter
+        <div className="mt-2.5 flex h-[5.75rem] flex-col justify-start overflow-hidden" data-now-playing-lyrics>
+          <div className="line-clamp-2 text-[26px] leading-[1.2] font-extrabold" data-lyrics-now>
+            {sung.now}
+          </div>
+          {sung.next && (
+            <div className="mt-0.5 truncate text-xl leading-[1.25] font-bold text-white/55" data-lyrics-next>
+              {sung.next}
+            </div>
+          )}
+        </div>
+      )}
       <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-white/25" aria-hidden>
         <div className="h-full rounded-full bg-white/85" style={{ width: `${pct}%` }} data-now-playing-progress />
       </div>

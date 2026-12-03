@@ -86,6 +86,7 @@ const PARENT_GATED: Set<IpcChannel> = new Set([
   'spotify:connect',
   'spotify:disconnect',
   'spotify:setShow',
+  'spotify:setLyrics',
   'auth:setPin',
   'google:setCredentials',
   'google:connect',
@@ -415,6 +416,7 @@ export function buildChannelTable(services: Services): ChannelTable {
   handle('spotify:connect', null, () => services.spotify.connect())
   handle('spotify:disconnect', null, () => services.spotify.disconnect())
   handle('spotify:setShow', s.spotifyShowSchema, (req) => services.spotify.setShow(req.show))
+  handle('spotify:setLyrics', s.spotifyLyricsSchema, (req) => services.spotify.setLyrics(req.on))
   handle('spotify:nowPlaying', null, () => services.spotify.nowPlaying())
   // a tap on the screensaver card: keep the screensaver up (kiosk.controlTap), then tell Spotify
   handle('spotify:control', s.spotifyControlSchema, (req) => {

@@ -430,7 +430,8 @@ export function useSpotifyMutations() {
     setClientId: useInvalidatingMutation((input: { clientId: string | null }) => ipcInvoke('spotify:setClientId', input), keys),
     connect: useInvalidatingMutation((_: void) => ipcInvoke('spotify:connect', undefined), keys),
     disconnect: useInvalidatingMutation((_: void) => ipcInvoke('spotify:disconnect', undefined), keys),
-    setShow: useInvalidatingMutation((input: { show: boolean }) => ipcInvoke('spotify:setShow', input), keys)
+    setShow: useInvalidatingMutation((input: { show: boolean }) => ipcInvoke('spotify:setShow', input), keys),
+    setLyrics: useInvalidatingMutation((input: { on: boolean }) => ipcInvoke('spotify:setLyrics', input), keys)
   }
 }
 

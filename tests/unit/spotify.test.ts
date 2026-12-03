@@ -17,6 +17,7 @@ import {
 } from '../../src/shared/spotify'
 import { screensaverShouldShow } from '../../src/shared/screensaverHold'
 import { spotifyClientIdSchema } from '../../src/shared/ipc/schemas'
+import { cardLines, lineAt, parseLrc, pickRecord } from '../../src/shared/lyrics'
 
 const TRACK: CurrentlyPlayingJson = {
   is_playing: true,
@@ -42,6 +43,8 @@ describe('what counts as playing (music only)', () => {
       playing: true,
       title: 'Song A',
       artist: 'Band, Guest',
+      firstArtist: 'Band',
+      album: '',
       artUrl: 'https://i.example/300',
       progressMs: 30_000,
       durationMs: 200_000
@@ -91,11 +94,13 @@ const plain = (s: string) => Buffer.from(`plain:${s}`, 'utf8').toString('base64'
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
   new Response(body === null ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } })
 
-function setup(replies: ((url: string, init?: RequestInit) => Response)[]) {
+function setup(replies: ((url: string, init?: RequestInit) => Response)[], opts: { lyrics?: boolean } = {}) {
   const settings = memSettings({
     'spotify.clientId': 'abcdefabcdefabcdef',
     'spotify.refreshTokenEnc': plain('rt-1'),
-    'spotify.scope': 'user-read-currently-playing user-read-playback-state user-modify-playback-state'
+    'spotify.scope': 'user-read-currently-playing user-read-playback-state user-modify-playback-state',
+    // lyrics are looked up in the background: off unless a test is about them
+    'spotify.lyrics': opts.lyrics ? '1' : '0'
   })
   const calls: string[] = []
   let t = 1_000_000
@@ -329,5 +334,100 @@ describe('speaker picker (v0.8.228)', () => {
     await expect(old.svc.devices()).rejects.toThrow(/Reconnect/)
     await expect(old.svc.transfer('k')).rejects.toThrow(/Reconnect/)
     expect(old.calls).toHaveLength(0)
+  })
+})
+
+describe('lyrics (v0.8.229)', () => {
+  const LRC = '[00:01.00] First line\n[00:04.50]Second line\n[00:08.00]\n[00:10.2][00:20.25] Chorus\n[ar: someone]\nnot a line'
+
+  it('parses LRC: several stamps, gaps, junk skipped, sorted', () => {
+    expect(parseLrc(LRC)).toEqual([
+      { ms: 1000, text: 'First line' },
+      { ms: 4500, text: 'Second line' },
+      { ms: 8000, text: '' },
+      { ms: 10_200, text: 'Chorus' },
+      { ms: 20_250, text: 'Chorus' }
+    ])
+    expect(parseLrc(null)).toEqual([])
+  })
+
+  it('the line being sung and the next words', () => {
+    const lines = parseLrc(LRC)
+    expect(lineAt(lines, 500)).toBe(-1)
+    expect(lineAt(lines, 4500)).toBe(1)
+    expect(lineAt(lines, 99_000)).toBe(4)
+    expect(cardLines(lines, 500)).toEqual({ now: '♪', next: 'First line' })
+    expect(cardLines(lines, 5000)).toEqual({ now: 'Second line', next: 'Chorus' }) // skips the gap
+    expect(cardLines(lines, 9000)).toEqual({ now: '♪', next: 'Chorus' })
+    expect(cardLines(lines, 30_000)).toEqual({ now: 'Chorus', next: '' })
+  })
+
+  it('search results: closest length with synced lyrics, within 3 s', () => {
+    const recs = [
+      { duration: 200, syncedLyrics: null },
+      { duration: 204.5, syncedLyrics: '[00:01.00]far' },
+      { duration: 201, syncedLyrics: '[00:01.00]near' },
+      { duration: 199.5, syncedLyrics: '[00:01.00]nearest' }
+    ]
+    expect(pickRecord(recs, 200_000)?.syncedLyrics).toContain('nearest')
+    expect(pickRecord([{ duration: 210, syncedLyrics: '[00:01.00]x' }], 200_000)).toBeNull()
+  })
+
+  const WITH_ALBUM: CurrentlyPlayingJson = { ...TRACK, item: { ...TRACK.item!, album: { name: 'Album A', images: [] } } }
+
+  it('looked up once in the background, then sent with the song', async () => {
+    const urls: string[] = []
+    const { svc, calls, advance } = setup(
+      [
+        tokenOk(),
+        () => json(200, WITH_ALBUM),
+        (u) => {
+          urls.push(u)
+          return json(200, { syncedLyrics: '[00:01.00]Hello there\n[00:03.00]Again' })
+        },
+        () => json(200, WITH_ALBUM),
+        () => json(200, WITH_ALBUM)
+      ],
+      { lyrics: true }
+    )
+    expect((await svc.nowPlaying())?.lyrics).toBeNull() // still looking
+    await new Promise((r) => setTimeout(r, 0))
+    expect(urls[0]).toMatch(/lrclib\.net\/api\/get\?/)
+    expect(urls[0]).toContain('artist_name=Band&') // the first artist alone
+    expect(urls[0]).toContain('album_name=Album+A')
+    expect(urls[0]).toContain('duration=200')
+    advance(5_000)
+    expect((await svc.nowPlaying())?.lyrics).toEqual([
+      { ms: 1000, text: 'Hello there' },
+      { ms: 3000, text: 'Again' }
+    ])
+    advance(5_000)
+    await svc.nowPlaying()
+    expect(calls.filter((c) => c.includes('lrclib'))).toHaveLength(1) // remembered
+  })
+
+  it('no exact match → search; only plain lyrics → none; turned off → never asks', async () => {
+    const { svc, calls, advance } = setup(
+      [
+        tokenOk(),
+        () => json(200, WITH_ALBUM),
+        () => json(404, { message: 'not found' }),
+        () => json(200, [{ duration: 200, syncedLyrics: null, plainLyrics: 'words' }]),
+        () => json(200, WITH_ALBUM)
+      ],
+      { lyrics: true }
+    )
+    await svc.nowPlaying()
+    await new Promise((r) => setTimeout(r, 0))
+    await new Promise((r) => setTimeout(r, 0))
+    expect(calls.some((c) => c.includes('/api/search?'))).toBe(true)
+    advance(5_000)
+    expect((await svc.nowPlaying())?.lyrics).toBeNull()
+    expect(calls.filter((c) => c.includes('lrclib'))).toHaveLength(2) // a miss is remembered too
+
+    const off = setup([tokenOk(), () => json(200, WITH_ALBUM)])
+    expect((await off.svc.nowPlaying())?.lyrics).toBeNull()
+    expect(off.svc.status().lyrics).toBe(false)
+    expect(off.calls.some((c) => c.includes('lrclib'))).toBe(false)
   })
 })

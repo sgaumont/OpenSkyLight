@@ -33,6 +33,14 @@ export function SpotifySection() {
           </span>
           <Toggle checked={status.show} onChange={(show) => m.setShow.mutate({ show })} label="Show Spotify on the screensaver" />
         </div>
+        {status.show && (
+          <div className="flex items-center gap-3" data-spotify-lyrics-row>
+            <span className="flex-1 text-base font-semibold text-ink-soft">
+              Show lyrics on the card, the line being sung (from LRCLIB; only the song, artist and length are sent)
+            </span>
+            <Toggle checked={status.lyrics} onChange={(on) => m.setLyrics.mutate({ on })} label="Show lyrics" />
+          </div>
+        )}
 
         {!status.clientId ? (
           <>
