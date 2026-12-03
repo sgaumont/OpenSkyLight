@@ -248,7 +248,7 @@ const CARD_ZOOM = 0.9375
  * a wrapper outside the zoom: Countdowns top-right, Meals bottom-left, Next up bottom-right.) Padding
  * and corners are divided by the zoom so they stay 12px / 9px / 12px on screen whatever the card size.
  */
-const GLANCE_CARD = 'max-w-[40rem] bg-black/34 text-white drop-shadow-lg backdrop-blur-sm select-none'
+const GLANCE_CARD = 'max-w-[40rem] bg-black/55 text-white drop-shadow-lg backdrop-blur-sm select-none'
 const STACK_CARD: React.CSSProperties = {
   zoom: CARD_ZOOM,
   padding: `${9 / CARD_ZOOM}px ${12 / CARD_ZOOM}px`,

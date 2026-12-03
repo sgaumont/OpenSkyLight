@@ -1283,6 +1283,8 @@ Add unit tests where sensible.
 - v0.8.231: screensaver bottom-left order swapped (user's ask): **Meals today on top, the Spotify Now playing card
   under it**, the card's bottom 10px from the edge (`ScreensaverBottomCards`; supersedes v0.8.226's "above Meals"). The
   speaker list still opens upward, so it now covers Meals while open. verify-nowplaying.mjs updated to the new order.
+- v0.8.232: screensaver cards more opaque (user's ask): `GLANCE_CARD` background `bg-black/34` → `bg-black/55`
+  (Next up, Meals today, Countdowns, Now playing; the speaker list keeps its own `!bg` override).
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",
