@@ -29,6 +29,7 @@ import type { CameraService } from '../services/cameraService'
 import type { BirdNetService } from '../services/birdnetService'
 import type { CompanionServer } from '../companion/companionServer'
 import type { TravelService } from '../services/travelService'
+import type { SpotifyService } from '../services/spotifyService'
 import type { NotifyService } from '../services/notifyService'
 import type { BinService } from '../services/binService'
 import type { CallPhoneEntry, CallQualityReport, CallSignal, CallsOnlyPhoneDto } from '@shared/calls'
@@ -58,6 +59,7 @@ export interface Services {
   birdnet: BirdNetService
   companion: CompanionServer
   travel: TravelService
+  spotify: SpotifyService
   notify: NotifyService
   bins: BinService
   /** voice calls (v0.8.214) */
@@ -80,6 +82,10 @@ const PARENT_GATED: Set<IpcChannel> = new Set([
   'bins:setUrl',
   'travel:setApiKey',
   'travel:test',
+  'spotify:setClientId',
+  'spotify:connect',
+  'spotify:disconnect',
+  'spotify:setShow',
   'auth:setPin',
   'google:setCredentials',
   'google:connect',
@@ -404,6 +410,12 @@ export function buildChannelTable(services: Services): ChannelTable {
   handle('travel:leaveTimes', null, () => services.travel.leaveTimes())
   handle('travel:status', null, () => services.travel.status())
   handle('travel:setApiKey', s.travelKeySchema, (req) => services.travel.setApiKey(req.apiKey))
+  handle('spotify:status', null, () => services.spotify.status())
+  handle('spotify:setClientId', s.spotifyClientIdSchema, (req) => services.spotify.setClientId(req.clientId))
+  handle('spotify:connect', null, () => services.spotify.connect())
+  handle('spotify:disconnect', null, () => services.spotify.disconnect())
+  handle('spotify:setShow', s.spotifyShowSchema, (req) => services.spotify.setShow(req.show))
+  handle('spotify:nowPlaying', null, () => services.spotify.nowPlaying())
   handle('notify:publicKey', null, () => services.notify.publicKey())
   handle('notify:get', s.notifyEndpointSchema, (req) => services.notify.get(req.endpoint))
   handle('notify:subscribe', s.notifySubscribeSchema, (req) => services.notify.subscribe(req))

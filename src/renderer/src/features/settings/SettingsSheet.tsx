@@ -58,6 +58,7 @@ import {
 import { GameTimeLog } from '../chores/GameTimeLog'
 import { CountdownsSection } from '../countdowns/CountdownsSection'
 import { TravelSection } from '../travel/TravelSection'
+import { SpotifySection } from '../spotify/SpotifySection'
 import { ArriveOffsetChip } from '../calendar/ArriveOffset'
 import { ClothingSection } from '../weather/Clothing'
 import { PinDialog } from '../../components/PinDialog'
@@ -2070,6 +2071,7 @@ function GeneralTab() {
       <WeatherSection />
       <ClothingSection />
       <ScreensaverSection />
+      <SpotifySection />
       <SleepSection />
       <RoutinesSection />
       <BinsSection />

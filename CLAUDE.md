@@ -1200,6 +1200,24 @@ Add unit tests where sensible.
   = six 544×992 pictures at 14–15 fps + 7 tablet tiles, bar video rings only the ticked) + verify-picker-gp.mjs (2 family
   + 2 calls-only: headings, Parents skips the grandparents, Dad + Grandma ticked rings both) + verify-groupvideo 37/37.
   Not measured: the Surface's CPU with six phones on video.
+- v0.8.226: **Spotify "Now playing" on the screensaver** (user's plan: one account, hidden when not playing, music only),
+  a card bottom-left directly above Meals today (same column wrapper in `ScreensaverBottomCards`, so it lifts over a
+  game timer too): "NOW PLAYING", album picture 64px (♪ tile when none), title + artist truncated, a thin progress bar
+  moved on locally each second (`progressNow`). `ScreensaverNowPlaying` (KioskOverlays) is mounted only while the
+  screensaver is up, so `useNowPlaying` asks `spotify:nowPlaying` every 5 s (`NOW_PLAYING_POLL_MS`) only then.
+  Main `services/spotifyService.ts`: Authorization Code + **PKCE** (Client ID only, no secret) on the FIXED loopback
+  redirect `http://127.0.0.1:43180/callback` (`SPOTIFY_REDIRECT_URI`, shared/spotify.ts — Spotify needs the exact URI
+  registered, and no longer accepts "localhost"), scopes user-read-currently-playing + user-read-playback-state, state
+  checked. Raw settings keys `spotify.clientId`, `spotify.refreshTokenEnc` (safeStorage; Spotify rotates it — saved on
+  every refresh), `spotify.account`, `spotify.show` ('0' = off). GET /v1/me/player/currently-playing: 204 = nothing,
+  401 → new token + one retry, 429 → waits Retry-After, `invalid_grant` → signed out + "connect again". Answers reused
+  4 s; `parseCurrentlyPlaying` returns null unless `is_playing` and type 'track'. Album art is downloaded by main and
+  sent as a data: URL (the renderer CSP stays closed to remote images; one-picture cache). Channels `spotify:status|
+  setClientId|connect|disconnect|setShow|nowPlaying` (preload prefix 'spotify:'; all but status/nowPlaying PIN-gated;
+  not companion channels). Settings → General → 🎵 Spotify — Now playing (under Photo screensaver): show toggle,
+  redirect URI + Copy, Client ID, Connect / Disconnect / Change app, last error. The Spotify app is in development
+  mode, so the account must be added under the app's User Management. Tests tests/unit/spotify.test.ts; check script
+  verify-nowplaying.mjs (9 checks, fake song via a replaced ipcMain handler) in session 150949820209's scratchpad.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

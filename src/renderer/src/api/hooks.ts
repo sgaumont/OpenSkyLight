@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { NOW_PLAYING_POLL_MS } from '@shared/spotify'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ipcInvoke } from './client'
 import type {
@@ -416,6 +417,33 @@ export function useTravelMutations() {
     setApiKey: useInvalidatingMutation((input: { apiKey: string | null }) => ipcInvoke('travel:setApiKey', input), keys),
     test: useInvalidatingMutation((input: { destination: string }) => ipcInvoke('travel:test', input), keys)
   }
+}
+
+/** Spotify "Now playing" settings state (v0.8.226). */
+export function useSpotifyStatus() {
+  return useQuery({ queryKey: ['spotify', 'status'], queryFn: () => ipcInvoke('spotify:status', undefined), refetchInterval: 30_000 })
+}
+
+export function useSpotifyMutations() {
+  const keys = [['spotify']]
+  return {
+    setClientId: useInvalidatingMutation((input: { clientId: string | null }) => ipcInvoke('spotify:setClientId', input), keys),
+    connect: useInvalidatingMutation((_: void) => ipcInvoke('spotify:connect', undefined), keys),
+    disconnect: useInvalidatingMutation((_: void) => ipcInvoke('spotify:disconnect', undefined), keys),
+    setShow: useInvalidatingMutation((input: { show: boolean }) => ipcInvoke('spotify:setShow', input), keys)
+  }
+}
+
+/** The song playing on Spotify, asked every 5 s — only while `enabled` (the screensaver is up). */
+export function useNowPlaying(enabled: boolean) {
+  return useQuery({
+    queryKey: ['spotify', 'nowPlaying'],
+    queryFn: () => ipcInvoke('spotify:nowPlaying', undefined),
+    enabled,
+    refetchInterval: enabled ? NOW_PLAYING_POLL_MS : false,
+    refetchIntervalInBackground: true,
+    staleTime: 0
+  })
 }
 
 /** The one family conversation (tablet and phones), oldest first; re-read every minute as a backstop. */

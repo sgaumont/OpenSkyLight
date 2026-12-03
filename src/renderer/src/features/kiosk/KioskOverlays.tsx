@@ -2,7 +2,8 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { DateTime } from 'luxon'
 import { useQuery } from '@tanstack/react-query'
 import { ipcInvoke } from '../../api/client'
-import { useChecklistsDay, useCountdowns, useGameTimers, useLeaveTimes, useMeals, useSettings, useWeather } from '../../api/hooks'
+import { useChecklistsDay, useCountdowns, useGameTimers, useLeaveTimes, useMeals, useNowPlaying, useSettings, useWeather } from '../../api/hooks'
+import { progressNow, type NowPlayingDto } from '@shared/spotify'
 import { SLOT_META } from '../meals/Meals'
 import { mealsAhead } from '@shared/mealsAhead'
 import { ClothingEmoji } from '../weather/Clothing'
@@ -248,21 +249,72 @@ const STACK_CARD: React.CSSProperties = {
 }
 
 /**
- * The bottom corners, 10px / 24px from the edges: today's meals still to come bottom-left, Next up
- * bottom-right. Both lift clear while a game timer pill sits at the bottom of the screen.
+ * The bottom corners, 10px / 24px from the edges: today's meals still to come bottom-left (with the
+ * Spotify song playing, if any, just above them — v0.8.226), Next up bottom-right. Both corners lift
+ * clear while a game timer pill sits at the bottom of the screen.
  */
 function ScreensaverBottomCards({ now }: { now: DateTime }) {
   const { data: timers = [] } = useGameTimers()
   const bottom = timers.length > 0 ? 'bottom-28' : 'bottom-2.5'
   return (
     <>
-      <div className={`absolute left-6 ${bottom}`}>
+      <div className={`absolute left-6 ${bottom} flex flex-col items-start gap-2.5`}>
+        <ScreensaverNowPlaying />
         <ScreensaverMeals now={now} />
       </div>
       <div className={`absolute right-6 ${bottom}`}>
         <ScreensaverGlance now={now} />
       </div>
     </>
+  )
+}
+
+/**
+ * Spotify "Now playing" (v0.8.226), above Meals today: album picture, song, artist and a thin progress
+ * bar that moves on between the 5-second checks. Music only, and only while it plays — a paused song,
+ * a podcast or nothing at all hides the card (main answers null). Mounted only while the screensaver
+ * is up, so Spotify is never asked otherwise.
+ */
+function ScreensaverNowPlaying() {
+  const { data } = useNowPlaying(true)
+  if (!data) return null
+  // keyed by song, so a new song fades in like the other cards
+  return <NowPlayingCard key={`${data.title} — ${data.artist}`} np={data} />
+}
+
+function NowPlayingCard({ np }: { np: NowPlayingDto }) {
+  const [t, setT] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setT(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [])
+  const pct = np.durationMs > 0 ? (progressNow(np, t) / np.durationMs) * 100 : 0
+  return (
+    <div className={`${GLANCE_CARD} w-[30rem]`} style={STACK_CARD} data-now-playing-card>
+      <div className={SMALL_HEADER}>Now playing</div>
+      <div className="mt-1.5 flex items-center gap-4">
+        {np.art ? (
+          <img src={np.art} alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover shadow-lg" data-now-playing-art />
+        ) : (
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-white/15 text-3xl" aria-hidden>
+            ♪
+          </div>
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-2xl font-bold" data-now-playing-title>
+            {np.title}
+          </div>
+          {np.artist && (
+            <div className="truncate text-xl font-bold text-white/70" data-now-playing-artist>
+              {np.artist}
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-white/25" aria-hidden>
+        <div className="h-full rounded-full bg-white/85" style={{ width: `${pct}%` }} data-now-playing-progress />
+      </div>
+    </div>
   )
 }
 

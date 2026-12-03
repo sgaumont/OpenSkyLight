@@ -1,0 +1,320 @@
+import http from 'node:http'
+import crypto from 'node:crypto'
+import { safeStorage, shell } from 'electron'
+import {
+  SPOTIFY_REDIRECT_PORT,
+  SPOTIFY_REDIRECT_URI,
+  SPOTIFY_SCOPES,
+  parseCurrentlyPlaying,
+  type CurrentlyPlayingJson,
+  type NowPlayingDto,
+  type SpotifyStatus
+} from '@shared/spotify'
+import { AppError } from './errors'
+
+/**
+ * Spotify "Now playing" for the screensaver (v0.8.226). One account, signed in with the
+ * Authorization Code + PKCE flow (Client ID only, no secret) on a fixed loopback redirect that
+ * must also be added to the user's Spotify app. The refresh token is encrypted with the OS key
+ * store and never leaves the main process. Nothing is asked of Spotify unless the screensaver
+ * asks (spotify:nowPlaying), and answers are reused for a few seconds.
+ */
+
+const KEY_CLIENT_ID = 'spotify.clientId'
+const KEY_REFRESH = 'spotify.refreshTokenEnc'
+const KEY_ACCOUNT = 'spotify.account'
+const KEY_SHOW = 'spotify.show' // '0' = hidden; anything else = shown
+const AUTH_URL = 'https://accounts.spotify.com/authorize'
+const TOKEN_URL = 'https://accounts.spotify.com/api/token'
+const API = 'https://api.spotify.com/v1'
+const CONNECT_TIMEOUT_MS = 5 * 60_000
+/** Answers younger than this are reused (two screens asking, a quick re-render). */
+const REUSE_MS = 4_000
+
+type Settings = { getRaw: (key: string) => string | null; setRaw: (key: string, value: string) => void; deleteRaw: (key: string) => void }
+type Fetch = typeof fetch
+
+function encrypt(plain: string): string {
+  const buf = safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(plain) : Buffer.from(`plain:${plain}`, 'utf8')
+  return buf.toString('base64')
+}
+
+function decrypt(b64: string): string {
+  const buf = Buffer.from(b64, 'base64')
+  const s = buf.toString('utf8')
+  return s.startsWith('plain:') ? s.slice(6) : safeStorage.decryptString(buf)
+}
+
+function b64url(buf: Buffer): string {
+  return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+export function createSpotifyService(deps: {
+  settings: Settings
+  fetch?: Fetch
+  now?: () => number
+  openExternal?: (url: string) => Promise<void> | void
+}) {
+  const doFetch: Fetch = deps.fetch ?? fetch
+  const now = deps.now ?? Date.now
+  const openExternal = deps.openExternal ?? ((url: string) => shell.openExternal(url))
+
+  let accessToken: string | null = null
+  let accessExpires = 0
+  let lastError: string | null = null
+  let backoffUntil = 0
+  let cached: { at: number; value: NowPlayingDto | null } | null = null
+  let inFlight: Promise<NowPlayingDto | null> | null = null
+  let art: { url: string; data: string | null } | null = null
+  let connectInFlight = false
+
+  const clientId = (): string | null => deps.settings.getRaw(KEY_CLIENT_ID) || null
+  const refreshToken = (): string | null => {
+    const enc = deps.settings.getRaw(KEY_REFRESH)
+    if (!enc) return null
+    try {
+      return decrypt(enc)
+    } catch {
+      return null
+    }
+  }
+  const forgetSession = (): void => {
+    accessToken = null
+    accessExpires = 0
+    cached = null
+  }
+
+  function status(): SpotifyStatus {
+    return {
+      clientId: clientId(),
+      connected: refreshToken() !== null,
+      account: deps.settings.getRaw(KEY_ACCOUNT) || null,
+      show: deps.settings.getRaw(KEY_SHOW) !== '0',
+      lastError,
+      redirectUri: SPOTIFY_REDIRECT_URI
+    }
+  }
+
+  function setClientId(id: string | null): void {
+    const next = id?.trim() || null
+    if (next !== clientId()) {
+      // tokens belong to the old app: sign out
+      deps.settings.deleteRaw(KEY_REFRESH)
+      deps.settings.deleteRaw(KEY_ACCOUNT)
+      forgetSession()
+    }
+    if (next) deps.settings.setRaw(KEY_CLIENT_ID, next)
+    else deps.settings.deleteRaw(KEY_CLIENT_ID)
+    lastError = null
+  }
+
+  function setShow(show: boolean): void {
+    deps.settings.setRaw(KEY_SHOW, show ? '1' : '0')
+    cached = null
+  }
+
+  function disconnect(): void {
+    deps.settings.deleteRaw(KEY_REFRESH)
+    deps.settings.deleteRaw(KEY_ACCOUNT)
+    forgetSession()
+    lastError = null
+  }
+
+  /** POST to the token endpoint; stores the (possibly rotated) refresh token. */
+  async function tokenRequest(body: Record<string, string>): Promise<string> {
+    const res = await doFetch(TOKEN_URL, {
+      method: 'POST',
+      signal: AbortSignal.timeout(15_000),
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(body).toString()
+    })
+    const json = (await res.json().catch(() => ({}))) as {
+      access_token?: string
+      refresh_token?: string
+      expires_in?: number
+      error?: string
+      error_description?: string
+    }
+    if (!res.ok || !json.access_token) {
+      if (json.error === 'invalid_grant') {
+        // revoked or expired sign-in: the user has to connect again
+        deps.settings.deleteRaw(KEY_REFRESH)
+        forgetSession()
+        throw new AppError('SPOTIFY_SIGNED_OUT', 'Spotify sign-in expired — connect again in Settings')
+      }
+      throw new AppError('SPOTIFY_TOKEN', json.error_description ?? json.error ?? `Spotify sign-in error ${res.status}`)
+    }
+    accessToken = json.access_token
+    accessExpires = now() + Math.max(60, json.expires_in ?? 3600) * 1000 - 60_000
+    if (json.refresh_token) deps.settings.setRaw(KEY_REFRESH, encrypt(json.refresh_token))
+    return accessToken
+  }
+
+  async function token(force = false): Promise<string | null> {
+    if (!force && accessToken && now() < accessExpires) return accessToken
+    const id = clientId()
+    const rt = refreshToken()
+    if (!id || !rt) return null
+    return tokenRequest({ grant_type: 'refresh_token', refresh_token: rt, client_id: id })
+  }
+
+  /** Loopback PKCE sign-in: opens the browser, waits for Spotify to come back. */
+  async function connect(): Promise<{ account: string }> {
+    const id = clientId()
+    if (!id) throw new AppError('NOT_CONFIGURED', 'Enter your Spotify app Client ID first')
+    if (connectInFlight) throw new AppError('BUSY', 'A Spotify sign-in is already in progress')
+    connectInFlight = true
+    try {
+      const verifier = b64url(crypto.randomBytes(48))
+      const challenge = b64url(crypto.createHash('sha256').update(verifier).digest())
+      const state = b64url(crypto.randomBytes(16))
+      const code = await waitForCode(id, challenge, state)
+      await tokenRequest({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: SPOTIFY_REDIRECT_URI,
+        client_id: id,
+        code_verifier: verifier
+      })
+      const me = await doFetch(`${API}/me`, { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(15_000) })
+      const profile = (await me.json().catch(() => ({}))) as { display_name?: string; id?: string }
+      const account = profile.display_name || profile.id || 'Spotify account'
+      deps.settings.setRaw(KEY_ACCOUNT, account)
+      lastError = null
+      cached = null
+      return { account }
+    } finally {
+      connectInFlight = false
+    }
+  }
+
+  function waitForCode(id: string, challenge: string, state: string): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const server = http.createServer((req, res) => {
+        const url = new URL(req.url ?? '/', 'http://127.0.0.1')
+        if (url.pathname !== '/callback') {
+          res.writeHead(404).end()
+          return
+        }
+        const code = url.searchParams.get('code')
+        const error = url.searchParams.get('error')
+        const ok = !!code && url.searchParams.get('state') === state
+        res.writeHead(200, { 'Content-Type': 'text/html' })
+        res.end(
+          `<html><body style="font-family:sans-serif;text-align:center;padding-top:4rem">
+             <h2>${ok ? 'Connected!' : 'Sign-in failed'}</h2>
+             <p>You can close this tab and return to your OpenSkyLight display.</p>
+           </body></html>`
+        )
+        if (ok) {
+          cleanup()
+          resolve(code)
+        } else if (error || code) {
+          cleanup()
+          reject(new AppError('AUTH_DENIED', `Spotify sign-in failed: ${error ?? 'state mismatch'}`))
+        }
+      })
+      const timer = setTimeout(() => {
+        cleanup()
+        reject(new AppError('AUTH_TIMEOUT', 'Spotify sign-in timed out'))
+      }, CONNECT_TIMEOUT_MS)
+      function cleanup(): void {
+        clearTimeout(timer)
+        server.close()
+      }
+      server.on('error', (err: NodeJS.ErrnoException) => {
+        cleanup()
+        reject(
+          err.code === 'EADDRINUSE'
+            ? new AppError('PORT_BUSY', `Port ${SPOTIFY_REDIRECT_PORT} is in use — close whatever uses it and try again`)
+            : err
+        )
+      })
+      server.listen(SPOTIFY_REDIRECT_PORT, '127.0.0.1', () => {
+        const q = new URLSearchParams({
+          client_id: id,
+          response_type: 'code',
+          redirect_uri: SPOTIFY_REDIRECT_URI,
+          code_challenge_method: 'S256',
+          code_challenge: challenge,
+          scope: SPOTIFY_SCOPES.join(' '),
+          state
+        })
+        void openExternal(`${AUTH_URL}?${q.toString()}`)
+      })
+    })
+  }
+
+  async function artData(url: string | null): Promise<string | null> {
+    if (!url) return null
+    if (art?.url === url) return art.data
+    let data: string | null = null
+    try {
+      const res = await doFetch(url, { signal: AbortSignal.timeout(10_000) })
+      if (res.ok) {
+        const type = res.headers.get('content-type') ?? 'image/jpeg'
+        const bytes = Buffer.from(await res.arrayBuffer())
+        if (bytes.length > 0 && bytes.length < 1_000_000 && type.startsWith('image/')) data = `data:${type};base64,${bytes.toString('base64')}`
+      }
+    } catch {
+      data = null
+    }
+    art = { url, data }
+    return data
+  }
+
+  async function ask(retried = false): Promise<NowPlayingDto | null> {
+    const t = await token(retried)
+    if (!t) return null
+    const res = await doFetch(`${API}/me/player/currently-playing`, {
+      headers: { Authorization: `Bearer ${t}` },
+      signal: AbortSignal.timeout(10_000)
+    })
+    if (res.status === 204) return null
+    if (res.status === 401 && !retried) return ask(true)
+    if (res.status === 429) {
+      const wait = Number(res.headers.get('retry-after'))
+      backoffUntil = now() + (Number.isFinite(wait) && wait > 0 ? wait * 1000 : 30_000)
+      throw new AppError('SPOTIFY_BUSY', 'Spotify asked us to slow down')
+    }
+    if (!res.ok) throw new AppError('SPOTIFY_ERROR', `Spotify error ${res.status}`)
+    const track = parseCurrentlyPlaying((await res.json().catch(() => null)) as CurrentlyPlayingJson | null)
+    if (!track) return null
+    return {
+      title: track.title,
+      artist: track.artist,
+      art: await artData(track.artUrl),
+      progressMs: track.progressMs,
+      durationMs: track.durationMs,
+      fetchedAt: now()
+    }
+  }
+
+  /** What's playing now (music only), or null. Never throws: errors land in status().lastError. */
+  async function nowPlaying(): Promise<NowPlayingDto | null> {
+    if (!status().show || !clientId() || !refreshToken()) return null
+    const t = now()
+    if (cached && t - cached.at < REUSE_MS) return cached.value
+    if (t < backoffUntil) return cached?.value ?? null
+    if (inFlight) return inFlight
+    inFlight = ask()
+      .then((value) => {
+        lastError = null
+        cached = { at: now(), value }
+        return value
+      })
+      .catch((e: unknown) => {
+        lastError = e instanceof Error ? e.message : String(e)
+        cached = { at: now(), value: null }
+        return null
+      })
+      .finally(() => {
+        inFlight = null
+      })
+    return inFlight
+  }
+
+  return { status, setClientId, setShow, connect, disconnect, nowPlaying }
+}
+
+export type SpotifyService = ReturnType<typeof createSpotifyService>

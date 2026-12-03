@@ -31,6 +31,7 @@ import { createPhoneBook } from './calls/phoneBook'
 import { createCallQualityLog } from './calls/callQuality'
 import { callsOnlyPhoneId, homeNameFor, type CallPhone, type CallPhoneEntry } from '@shared/calls'
 import { createTravelService } from './services/travelService'
+import { createSpotifyService } from './services/spotifyService'
 import { createNotifyService } from './services/notifyService'
 import { createFcm } from './services/fcmSender'
 import { createPhonePhotos } from './companion/phonePhotos'
@@ -271,6 +272,7 @@ if (!gotLock) {
       birdnet: createBirdNetService(),
       companion,
       travel,
+      spotify: createSpotifyService({ settings }),
       notify,
       bins: createBinService({ db, settings, onChange: () => broadcast('push:dataChanged', { domain: 'bins' }) }),
       calls: {

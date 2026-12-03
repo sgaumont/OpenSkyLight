@@ -23,6 +23,7 @@ const ALLOWED_INVOKE_PREFIXES = [
   'bins:',
   'call:',
   'travel:',
+  'spotify:',
   'screensaver:',
   'backup:',
   'kiosk:',

@@ -1,5 +1,6 @@
 import type { WeatherAlert } from '../weatherAlerts'
 import type { PushPrefs } from '../pushAlerts'
+import type { NowPlayingDto, SpotifyStatus } from '../spotify'
 import type {
   NotifyStatusDto,
   AppSettings,
@@ -169,6 +170,17 @@ export type IpcContract = {
   'travel:status': { req: void; res: TravelStatus }
   /** null removes the key */
   'travel:setApiKey': { req: { apiKey: string | null }; res: void }
+
+  /** Spotify "Now playing" on the screensaver (v0.8.226): one account, music only */
+  'spotify:status': { req: void; res: SpotifyStatus }
+  /** the user's Spotify app Client ID; null removes it (and signs out) */
+  'spotify:setClientId': { req: { clientId: string | null }; res: void }
+  /** opens the browser to sign in; resolves once Spotify comes back */
+  'spotify:connect': { req: void; res: { account: string } }
+  'spotify:disconnect': { req: void; res: void }
+  'spotify:setShow': { req: { show: boolean }; res: void }
+  /** the song playing right now, or null (paused, nothing, a podcast, not set up, or turned off) */
+  'spotify:nowPlaying': { req: void; res: NowPlayingDto | null }
 
   /** phone notifications (Web Push): the kiosk's public key, for the phone to subscribe with */
   'notify:publicKey': { req: void; res: { publicKey: string } }
@@ -369,6 +381,7 @@ export const ALLOWED_CHANNEL_PREFIXES = [
   'bins:',
   'call:',
   'travel:',
+  'spotify:',
   'screensaver:',
   'backup:',
   'kiosk:',

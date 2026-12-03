@@ -450,6 +450,8 @@ export const notifySubscribeFcmSchema = z.object({
   prefs: pushPrefs,
   deviceName: z.string().trim().max(40).nullable().optional()
 })
+export const spotifyClientIdSchema = z.object({ clientId: z.string().trim().regex(/^[0-9a-zA-Z]{16,64}$/).nullable() })
+export const spotifyShowSchema = z.object({ show: z.boolean() })
 export const travelTestSchema = z.object({ destination: z.string().trim().min(3).max(300) })
 
 export const citySearchSchema = z.object({ query: z.string().trim().min(2).max(80) })
