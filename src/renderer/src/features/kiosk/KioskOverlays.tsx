@@ -258,7 +258,7 @@ const STACK_CARD: React.CSSProperties = {
 
 /**
  * The bottom corners, 10px / 24px from the edges: today's meals still to come bottom-left (with the
- * Spotify song playing, if any, just above them — v0.8.226), Next up bottom-right. Both corners lift
+ * Spotify song playing, if any, just below them — v0.8.231; above them before), Next up bottom-right. Both corners lift
  * clear while a game timer pill sits at the bottom of the screen.
  */
 function ScreensaverBottomCards({ now }: { now: DateTime }) {
@@ -267,8 +267,9 @@ function ScreensaverBottomCards({ now }: { now: DateTime }) {
   return (
     <>
       <div className={`absolute left-6 ${bottom} flex flex-col items-start gap-2.5`}>
-        <ScreensaverNowPlaying />
+        {/* v0.8.231: Meals on top, the Spotify card under it (was above, v0.8.226) */}
         <ScreensaverMeals now={now} />
+        <ScreensaverNowPlaying />
       </div>
       <div className={`absolute right-6 ${bottom}`}>
         <ScreensaverGlance now={now} />
