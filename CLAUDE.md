@@ -1265,6 +1265,15 @@ Add unit tests where sensible.
   `spotify:setLyrics` {on} PIN-gated, `SpotifyStatus.lyrics`). Tests spotify.test.ts (29; setup() turns lyrics off unless a
   test asks, since the lookup would take queued fake replies); check script verify-lyrics.mjs (7) in session
   150949820209's scratchpad.
+- v0.8.230: **full-screen lyrics** (mockup option 2, user's ask after 0.8.229): a **Lyrics** pill right of the speaker
+  button on the Now playing card (`data-lyrics-button`, only when the song has synced lyrics; the chip is capped at
+  `max-w-[19rem]` to leave room) opens `LyricsScreen` (KioskOverlays, `data-lyrics-screen`, fixed z-[3] inside the
+  screensaver, dark blurred backdrop): song + artist · speaker top-left, ✕ top-right (`data-lyrics-close`), two sung lines
+  faint (44px), the line being sung 64px white, three to come (44px, white/50) — `screenLines` in shared/lyrics.ts
+  (`data-lyrics-row`=past|now|next; gaps left out, ♪ in a gap); progress + time at the bottom; 250 ms tick. Tap anywhere
+  closes it (pointerdown stopped + `kiosk:controlTap`, so the screensaver stays). Open state in `ScreensaverNowPlaying`:
+  follows the next song if it has lyrics, disappears when one doesn't. The two lines on the card stay (0.8.229). Check
+  script verify-lyrics-screen.mjs (9, CDP touch) in session 150949820209's scratchpad.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

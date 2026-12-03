@@ -11,7 +11,7 @@ import {
   type SpotifyControl,
   type SpotifyDeviceDto
 } from '@shared/spotify'
-import { cardLines } from '@shared/lyrics'
+import { cardLines, screenLines } from '@shared/lyrics'
 import { SLOT_META } from '../meals/Meals'
 import { mealsAhead } from '@shared/mealsAhead'
 import { ClothingEmoji } from '../weather/Clothing'
@@ -300,10 +300,18 @@ function ScreensaverNowPlaying() {
     setPicking(false)
     void ipcInvoke('kiosk:controlTap', undefined)
   }, [])
+  // v0.8.230: full-screen lyrics, from the Lyrics button on the card
+  const [lyricsOpen, setLyricsOpen] = useState(false)
+  const closeLyrics = useCallback((): void => {
+    setLyricsOpen(false)
+    void ipcInvoke('kiosk:controlTap', undefined)
+  }, [])
   const open = picking && !!data?.controls
   if (!data) return null
+  const showLyrics = lyricsOpen && !!data.lyrics?.length
   return (
     <>
+      {showLyrics && <LyricsScreen np={data} onClose={closeLyrics} />}
       {open && (
         // anywhere else on the screensaver: closes the list, doesn't close the screensaver
         <button
@@ -334,6 +342,11 @@ function ScreensaverNowPlaying() {
             setError(null)
             setPicking((v) => !v)
           }}
+          onLyrics={() => {
+            void ipcInvoke('kiosk:controlTap', undefined)
+            setPicking(false)
+            setLyricsOpen(true)
+          }}
         />
       </div>
     </>
@@ -345,13 +358,15 @@ function NowPlayingCard({
   error,
   setError,
   picking,
-  onChip
+  onChip,
+  onLyrics
 }: {
   np: NowPlayingDto
   error: string | null
   setError: (e: string | null) => void
   picking: boolean
   onChip: () => void
+  onLyrics: () => void
 }) {
   const queryClient = useQueryClient()
   const [t, setT] = useState(() => Date.now())
@@ -434,9 +449,10 @@ function NowPlayingCard({
       <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-white/25" aria-hidden>
         <div className="h-full rounded-full bg-white/85" style={{ width: `${pct}%` }} data-now-playing-progress />
       </div>
-      {(np.controls || np.durationMs > 0) && (
+      {(np.controls || np.durationMs > 0 || hasLyrics) && (
         <div className="mt-2.5 flex items-center justify-between gap-3">
-          {np.controls ? (
+          <div className="flex min-w-0 items-center gap-2.5">
+          {np.controls && (
             // v0.8.228: where it's playing; tap = the "Play on" list above the card
             <button
               type="button"
@@ -448,7 +464,7 @@ function NowPlayingCard({
                 e.stopPropagation()
                 onChip()
               }}
-              className="flex h-11 max-w-[70%] min-w-0 cursor-auto items-center gap-2.5 rounded-full bg-white/14 pr-4 pl-3.5 text-lg font-bold text-white active:bg-white/30"
+              className="flex h-11 max-w-[19rem] min-w-0 cursor-auto items-center gap-2.5 rounded-full bg-white/14 pr-4 pl-3.5 text-lg font-bold text-white active:bg-white/30"
             >
               <SpeakerIcon kind={np.device?.kind ?? 'speaker'} className="h-6 w-6 shrink-0" />
               <span className="truncate" data-speaker-chip-name>
@@ -467,9 +483,24 @@ function NowPlayingCard({
                 <path d="M6 15l6-6 6 6" />
               </svg>
             </button>
-          ) : (
-            <span />
           )}
+          {hasLyrics && (
+            // v0.8.230: big lyrics over the whole screensaver
+            <button
+              type="button"
+              data-lyrics-button
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation()
+                onLyrics()
+              }}
+              className="flex h-11 shrink-0 cursor-auto items-center gap-2 rounded-full bg-white/14 pr-4 pl-3.5 text-lg font-bold text-white active:bg-white/30"
+            >
+              <LyricsIcon className="h-5 w-5" />
+              Lyrics
+            </button>
+          )}
+          </div>
           {np.durationMs > 0 && (
             <span className="shrink-0 text-lg font-bold text-white/70 tabular-nums" data-now-playing-time>
               {formatTrackTime(at)} / {formatTrackTime(np.durationMs)}
@@ -682,6 +713,96 @@ const PlayingBars = () => (
     ))}
   </span>
 )
+
+const LyricsIcon = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+    <path d="M4 6h16" />
+    <path d="M4 11h12" />
+    <path d="M4 16h9" />
+    <circle cx="18" cy="17" r="2.5" />
+    <path d="M20.5 17V9.5" />
+  </svg>
+)
+
+/**
+ * v0.8.230: full-screen lyrics over the screensaver (mockup option 2): two sung lines faint, the line being sung big,
+ * three to come. Tap anywhere (or ✕) to go back to the photos; that tap doesn't close the screensaver. It follows the
+ * next song if that one has lyrics too, and goes away when there are none.
+ */
+function LyricsScreen({ np, onClose }: { np: NowPlayingDto; onClose: () => void }) {
+  const [t, setT] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setT(Date.now()), 250)
+    return () => clearInterval(id)
+  }, [])
+  const at = progressNow(np, t)
+  const rows = screenLines(np.lyrics ?? [], at)
+  const pct = np.durationMs > 0 ? (at / np.durationMs) * 100 : 0
+  return (
+    <div
+      role="dialog"
+      aria-label={`Lyrics: ${np.title}`}
+      className="fixed inset-0 z-[3] cursor-auto bg-[rgba(10,12,16,0.78)] text-white backdrop-blur-xl select-none"
+      style={{ animation: 'fade-in 0.3s ease both' }}
+      data-lyrics-screen
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation()
+        onClose()
+      }}
+    >
+      <div className="absolute top-7 left-9 flex items-center gap-4">
+        {np.art ? (
+          <img src={np.art} alt="" className="h-[72px] w-[72px] rounded-xl object-cover shadow-lg" />
+        ) : (
+          <div className="flex h-[72px] w-[72px] items-center justify-center rounded-xl bg-white/15 text-4xl" aria-hidden>
+            ♪
+          </div>
+        )}
+        <div className="min-w-0">
+          <div className="truncate text-[28px] font-extrabold" data-lyrics-screen-title>
+            {np.title}
+          </div>
+          <div className="truncate text-[22px] font-bold text-white/70">
+            {[np.artist, np.device?.name].filter(Boolean).join(' · ')}
+          </div>
+        </div>
+      </div>
+      <button
+        type="button"
+        aria-label="Close the lyrics"
+        className="absolute top-7 right-9 flex h-16 w-16 cursor-auto items-center justify-center rounded-full bg-white/16 active:bg-white/30"
+        data-lyrics-close
+      >
+        <svg viewBox="0 0 24 24" className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" aria-hidden>
+          <path d="M6 6l12 12" />
+          <path d="M18 6 6 18" />
+        </svg>
+      </button>
+      <div className="absolute top-[170px] right-[120px] bottom-[120px] left-[120px] flex flex-col justify-center gap-[22px]" aria-live="polite">
+        {rows.map((r) => (
+          <div
+            key={r.key}
+            data-lyrics-row={r.role}
+            className={`line-clamp-2 leading-[1.15] font-extrabold transition-all duration-300 ${
+              r.role === 'now' ? 'text-[64px] text-white' : r.role === 'past' ? 'text-[44px] text-white/30' : 'text-[44px] text-white/50'
+            }`}
+          >
+            {r.text}
+          </div>
+        ))}
+      </div>
+      <div className="absolute right-[120px] bottom-12 left-[120px] flex items-center gap-[18px]">
+        <div className="h-[5px] flex-1 overflow-hidden rounded-full bg-white/22">
+          <div className="h-full bg-white/85" style={{ width: `${pct}%` }} />
+        </div>
+        <span className="text-xl font-bold text-white/70 tabular-nums">
+          {formatTrackTime(at)} / {formatTrackTime(np.durationMs)}
+        </span>
+      </div>
+    </div>
+  )
+}
 
 /** Line icons for the speaker chip and the list. */
 function SpeakerIcon({ kind, className }: { kind: SpeakerKind; className?: string }) {

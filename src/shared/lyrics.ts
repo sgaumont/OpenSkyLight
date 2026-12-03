@@ -69,6 +69,34 @@ export function cardLines(lines: LyricLine[], progressMs: number): { now: string
   return { now: now || '♪', next }
 }
 
+/** One row of the full-screen lyrics (v0.8.230): sung, being sung, or to come; `key` = its place in the song. */
+export interface LyricRow {
+  key: number
+  text: string
+  role: 'past' | 'now' | 'next'
+}
+
+/**
+ * The full-screen view: up to `before` sung lines, the line being sung (♪ in a gap or before the singing starts)
+ * and up to `after` lines to come. Gaps are left out of the sung / to-come lines.
+ */
+export function screenLines(lines: LyricLine[], progressMs: number, before = 2, after = 3): LyricRow[] {
+  const i = lineAt(lines, progressMs)
+  const rows: LyricRow[] = []
+  for (let k = i - 1; k >= 0 && rows.length < before; k--) {
+    if (lines[k].text) rows.unshift({ key: k, text: lines[k].text, role: 'past' })
+  }
+  rows.push({ key: i, text: i >= 0 && lines[i].text ? lines[i].text : '♪', role: 'now' })
+  let n = 0
+  for (let k = i + 1; k < lines.length && n < after; k++) {
+    if (lines[k].text) {
+      rows.push({ key: k, text: lines[k].text, role: 'next' })
+      n++
+    }
+  }
+  return rows
+}
+
 /** One LRCLIB record (the bits we read). */
 export interface LrclibRecord {
   trackName?: string

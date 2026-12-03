@@ -17,7 +17,7 @@ import {
 } from '../../src/shared/spotify'
 import { screensaverShouldShow } from '../../src/shared/screensaverHold'
 import { spotifyClientIdSchema } from '../../src/shared/ipc/schemas'
-import { cardLines, lineAt, parseLrc, pickRecord } from '../../src/shared/lyrics'
+import { cardLines, lineAt, parseLrc, pickRecord, screenLines } from '../../src/shared/lyrics'
 
 const TRACK: CurrentlyPlayingJson = {
   is_playing: true,
@@ -360,6 +360,15 @@ describe('lyrics (v0.8.229)', () => {
     expect(cardLines(lines, 5000)).toEqual({ now: 'Second line', next: 'Chorus' }) // skips the gap
     expect(cardLines(lines, 9000)).toEqual({ now: '♪', next: 'Chorus' })
     expect(cardLines(lines, 30_000)).toEqual({ now: 'Chorus', next: '' })
+  })
+
+  it('full screen (v0.8.230): two sung lines, the one being sung, three to come; gaps left out', () => {
+    const lines = parseLrc('[00:01]a\n[00:02]b\n[00:03]\n[00:04]c\n[00:05]d\n[00:06]e\n[00:07]f\n[00:08]g')
+    const pick = (ms: number) => screenLines(lines, ms).map((r) => `${r.role}:${r.text}`)
+    expect(pick(500)).toEqual(['now:♪', 'next:a', 'next:b', 'next:c'])
+    expect(pick(3500)).toEqual(['past:a', 'past:b', 'now:♪', 'next:c', 'next:d', 'next:e'])
+    expect(pick(5000)).toEqual(['past:b', 'past:c', 'now:d', 'next:e', 'next:f', 'next:g'])
+    expect(pick(9000)).toEqual(['past:e', 'past:f', 'now:g'])
   })
 
   it('search results: closest length with synced lyrics, within 3 s', () => {
