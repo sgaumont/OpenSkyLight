@@ -42,14 +42,21 @@ const sessionId = (): string => Math.random().toString(36).slice(2, 10) + Date.n
  * sink and, through `send`, to the other end), `stop()` when it ends (the final report, up to the
  * last sample, goes out the same way before the channel closes).
  */
-export function watchQuality(pc: RTCPeerConnection, video: boolean, send: (msg: string) => void): { start(): void; stop(): void } {
+export function watchQuality(
+  pc: RTCPeerConnection,
+  video: boolean,
+  send: (msg: string) => void,
+  /** why our camera didn't open in a video call (v0.8.236), null when it did */
+  camError: string | null = null
+): { start(): void; stop(): void } {
   const meter = new QualityMeter(sessionId(), video)
   let timer: ReturnType<typeof setInterval> | null = null
   let samples = 0
   let stopped = false
   let device: PhoneAudio | null = null
   const share = (report: CallQuality): void => {
-    const q: CallQuality = device ? { ...report, device } : report
+    let q: CallQuality = device ? { ...report, device } : report
+    if (camError) q = { ...q, camError }
     qualitySink?.(q, 'here')
     try {
       send(JSON.stringify({ q }))

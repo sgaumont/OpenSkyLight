@@ -196,6 +196,8 @@ export interface CallQualityReport {
   glitches: CallQualityGlitch[]
   /** the Android app only (v0.8.218): how Android runs the call's sound, read a few seconds in */
   device?: PhoneAudio
+  /** a video call whose camera didn't open (v0.8.236): the error + how many cameras the system lists */
+  camError?: string
 }
 
 /**

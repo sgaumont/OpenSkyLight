@@ -1307,6 +1307,14 @@ Add unit tests where sensible.
   the song" (`SpotifyStatus.recentChanges`, last 5, only when the previous song was seen < 15 s before;
   `data-spotify-timings`). Tests spotify.test.ts (33); check script verify-songchange.mjs (5, real time: B shown ~0 s
   after A ends) in session 150949820209's scratchpad.
+- v0.8.236: **tablet mic static + tablet camera diagnostics** (user 2026-12-04: static back on the phone, the tablet's
+  front camera "not working", kids may have changed settings). Reports of the 14:01 call: phone received cleanly (1 lost),
+  tablet mic avg 0.22 = the 0.8.220 crackle again; tablet 1:1 videoOut 0 fps 0×0 = its camera never opened (capture()
+  fell back to sound only, silently). Fixes: main `app.commandLine.appendSwitch('disable-features',
+  'WebRtcAllowInputVolumeAdjustment')` (Chromium no longer raises the Windows mic slider; the in-call digital gain
+  stays), and callPeer `describeCamError` → report `camError?` ("NotReadableError: … (cameras listed: N)"; zod ≤200;
+  logged on final reports). Read it at `/api/call-quality` after a video call: NotReadableError with cameras listed =
+  Windows Privacy → Camera off or another app holds it; NotFoundError / 0 = camera disabled in Device Manager.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

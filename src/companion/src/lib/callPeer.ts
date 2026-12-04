@@ -75,23 +75,41 @@ const videoConstraints = (facing: Facing, exact = false): MediaTrackConstraints 
   frameRate: { ideal: 24, max: 30 }
 })
 
+/**
+ * Why the camera didn't open (v0.8.236), for the call-quality report: the error and how many cameras the
+ * system lists. On Windows, NotReadableError with cameras listed = blocked (Privacy → Camera) or in use by
+ * another app; NotFoundError / 0 cameras = the camera is turned off in Device Manager or missing.
+ */
+async function describeCamError(e: unknown): Promise<string> {
+  const what = e instanceof Error ? `${e.name}: ${e.message}` : String(e)
+  let count = '?'
+  try {
+    count = String((await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput').length)
+  } catch {
+    // keep '?'
+  }
+  return `${what} (cameras listed: ${count})`.slice(0, 200)
+}
+
 /** The microphone, and the camera for a video call (a call still starts without a camera). */
-async function capture(video: boolean): Promise<{ mic: MediaStream; cam: MediaStreamTrack | null }> {
+async function capture(video: boolean): Promise<{ mic: MediaStream; cam: MediaStreamTrack | null; camError: string | null }> {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new NoMicrophoneError('Calls need the Family Skyview app (or the secure https address in a browser)')
   }
+  let camError: string | null = null
   if (video) {
     try {
       const both = await navigator.mediaDevices.getUserMedia({ audio: AUDIO, video: videoConstraints('user') })
       const cam = both.getVideoTracks()[0] ?? null
       if (cam) both.removeTrack(cam)
-      return { mic: both, cam }
-    } catch {
+      return { mic: both, cam, camError: cam ? null : 'no video track' }
+    } catch (e) {
       // no camera (or it's busy / not allowed): the call goes on with sound, and still shows theirs
+      camError = await describeCamError(e)
     }
   }
   try {
-    return { mic: await navigator.mediaDevices.getUserMedia({ audio: AUDIO, video: false }), cam: null }
+    return { mic: await navigator.mediaDevices.getUserMedia({ audio: AUDIO, video: false }), cam: null, camError }
   } catch {
     throw new NoMicrophoneError("The microphone isn't available: allow it for this app and try again")
   }
@@ -114,7 +132,7 @@ function iceGathered(pc: RTCPeerConnection): Promise<void> {
 }
 
 async function open(opts: PeerOptions, role: 'offer' | 'answer'): Promise<{ pc: RTCPeerConnection; peer: CallPeer }> {
-  const { mic, cam: firstCam } = await capture(opts.video)
+  const { mic, cam: firstCam, camError } = await capture(opts.video)
   const pc = new RTCPeerConnection({ iceServers: [] })
   // one local stream (sound + picture), so the other side gets them together
   const local = new MediaStream(mic.getAudioTracks())
@@ -180,9 +198,14 @@ async function open(opts: PeerOptions, role: 'offer' | 'answer'): Promise<{ pc: 
   // every call (v0.8.217: voice too, for the quality reports); an older peer only reads `cam`
   if (role === 'offer') useChannel(pc.createDataChannel('ctl'))
   pc.ondatachannel = (e) => useChannel(e.channel)
-  const quality = watchQuality(pc, opts.video, (msg) => {
-    if (ctl?.readyState === 'open') ctl.send(msg)
-  })
+  const quality = watchQuality(
+    pc,
+    opts.video,
+    (msg) => {
+      if (ctl?.readyState === 'open') ctl.send(msg)
+    },
+    camError
+  )
 
   if (cam && navigator.mediaDevices.enumerateDevices) {
     void navigator.mediaDevices

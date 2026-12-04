@@ -140,6 +140,15 @@ describe('call quality meter (v0.8.217)', () => {
     expect(callQualitySchema.safeParse({ ...report, glitches: Array(61).fill(report.glitches[0]) }).success).toBe(false)
   })
 
+  it("why the camera didn't open rides along, bounded (v0.8.236)", () => {
+    const m = new QualityMeter('abcd1234', true)
+    m.add(snapshot({ packets: 0 }), 0)
+    const camError = 'NotReadableError: Could not start video source (cameras listed: 2)'
+    const parsed = callQualitySchema.safeParse({ ...m.report(true), side: 'tablet' as const, camError })
+    expect(parsed.success && parsed.data.camError).toBe(camError)
+    expect(callQualitySchema.safeParse({ ...m.report(true), camError: 'x'.repeat(201) }).success).toBe(false)
+  })
+
   it("the phone app's sound setup rides along, bounded (v0.8.218)", () => {
     const m = new QualityMeter('abcd1234', true)
     m.add(snapshot({ packets: 0 }), 0)

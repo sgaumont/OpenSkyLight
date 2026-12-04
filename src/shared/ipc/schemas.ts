@@ -407,7 +407,8 @@ export const callQualitySchema = z.object({
       mics: z.array(z.object({ source: z.string().max(40), effects: z.array(z.string().max(60)).max(8), silenced: z.boolean() })).max(4),
       players: z.array(z.string().max(40)).max(12)
     })
-    .optional()
+    .optional(),
+  camError: z.string().max(200).optional()
 })
 export const binTakenOutSchema = z.object({ date: isoDate, personId: id.nullable() })
 export const binUrlSchema = z.object({ url: z.string().trim().max(2000).nullable() })

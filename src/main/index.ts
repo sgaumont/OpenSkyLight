@@ -62,6 +62,11 @@ if (process.env.OSL_USER_DATA) {
 // --tablet previews the Surface kiosk on a dev PC: 150% scaling, so its 1440×960 window is 2160×1440 pixels
 if (process.argv.includes('--tablet')) app.commandLine.appendSwitch('force-device-scale-factor', '1.5')
 
+// Calls (v0.8.236): Chromium's gain control may turn the Windows microphone volume up on its own. On the
+// Surface that clips its mic, so the phone hears static (the 0.8.220 crackle, back after the level was reset).
+// The digital gain control inside the call still runs; only the Windows slider is left alone.
+app.commandLine.appendSwitch('disable-features', 'WebRtcAllowInputVolumeAdjustment')
+
 /** Startup must never fail silently on a kiosk: log to userData/startup-error.log and say so on screen. */
 let started = false
 function reportFatal(where: string, err: unknown): void {
