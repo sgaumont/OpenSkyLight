@@ -10,6 +10,7 @@ import { Dialog } from '../../components/ui'
 import type { CallController, CallState } from '../../../../companion/src/lib/callStore'
 import type { PeerMedia } from '../../../../companion/src/lib/callPeer'
 import { setCallQualitySink } from '../../../../companion/src/lib/callStats'
+import { micIsNoisy } from '@shared/callQuality'
 import { VideoView } from '../../../../companion/src/components/VideoView'
 import { createRoom, type RoomLegView, type RoomState } from './room'
 
@@ -21,9 +22,35 @@ export const tabletRoom = createRoom()
 
 // call quality (v0.8.217): this end's report and the phone's (sent over the call) go to main, which
 // keeps the last few for GET /api/call-quality
+// v0.8.237: the tablet's own report (every 10 s) also says whether its mic is sending constant noise
+const micNoise = createStore<{ noisy: boolean; dismissed: boolean }>(() => ({ noisy: false, dismissed: false }))
 setCallQualitySink((q, from) => {
   ipcInvoke('call:quality', { ...q, side: from === 'here' ? 'tablet' : 'phone' }).catch(() => undefined)
+  if (from === 'here' && !q.final) micNoise.setState({ noisy: micIsNoisy(q) })
 })
+
+/**
+ * The tablet's mic is sending constant noise (v0.8.237): the phone hears static that turning its
+ * volume down doesn't fix. Says where the fix is; goes away once the mic quiets down, or for the rest of
+ * the call when tapped.
+ */
+function MicNoiseWarning() {
+  const show = useStore(micNoise, (s) => s.noisy && !s.dismissed)
+  if (!show) return null
+  return (
+    <button
+      type="button"
+      className="fixed top-4 left-1/2 z-[96] max-w-[90vw] -translate-x-1/2 rounded-2xl bg-[#ffcc66] px-6 py-3 text-center text-xl font-bold text-black shadow-float"
+      role="alert"
+      data-mic-noise
+      onClick={() => micNoise.setState({ dismissed: true })}
+    >
+      The tablet's microphone is picking up a lot of noise.
+      <span className="block text-base font-semibold">Turn its level down: Windows Settings → Sound → Input → Input volume.</span>
+      <span className="block text-sm font-medium opacity-70">Tap to hide</span>
+    </button>
+  )
+}
 
 const useRoom = <T,>(pick: (s: RoomState) => T): T => useStore(tabletRoom.store, pick)
 
@@ -87,6 +114,10 @@ export function CallOverlay() {
     const t = setTimeout(() => tabletRoom.clearEnded(), 5_000)
     return () => clearTimeout(t)
   }, [ended])
+  // the next call starts without the last one's warning
+  useEffect(() => {
+    if (legs.length === 0) micNoise.setState({ noisy: false, dismissed: false })
+  }, [legs.length])
 
   if (legs.length === 0) {
     return ended ? (
@@ -101,9 +132,19 @@ export function CallOverlay() {
   }
   if (legs.length === 1) {
     const ctl = tabletRoom.controllerFor(legs[0].phone.id)
-    return ctl ? <SingleCall key={legs[0].phone.id} ctl={ctl} /> : null
+    return ctl ? (
+      <>
+        <SingleCall key={legs[0].phone.id} ctl={ctl} />
+        <MicNoiseWarning />
+      </>
+    ) : null
   }
-  return video ? <GroupVideoCall /> : <GroupCall />
+  return (
+    <>
+      {video ? <GroupVideoCall /> : <GroupCall />}
+      <MicNoiseWarning />
+    </>
+  )
 }
 
 /** A call with one phone: the same screens as before group calls. */

@@ -386,7 +386,7 @@ export const callQualitySchema = z.object({
     levelAvg: qn,
     durationS: qn
   }),
-  mic: z.object({ level: qn, levelAvg: qn }),
+  mic: z.object({ level: qn, levelAvg: qn, floor: qn.optional() }),
   audioOut: z.object({ packets: qn, bytesPerPacket: qn }),
   videoIn: z.object({ kbps: qn, fps: qn, freezes: qn, framesDropped: qn }).nullable(),
   videoOut: z.object({ kbps: qn, fps: qn, width: qn, height: qn, cpuLimitedS: qn, bandwidthLimitedS: qn }).nullable(),

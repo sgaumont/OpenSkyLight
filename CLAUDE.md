@@ -1315,6 +1315,18 @@ Add unit tests where sensible.
   stays), and callPeer `describeCamError` → report `camError?` ("NotReadableError: … (cameras listed: N)"; zod ≤200;
   logged on final reports). Read it at `/api/call-quality` after a video call: NotReadableError with cameras listed =
   Windows Privacy → Camera off or another app holds it; NotFoundError / 0 = camera disabled in Device Manager.
+- v0.8.237: **the tablet warns when its mic sends constant noise** (the static came back twice: kids turning the Surface's
+  mic level up; the user fixed it by lowering the Windows input level). `QualityMeter` keeps each 2 s window's mic RMS
+  (media-source energy delta / duration delta) for the last `MIC_FLOOR_WINDOWS` = 15 (30 s); report `mic.floor?` = the
+  quietest of them (absent until 30 s in; zod optional, so older phone apps still pass). `micIsNoisy` = floor ≥
+  `MIC_NOISE_FLOOR` 0.05 (a conversation always has a quiet 2 s while the other side talks: ≈0.0005–0.005 there; the
+  Surface's static ran 0.2–0.3 all call). Tablet (Calls.tsx): its own non-final reports (every 10 s) set a `micNoise`
+  store → `MicNoiseWarning`, an amber tap-to-hide banner top-centre over any call screen (`data-mic-noise`, z-[96]):
+  "The tablet's microphone is picking up a lot of noise. Turn its level down: Windows Settings → Sound → Input → Input
+  volume." Hidden for the rest of that call when tapped; reset when the last leg ends. Final-report log line adds
+  `mic=<avg> floor=<floor>`. Check script verify-micnoise.mjs (fake mic from a WAV: white noise → shown, tap hides,
+  call stays; talk 5 s / listen 4 s → not shown) in session 432724675626's scratchpad. Note: Chromium's noise
+  suppressor pulls steady white noise down to ≈0.07 within a minute, so a synthetic test needs the low threshold.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

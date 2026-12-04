@@ -183,8 +183,12 @@ export interface CallQualityReport {
     /** seconds of their sound received (totalSamplesDuration) */
     durationS: number
   }
-  /** our own microphone after processing (RMS, 0–1): near 0 all call = the other side hears almost nothing */
-  mic: { level: number; levelAvg: number }
+  /**
+   * our own microphone after processing (RMS, 0–1): near 0 all call = the other side hears almost nothing.
+   * `floor` (v0.8.237): the quietest 2 s of the last 30 s; staying high = constant noise, not talking
+   * (absent until 30 s in, and from apps older than 0.8.237)
+   */
+  mic: { level: number; levelAvg: number; floor?: number }
   /** what we send: bytes per audio packet roughly double with redundancy on (≈85 vs ≈45) */
   audioOut: { packets: number; bytesPerPacket: number }
   videoIn: { kbps: number; fps: number; freezes: number; framesDropped: number } | null

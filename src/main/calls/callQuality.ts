@@ -27,6 +27,7 @@ export function createCallQualityLog(keep = CALL_QUALITY_KEEP) {
         console.log(
           `[calls] quality ${r.side} ${r.video ? 'video' : 'voice'} ${r.seconds}s codec=${r.codec || '?'} lost=${a.lost}/${a.packets} ` +
             `concealed=${a.concealedMs}ms playout=${a.playoutMs}ms glitches=${r.glitchCount} rtt=${r.rttMs.avg}ms` +
+            ` mic=${r.mic.levelAvg}${r.mic.floor !== undefined ? ` floor=${r.mic.floor}` : ''}` +
             (r.device ? ` | ${deviceLine(r.device)}` : '') +
             (r.camError ? ` | camera: ${r.camError}` : '')
         )

@@ -21,6 +21,18 @@ const GLITCH_CONCEALED_MS = 40
 const GLITCH_PLAYOUT_MS = 20
 const MAX_GLITCHES = 60
 
+/**
+ * Mic noise (v0.8.237): the mic's "floor" is its quietest 2 s window of the last MIC_FLOOR_WINDOWS
+ * (30 s). A conversation has pauses here while the other side talks, so a floor this loud means the mic sends constant noise (static, or a loud
+ * TV / music next to it): the Surface's mic level turned way up gave static at RMS 0.2–0.3 all call; a quiet
+ * moment on a good mic is ≈0.001–0.005. (Steady white noise is pulled down to ≈0.07 by Chromium's noise
+ * suppressor within a minute; the Surface's static wasn't.)
+ */
+export const MIC_FLOOR_WINDOWS = 15
+export const MIC_NOISE_FLOOR = 0.05
+/** the mic's floor says it's sending static */
+export const micIsNoisy = (q: Pick<CallQuality, 'mic'>): boolean => (q.mic.floor ?? 0) >= MIC_NOISE_FLOOR
+
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
 const r1 = (v: number): number => Math.round(v * 10) / 10
 const r4 = (v: number): number => Math.round(v * 10_000) / 10_000
@@ -48,6 +60,9 @@ export class QualityMeter {
   private now: Counters = { packets: 0, lost: 0, concealed: 0, stretched: 0, playout: 0, energy: 0, duration: 0 }
   private level = 0
   private mic = { level: 0, energy: 0, duration: 0 }
+  private prevMic: { energy: number; duration: number } | null = null
+  /** the mic's level in each 2 s window, the last MIC_FLOOR_WINDOWS */
+  private micWindows: number[] = []
   private rate = 48_000
   private concealEvents = 0
   private playoutEvents = 0
@@ -183,6 +198,13 @@ export class QualityMeter {
       }
     }
     this.prev = { ...this.now }
+
+    // the mic's level in this window (only once it has run a while: a muted or missing mic adds no time)
+    if (this.prevMic && this.mic.duration - this.prevMic.duration >= 0.5) {
+      this.micWindows.push(rms(this.mic.energy - this.prevMic.energy, this.mic.duration - this.prevMic.duration))
+      if (this.micWindows.length > MIC_FLOOR_WINDOWS) this.micWindows.shift()
+    }
+    this.prevMic = { energy: this.mic.energy, duration: this.mic.duration }
   }
 
   report(final: boolean, at = new Date()): CallQuality {
@@ -213,7 +235,11 @@ export class QualityMeter {
         levelAvg: rms(this.now.energy, this.now.duration),
         durationS: Math.round(this.now.duration)
       },
-      mic: { level: r4(this.mic.level), levelAvg: rms(this.mic.energy, this.mic.duration) },
+      mic: {
+        level: r4(this.mic.level),
+        levelAvg: rms(this.mic.energy, this.mic.duration),
+        ...(this.micWindows.length >= MIC_FLOOR_WINDOWS ? { floor: Math.min(...this.micWindows) } : {})
+      },
       audioOut: {
         packets: this.audioOut.packets,
         bytesPerPacket: this.audioOut.packets > 0 ? Math.round(this.audioOut.bytes / this.audioOut.packets) : 0

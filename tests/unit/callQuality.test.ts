@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { QualityMeter } from '../../src/shared/callQuality'
+import { MIC_FLOOR_WINDOWS, MIC_NOISE_FLOOR, micIsNoisy, QualityMeter } from '../../src/shared/callQuality'
 import { createCallQualityLog, deviceLine } from '../../src/main/calls/callQuality'
 import { callQualitySchema } from '../../src/shared/ipc/schemas'
 import type { CallQualityReport, PhoneAudio } from '../../src/shared/calls'
@@ -17,6 +17,8 @@ function snapshot(o: {
   bytesOut?: number
   cpu?: number
   codec?: string
+  /** our mic's totalAudioEnergy so far (default: RMS 0.01 the whole time) */
+  micEnergy?: number
 }) {
   return [
     { id: 'T1', type: 'transport', selectedCandidatePairId: 'CP1' },
@@ -48,7 +50,7 @@ function snapshot(o: {
     },
     { id: 'OA', type: 'outbound-rtp', kind: 'audio', packetsSent: o.packets, bytesSent: o.packets * 84 },
     { id: 'MP', type: 'media-playout', kind: 'audio', synthesizedSamplesDuration: o.playout ?? 0, synthesizedSamplesEvents: o.playout ? 1 : 0 },
-    { id: 'MS', type: 'media-source', kind: 'audio', echoReturnLoss: 12.34, echoReturnLossEnhancement: 20.06, audioLevel: 0.002, totalAudioEnergy: 0.0001 * (o.packets / 50), totalSamplesDuration: o.packets / 50 },
+    { id: 'MS', type: 'media-source', kind: 'audio', echoReturnLoss: 12.34, echoReturnLossEnhancement: 20.06, audioLevel: 0.002, totalAudioEnergy: o.micEnergy ?? 0.0001 * (o.packets / 50), totalSamplesDuration: o.packets / 50 },
     { id: 'IV', type: 'inbound-rtp', kind: 'video', bytesReceived: o.bytesIn ?? 0, framesPerSecond: 24, freezeCount: 0, framesDropped: 1 },
     {
       id: 'OV',
@@ -147,6 +149,39 @@ describe('call quality meter (v0.8.217)', () => {
     const parsed = callQualitySchema.safeParse({ ...m.report(true), side: 'tablet' as const, camError })
     expect(parsed.success && parsed.data.camError).toBe(camError)
     expect(callQualitySchema.safeParse({ ...m.report(true), camError: 'x'.repeat(201) }).success).toBe(false)
+  })
+
+  it('the mic floor is the quietest 2 s of the last 30 s; static all along is noisy, talking with pauses is not (v0.8.237)', () => {
+    /** a call whose mic is at these RMS levels, one per 2 s window */
+    const run = (levels: number[]) => {
+      const m = new QualityMeter('abcd1234', true)
+      let energy = 0
+      m.add(snapshot({ packets: 0, micEnergy: 0 }), 0)
+      levels.forEach((l, i) => {
+        energy += l * l * 2
+        m.add(snapshot({ packets: (i + 1) * 100, micEnergy: energy }), (i + 1) * 2_000)
+      })
+      return m.report(false)
+    }
+    const fill = (n: number, ...levels: number[]) => Array.from({ length: n }, (_, i) => levels[i % levels.length])
+    // not before 30 s
+    expect(run(fill(MIC_FLOOR_WINDOWS - 1, 0.3)).mic.floor).toBeUndefined()
+    // the Surface at full mic level: static the whole call
+    const statik = run(fill(MIC_FLOOR_WINDOWS + 1, 0.3, 0.25, 0.21, 0.28))
+    expect(statik.mic.floor).toBeCloseTo(0.21, 3)
+    expect(micIsNoisy(statik)).toBe(true)
+    // someone talking loudly, quiet for a moment while the other side talks
+    const talk = run([...fill(MIC_FLOOR_WINDOWS, 0.15, 0.2, 0.12), 0.01, 0.2])
+    expect(talk.mic.floor).toBeCloseTo(0.01, 3)
+    expect(micIsNoisy(talk)).toBe(false)
+    // the static went away (mic level turned down): the oldest windows roll off
+    const fixed = run([...fill(MIC_FLOOR_WINDOWS, 0.3), 0.01, 0.01])
+    expect(micIsNoisy(fixed)).toBe(false)
+    // just under the line isn't noisy; an older app's report (no floor) never is
+    expect(micIsNoisy({ mic: { level: 0, levelAvg: 0, floor: MIC_NOISE_FLOOR - 0.001 } })).toBe(false)
+    expect(micIsNoisy({ mic: { level: 0.5, levelAvg: 0.5 } })).toBe(false)
+    // and it passes the IPC schema
+    expect(callQualitySchema.safeParse({ ...statik, side: 'tablet' }).success).toBe(true)
   })
 
   it("the phone app's sound setup rides along, bounded (v0.8.218)", () => {
