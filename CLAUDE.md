@@ -1336,6 +1336,20 @@ Add unit tests where sensible.
   `setAutoGain(false)` at load, so the TABLET opens its mic with `autoGainControl: false` (echo cancellation + noise
   suppression stay); phones keep AGC. The tablet's level now comes from the Windows input slider alone (≈25–50).
   verify-micnoise.mjs checks the constraint asked AND applied (getSettings) on both ends.
+- v0.8.239: **diagnostic call recording** (the crackle stayed for the first ~20 s of calls with AGC off; 15:19 call had a
+  clean network — 0 ms concealed at the phone — so it's in the sound). Off unless a file named `record-next-call` (any
+  extension) is in the folder the portable exe runs from (= the deploy share `\\<tablet>\dist`; userData when not
+  portable). main `calls/callRecording.ts`: `take()` deletes the flag (can't delete → don't record) → {seconds: 45};
+  `save()` writes `call-recordings/call-<ISO>.wav` + `.json`, keeps the newest 5. IPC `call:recordTake` / `call:recordSave`
+  {wav: Uint8Array ≤20 MB, meta} (tablet only). Renderer `features/calls/callRecorder.ts`: room.ts calls
+  `maybeRecordCall(media.mic)` when a leg's mic appears (NEW `PeerMedia.mic` = our mic track, voice calls too — `local`
+  is only set with a camera) and `markRecording` on every leg view change. Records 2 channels at 48 kHz via a
+  ScriptProcessor (16384-frame blocks; CSP has no blob: for an AudioWorklet): L = the sent mic track (EC + NS), R = a
+  second getUserMedia with all processing off (raw). JSON notes: marks (connected …), `gaps` (clock jumps > 50 ms = audio
+  the recorder missed; 128-frame clock steps wobble 3–8 ms), `clockS` vs `seconds`, both tracks' getSettings().
+  Read: copy from `\\<tablet>\dist\call-recordings`, scratchpad analyze-wav.mjs = per-second rms / clicks (2nd
+  difference ≫ local median) / clipped / zero runs per channel. Check script verify-record.mjs (10: no flag → nothing;
+  flag → one 45 s 2-ch WAV, both channels with sound, notes; next call → nothing) in session 432724675626's scratchpad.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

@@ -33,6 +33,7 @@ import type { SpotifyService } from '../services/spotifyService'
 import type { NotifyService } from '../services/notifyService'
 import type { BinService } from '../services/binService'
 import type { CallPhoneEntry, CallQualityReport, CallSignal, CallsOnlyPhoneDto } from '@shared/calls'
+import type { CallRecording } from '../calls/callRecording'
 
 export interface Services {
   settings: SettingsService
@@ -67,6 +68,8 @@ export interface Services {
     phones: () => CallPhoneEntry[]
     send: (to: string, signal: CallSignal) => void
     quality: (r: CallQualityReport) => void
+    /** v0.8.239: diagnostic call recordings (main/calls/callRecording.ts) */
+    recording: CallRecording
     /** v0.8.224: the grandparents' calls-only phones */
     callsOnlyPhones: () => CallsOnlyPhoneDto[]
     removeCallsOnly: (id: string) => void
@@ -402,6 +405,8 @@ export function buildChannelTable(services: Services): ChannelTable {
   handle('call:phones', null, () => services.calls.phones())
   handle('call:send', s.callSendSchema, (req) => services.calls.send(req.to, req.signal))
   handle('call:quality', s.callQualitySchema, (req) => services.calls.quality(req))
+  handle('call:recordTake', null, () => services.calls.recording.take())
+  handle('call:recordSave', s.callRecordingSchema, (req) => services.calls.recording.save(req.wav, req.meta))
   handle('bins:status', null, () => services.bins.status())
   handle('bins:takenOut', s.binTakenOutSchema, (req) => services.bins.takenOut(req.date, req.personId))
   handle('bins:setUrl', s.binUrlSchema, (req) => services.bins.setUrl(req.url))

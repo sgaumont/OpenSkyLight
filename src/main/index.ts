@@ -29,6 +29,7 @@ import { createBinService } from './services/binService'
 import { createCallHub } from './calls/callHub'
 import { createPhoneBook } from './calls/phoneBook'
 import { createCallQualityLog } from './calls/callQuality'
+import { createCallRecording } from './calls/callRecording'
 import { callsOnlyPhoneId, homeNameFor, type CallPhone, type CallPhoneEntry } from '@shared/calls'
 import { createTravelService } from './services/travelService'
 import { createSpotifyService } from './services/spotifyService'
@@ -284,6 +285,10 @@ if (!gotLock) {
         phones: callPhones,
         send: (to, signal) => callHub.fromKiosk(to, signal),
         quality: callQuality.add,
+        // v0.8.239: diagnostic recordings beside the portable exe (the deploy share), else in userData
+        recording: createCallRecording(
+          process.env.PORTABLE_EXECUTABLE_FILE ? dirname(process.env.PORTABLE_EXECUTABLE_FILE) : app.getPath('userData')
+        ),
         // v0.8.224: the grandparents' calls-only phones (tablet Settings)
         callsOnlyPhones: () =>
           companion.callsPairings().map((p) => {

@@ -23,6 +23,8 @@ export type Facing = 'user' | 'environment'
 export interface PeerMedia {
   /** our own camera (null: a voice call, or the camera couldn't start) */
   local: MediaStream | null
+  /** our microphone's track, voice calls too (v0.8.239: the tablet's diagnostic recording) */
+  mic: MediaStreamTrack | null
   /** the other side's sound (+ picture on a video call) */
   remote: MediaStream
   /** the other side's camera is on */
@@ -172,7 +174,7 @@ async function open(opts: PeerOptions, role: 'offer' | 'answer'): Promise<{ pc: 
   let cameraOn = !!cam
   let remoteCamera = opts.video
   let canFlip = false
-  const emit = (): void => opts.onMedia({ local: cam ? local : null, remote, remoteCamera, cameraOn, facing, canFlip })
+  const emit = (): void => opts.onMedia({ local: cam ? local : null, mic: mic.getAudioTracks()[0] ?? null, remote, remoteCamera, cameraOn, facing, canFlip })
 
   pc.ontrack = (e) => {
     if (!remote.getTracks().includes(e.track)) remote.addTrack(e.track)

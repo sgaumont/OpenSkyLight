@@ -7,6 +7,7 @@ import { startCallRing, stopCallRing } from '../../lib/alarm'
 import { createCallStore, type CallController, type CallState, type CallView } from '../../../../companion/src/lib/callStore'
 import { createCompositor, type CompositeScene, type Compositor } from './compositor'
 import { micConstraints } from '../../../../companion/src/lib/callPeer'
+import { markRecording, maybeRecordCall } from './callRecorder'
 
 /**
  * The tablet's call (v0.8.221): a room of up to MAX_ROOM_PHONES legs, one per phone, each an
@@ -334,6 +335,9 @@ export function createRoom() {
     // a leg that joins while our camera is off starts with it off too (v0.8.223)
     const rs = store.getState()
     if (rs.video && s.view.kind !== 'idle' && s.media?.local && s.media.cameraOn !== rs.camera) leg.ctl.toggleCamera()
+    // v0.8.239: a diagnostic recording of this call's mic, when one was asked for (callRecorder.ts)
+    if (s.media?.mic && s.media.mic !== prev.media?.mic) maybeRecordCall(s.media.mic, rs.video)
+    if (s.view.kind !== prev.view.kind) markRecording(`${leg.phone.name}: ${s.view.kind}`)
     if (s.view !== prev.view || s.media !== prev.media) {
       remix()
       recompose()

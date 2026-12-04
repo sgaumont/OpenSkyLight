@@ -229,3 +229,23 @@ export interface PhoneAudio {
   /** what's playing on the phone right now, as usages (VOICE_COMMUNICATION, MEDIA…) */
   players: string[]
 }
+
+/** a diagnostic call recording's notes (v0.8.239, main/calls/callRecording.ts) */
+export interface CallRecordingMeta {
+  startedAt: string
+  sampleRate: number
+  /** seconds of audio in the WAV */
+  seconds: number
+  /** what each WAV channel holds: [0] = what the tablet sends, [1] = the raw mic (or "none") */
+  channels: string[]
+  /** moments the recorder itself missed audio (main thread late): a click there may be the recorder's */
+  gaps: { atS: number; jumpMs: number }[]
+  /** the audio clock's seconds over the recording; more than `seconds` = audio the recorder lost */
+  clockS: number
+  video: boolean
+  /** call events, seconds into the recording ("connected: Mom's phone") */
+  marks: { atS: number; what: string }[]
+  /** getSettings() of the sent and the raw mic tracks, as JSON text */
+  sentSettings: string
+  rawSettings: string
+}

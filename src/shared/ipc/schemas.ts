@@ -410,6 +410,23 @@ export const callQualitySchema = z.object({
     .optional(),
   camError: z.string().max(200).optional()
 })
+
+/** v0.8.239: a diagnostic call recording from the tablet (WAV ≤ 20 MB) */
+export const callRecordingSchema = z.object({
+  wav: z.instanceof(Uint8Array).refine((b) => b.byteLength > 44 && b.byteLength <= 20_000_000, 'bad WAV size'),
+  meta: z.object({
+    startedAt: z.string().max(40),
+    sampleRate: qn,
+    seconds: qn,
+    channels: z.array(z.string().max(60)).max(4),
+    gaps: z.array(z.object({ atS: qn, jumpMs: z.number().finite() })).max(500),
+    clockS: qn,
+    video: z.boolean(),
+    marks: z.array(z.object({ atS: qn, what: z.string().max(120) })).max(50),
+    sentSettings: z.string().max(2000),
+    rawSettings: z.string().max(2000)
+  })
+})
 export const binTakenOutSchema = z.object({ date: isoDate, personId: id.nullable() })
 export const binUrlSchema = z.object({ url: z.string().trim().max(2000).nullable() })
 export const countdownSchema = z.object({

@@ -47,7 +47,7 @@ import type {
   StarBalanceDto,
   BinStatusDto
 } from '../types'
-import type { CallPhoneEntry, CallQualityReport, CallSignal, CallsOnlyPhoneDto } from '../calls'
+import type { CallPhoneEntry, CallQualityReport, CallRecordingMeta, CallSignal, CallsOnlyPhoneDto } from '../calls'
 
 /**
  * The single source of truth for renderer <-> main communication.
@@ -156,6 +156,9 @@ export type IpcContract = {
   'call:send': { req: { to: string; signal: CallSignal }; res: void }
   /** v0.8.217: a call-quality report (the tablet's own or the phone's), kept for GET /api/call-quality */
   'call:quality': { req: CallQualityReport; res: void }
+  /** v0.8.239: record this call's mic? (takes the `record-next-call` flag file; null = no) */
+  'call:recordTake': { req: void; res: { seconds: number } | null }
+  'call:recordSave': { req: { wav: Uint8Array; meta: CallRecordingMeta }; res: { file: string } }
   'bins:status': { req: void; res: BinStatusDto }
   'bins:takenOut': { req: { date: string; personId: string | null }; res: BinStatusDto }
   'bins:setUrl': { req: { url: string | null }; res: BinStatusDto }
