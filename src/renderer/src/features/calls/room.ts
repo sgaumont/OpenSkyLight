@@ -6,6 +6,7 @@ import { startCallRing, stopCallRing } from '../../lib/alarm'
 // one leg per phone is the same call logic the phone app uses (one copy, in the companion's lib)
 import { createCallStore, type CallController, type CallState, type CallView } from '../../../../companion/src/lib/callStore'
 import { createCompositor, type CompositeScene, type Compositor } from './compositor'
+import { micConstraints } from '../../../../companion/src/lib/callPeer'
 
 /**
  * The tablet's call (v0.8.221): a room of up to MAX_ROOM_PHONES legs, one per phone, each an
@@ -53,7 +54,6 @@ interface Leg {
   unsub: () => void
 }
 
-const AUDIO: MediaTrackConstraints = { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
 /** RMS above this (after the browser's own processing) counts as talking… */
 const TALKING_RMS = 0.03
 /** …and keeps counting for this long after it drops (no flicker between words) */
@@ -69,7 +69,7 @@ function createMixer() {
   let closed = false
   let mic: MediaStream | null = null
   void navigator.mediaDevices
-    .getUserMedia({ audio: AUDIO, video: false })
+    .getUserMedia({ audio: micConstraints(), video: false })
     .then((s) => {
       if (closed) return s.getTracks().forEach((t) => t.stop())
       mic = s

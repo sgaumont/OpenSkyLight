@@ -8,7 +8,7 @@ import { ipcInvoke } from '../../api/client'
 import { Dialog } from '../../components/ui'
 // the call logic and media are shared with the phone app (one copy, in the companion's lib)
 import type { CallController, CallState } from '../../../../companion/src/lib/callStore'
-import type { PeerMedia } from '../../../../companion/src/lib/callPeer'
+import { setAutoGain, type PeerMedia } from '../../../../companion/src/lib/callPeer'
 import { setCallQualitySink } from '../../../../companion/src/lib/callStats'
 import { micIsNoisy } from '@shared/callQuality'
 import { VideoView } from '../../../../companion/src/components/VideoView'
@@ -22,6 +22,9 @@ export const tabletRoom = createRoom()
 
 // call quality (v0.8.217): this end's report and the phone's (sent over the call) go to main, which
 // keeps the last few for GET /api/call-quality
+// v0.8.238: no automatic gain on the tablet's mic (its level is set in Windows); see callPeer.ts setAutoGain
+setAutoGain(false)
+
 // v0.8.237: the tablet's own report (every 10 s) also says whether its mic is sending constant noise
 const micNoise = createStore<{ noisy: boolean; dismissed: boolean }>(() => ({ noisy: false, dismissed: false }))
 setCallQualitySink((q, from) => {

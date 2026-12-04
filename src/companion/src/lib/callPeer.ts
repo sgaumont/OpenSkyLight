@@ -67,7 +67,17 @@ export interface PeerOptions {
 
 export class NoMicrophoneError extends Error {}
 
-const AUDIO: MediaTrackConstraints = { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+/**
+ * Chromium's automatic gain (v0.8.238: the tablet turns it off). It starts a call with a big boost and takes
+ * ~15 s to settle, and the Surface's voice distorted (crackle on the phone) until it had. The tablet's level
+ * is set in Windows instead; the phone keeps it.
+ */
+let autoGain = true
+export function setAutoGain(on: boolean): void {
+  autoGain = on
+}
+/** the microphone's constraints for a call (also the tablet's group-call mixer) */
+export const micConstraints = (): MediaTrackConstraints => ({ echoCancellation: true, noiseSuppression: true, autoGainControl: autoGain })
 const videoConstraints = (facing: Facing, exact = false): MediaTrackConstraints => ({
   facingMode: exact ? { exact: facing } : facing,
   width: { ideal: 1280 },
@@ -99,7 +109,7 @@ async function capture(video: boolean): Promise<{ mic: MediaStream; cam: MediaSt
   let camError: string | null = null
   if (video) {
     try {
-      const both = await navigator.mediaDevices.getUserMedia({ audio: AUDIO, video: videoConstraints('user') })
+      const both = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(), video: videoConstraints('user') })
       const cam = both.getVideoTracks()[0] ?? null
       if (cam) both.removeTrack(cam)
       return { mic: both, cam, camError: cam ? null : 'no video track' }
@@ -109,7 +119,7 @@ async function capture(video: boolean): Promise<{ mic: MediaStream; cam: MediaSt
     }
   }
   try {
-    return { mic: await navigator.mediaDevices.getUserMedia({ audio: AUDIO, video: false }), cam: null, camError }
+    return { mic: await navigator.mediaDevices.getUserMedia({ audio: micConstraints(), video: false }), cam: null, camError }
   } catch {
     throw new NoMicrophoneError("The microphone isn't available: allow it for this app and try again")
   }

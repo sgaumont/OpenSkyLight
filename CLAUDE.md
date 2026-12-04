@@ -1327,6 +1327,15 @@ Add unit tests where sensible.
   `mic=<avg> floor=<floor>`. Check script verify-micnoise.mjs (fake mic from a WAV: white noise → shown, tap hides,
   call stays; talk 5 s / listen 4 s → not shown) in session 432724675626's scratchpad. Note: Chromium's noise
   suppressor pulls steady white noise down to ≈0.07 within a minute, so a synthetic test needs the low threshold.
+- v0.8.238: **no automatic gain on the tablet's mic.** Troubleshooting 2026-12-04 found the Surface's crackle in plain
+  Windows recordings (Voice Recorder; Audacity MME/DirectSound) but not via Audacity WASAPI: a sample-rate conversion. The
+  user set Recording → Microphone Array → Advanced → Default Format to 48000 Hz, which cleared it in Audacity; calls then
+  crackled only for the first ~15 s: the phone received the tablet at 0.27–0.35 RMS at first, 0.03–0.16 after (Chromium's
+  AGC starting with a big boost and settling), plus ~0.3 s concealed both ways in the first 4 s while Wi-Fi woke (RTT
+  488 ms). callPeer.ts `setAutoGain(on)` + `micConstraints()` (also used by room.ts's group-call mixer); Calls.tsx calls
+  `setAutoGain(false)` at load, so the TABLET opens its mic with `autoGainControl: false` (echo cancellation + noise
+  suppression stay); phones keep AGC. The tablet's level now comes from the Windows input slider alone (≈25–50).
+  verify-micnoise.mjs checks the constraint asked AND applied (getSettings) on both ends.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",
