@@ -1350,6 +1350,17 @@ Add unit tests where sensible.
   Read: copy from `\\<tablet>\dist\call-recordings`, scratchpad analyze-wav.mjs = per-second rms / clicks (2nd
   difference ≫ local median) / clipped / zero runs per channel. Check script verify-record.mjs (10: no flag → nothing;
   flag → one 45 s 2-ch WAV, both channels with sound, notes; next call → nothing) in session 432724675626's scratchpad.
+- v0.8.240: **the tablet keeps its microphone switched on** (user's choice; Windows shows the mic in use all the time).
+  The v0.8.239 recording (call 15:51) showed the cause of the "first ~20 s crackle": the RAW mic carries a 10–20 Hz swing
+  (DC-ish, inaudible) from the moment it opens, big enough to clip at −0.51 (2–4 k clipped samples a second), fading out
+  and gone at ~19–20 s — the Surface's mic settling after switch-on (also the 0.8.220 "Windows input meter starts maxed
+  and sinks"). Chromium high-passes the swing away but can't restore the voice chopped by the clipping → crackle bursts
+  that change with the swing. Not the app, Wi-Fi or phone. NEW renderer `features/calls/micWarmer.ts` `keepMicWarm()`
+  (Calls.tsx, at load): one getUserMedia with all processing off, never connected to anything; re-opened 5 s after
+  Windows ends it (sleep / unplug), 60 s after a refusal, and when `devicechange` shows the default mic is another device
+  (groupId). `<html data-mic-warm="on|off">`. Each call still opens its own processed capture — on an already-running
+  endpoint. verify-record.mjs checks it's on from start-up and after calls. Confirm on the Surface with a recorded call
+  (record-next-call): raw channel should have no −0.51 clipping in the first 20 s.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

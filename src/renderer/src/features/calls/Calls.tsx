@@ -11,6 +11,7 @@ import type { CallController, CallState } from '../../../../companion/src/lib/ca
 import { setAutoGain, type PeerMedia } from '../../../../companion/src/lib/callPeer'
 import { setCallQualitySink } from '../../../../companion/src/lib/callStats'
 import { micIsNoisy } from '@shared/callQuality'
+import { keepMicWarm } from './micWarmer'
 import { VideoView } from '../../../../companion/src/components/VideoView'
 import { createRoom, type RoomLegView, type RoomState } from './room'
 
@@ -24,6 +25,8 @@ export const tabletRoom = createRoom()
 // keeps the last few for GET /api/call-quality
 // v0.8.238: no automatic gain on the tablet's mic (its level is set in Windows); see callPeer.ts setAutoGain
 setAutoGain(false)
+// v0.8.240: the mic stays switched on, so calls never catch the Surface's 20 s switch-on swing (micWarmer.ts)
+keepMicWarm()
 
 // v0.8.237: the tablet's own report (every 10 s) also says whether its mic is sending constant noise
 const micNoise = createStore<{ noisy: boolean; dismissed: boolean }>(() => ({ noisy: false, dismissed: false }))
