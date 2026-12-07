@@ -30,6 +30,7 @@ import { NoteOverlay } from './features/notes/NoteOverlay'
 import { LeaveOverlay } from './features/travel/LeaveOverlay'
 import { ApprovalOverlay } from './features/chores/ApprovalOverlay'
 import { GameTimers } from './features/chores/GameTimers'
+import { GoalWatcher } from './features/shop/GoalWatcher'
 import { OskTray } from './components/Osk'
 
 export default function App() {
@@ -111,6 +112,8 @@ export default function App() {
       <KioskOverlays />
       {/* kids' game time counting down, and time's up */}
       <GameTimers />
+      {/* a kid has saved up for their Shop goal: a toast + chime, once (OPE-26) */}
+      <GoalWatcher />
       {/* finished Video Games sets waiting for a parent: over everything but notes and the sleep screen */}
       <ApprovalOverlay />
       {/* above the screensaver, under the sleep screen */}

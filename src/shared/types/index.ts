@@ -453,6 +453,17 @@ export interface RewardDto {
   currency: Currency
 }
 
+/**
+ * The coin reward a kid is saving up for (OPE-26): one per kid, set by the kid in the Shop. Only
+ * shows progress; their coins stay spendable. Gone when a parent OKs that reward for them.
+ */
+export interface SavingGoalDto {
+  personId: string
+  rewardId: string
+  /** when it was picked: a goal picked again counts as new (its "saved up" alert can come again) */
+  setAt: string
+}
+
 /** A kid asking to buy something in the Shop; nothing is spent until a parent grants it. */
 export interface RedemptionDto {
   id: string

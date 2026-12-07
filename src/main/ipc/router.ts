@@ -204,7 +204,9 @@ const MUTATION_DOMAINS: Partial<Record<IpcChannel, MutationDomain>> = {
   'rewards:delete': 'chores',
   'rewards:redeem': 'chores',
   'rewards:grant': 'chores',
-  'rewards:deny': 'chores'
+  'rewards:deny': 'chores',
+  'rewards:setGoal': 'chores',
+  'rewards:clearGoal': 'chores'
 }
 
 const broadcastListeners = new Set<(channel: string, payload: unknown) => void>()
@@ -388,6 +390,10 @@ export function buildChannelTable(services: Services): ChannelTable {
   handle('rewards:redemptions', null, () => services.rewards.pendingRedemptions())
   handle('rewards:grant', s.grantSchema, (req) => services.rewards.grant(req.redemptionId))
   handle('rewards:deny', s.grantSchema, (req) => services.rewards.deny(req.redemptionId))
+  // saving up (OPE-26): kids pick their own goal on the tablet, so not PIN-gated
+  handle('rewards:goals', null, () => services.rewards.goals())
+  handle('rewards:setGoal', s.goalSetSchema, (req) => services.rewards.setGoal(req.personId, req.rewardId))
+  handle('rewards:clearGoal', s.goalClearSchema, (req) => services.rewards.clearGoal(req.personId))
 
   handle('lists:getAll', null, () => services.lists.getAll())
   handle('lists:create', s.listCreateSchema, (req) => services.lists.create(req))

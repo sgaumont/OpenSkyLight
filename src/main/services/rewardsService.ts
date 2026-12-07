@@ -1,10 +1,10 @@
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
 import { DateTime } from 'luxon'
 import type { AppDb } from '../db/client'
-import { choreCompletions, chores, people, rewardRedemptions, rewards, settings, starLedger, videoGameRounds } from '../db/schema'
+import { choreCompletions, chores, people, rewardGoals, rewardRedemptions, rewards, settings, starLedger, videoGameRounds } from '../db/schema'
 import { uuidv7 } from '@shared/uuid'
 import { isoUtc } from '@shared/dates'
-import { VIDEO_GAME_REWARD_ID, type Currency, type GameTimeLogEntry, type GameTimerDto, type RedemptionDto, type RewardDto, type RewardKind } from '@shared/types'
+import { VIDEO_GAME_REWARD_ID, type Currency, type GameTimeLogEntry, type GameTimerDto, type RedemptionDto, type RewardDto, type RewardKind, type SavingGoalDto } from '@shared/types'
 import { SETUP_MINUTES, gameMinutes, minutesLabel, refundPoints } from '@shared/gameTime'
 import type { ChoresService } from './choresService'
 import { invalid, notFound } from './errors'
@@ -300,6 +300,8 @@ export function createRewardsService(db: AppDb, choresService: ChoresService) {
         }
       }
       db.update(rewardRedemptions).set({ status: 'granted', charged: true, decidedAt: now }).where(eq(rewardRedemptions.id, row.id)).run()
+      // they got what they were saving up for: the goal is done
+      db.delete(rewardGoals).where(and(eq(rewardGoals.personId, row.personId), eq(rewardGoals.rewardId, reward.id))).run()
     })
   }
 
@@ -323,6 +325,59 @@ export function createRewardsService(db: AppDb, choresService: ChoresService) {
           .run()
       }
       db.update(rewardRedemptions).set({ status: 'denied', decidedAt: now }).where(eq(rewardRedemptions.id, row.id)).run()
+    })
+  }
+
+  /**
+   * What each kid is saving up for (OPE-26). Only goals that still make sense: the reward is in
+   * the Shop, costs coins at a fixed price, and the kid is still in the family.
+   */
+  function goals(): SavingGoalDto[] {
+    return db
+      .select({ goal: rewardGoals })
+      .from(rewardGoals)
+      .innerJoin(rewards, eq(rewards.id, rewardGoals.rewardId))
+      .innerJoin(people, eq(people.id, rewardGoals.personId))
+      .where(
+        and(
+          isNull(rewards.deletedAt),
+          eq(rewards.active, true),
+          eq(rewards.kind, 'static'),
+          eq(rewards.currency, 'coins'),
+          isNull(people.deletedAt)
+        )
+      )
+      .all()
+      .map(({ goal }) => ({ personId: goal.personId, rewardId: goal.rewardId, setAt: goal.setAt }))
+  }
+
+  /** A kid picks a coin reward to save up for; it replaces the one they had. */
+  function setGoal(personId: string, rewardId: string): SavingGoalDto {
+    const [person] = db.select().from(people).where(and(eq(people.id, personId), isNull(people.deletedAt))).all()
+    if (!person) throw notFound('Person')
+    const [reward] = db.select().from(rewards).where(and(eq(rewards.id, rewardId), isNull(rewards.deletedAt), eq(rewards.active, true))).all()
+    if (!reward) throw notFound('Reward')
+    if (reward.kind !== 'static' || reward.currency !== 'coins') throw invalid('Only coin rewards can be saved up for')
+    const setAt = isoUtc(DateTime.utc())
+    db.insert(rewardGoals)
+      .values({ personId, rewardId, setAt })
+      .onConflictDoUpdate({ target: rewardGoals.personId, set: { rewardId, setAt } })
+      .run()
+    return { personId, rewardId, setAt }
+  }
+
+  /** A kid stops saving up (nothing else changes). */
+  function clearGoal(personId: string): void {
+    db.delete(rewardGoals).where(eq(rewardGoals.personId, personId)).run()
+  }
+
+  /** Goals a kid now has enough coins for: the parents' "saved up" alert. */
+  function goalsReached(): { personId: string; rewardId: string; rewardTitle: string; cost: number; setAt: string }[] {
+    const byId = new Map(list().map((r) => [r.id, r]))
+    return goals().flatMap((g) => {
+      const reward = byId.get(g.rewardId)
+      if (!reward || choresService.balanceOf(g.personId, 'coins') < reward.costStars) return []
+      return [{ personId: g.personId, rewardId: g.rewardId, rewardTitle: reward.title, cost: reward.costStars, setAt: g.setAt }]
     })
   }
 
@@ -463,7 +518,7 @@ export function createRewardsService(db: AppDb, choresService: ChoresService) {
     return 'Chore'
   }
 
-  return { list, create, update, remove, redeem, pendingRedemptions, grant, deny, held, adjust, useTime, log, timers, stopTimer, adjustTimer }
+  return { list, create, update, remove, redeem, pendingRedemptions, grant, deny, held, adjust, useTime, log, timers, stopTimer, adjustTimer, goals, setGoal, clearGoal, goalsReached }
 }
 
 export type RewardsService = ReturnType<typeof createRewardsService>

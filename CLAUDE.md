@@ -1361,6 +1361,23 @@ Add unit tests where sensible.
   (groupId). `<html data-mic-warm="on|off">`. Each call still opens its own processed capture — on an already-running
   endpoint. verify-record.mjs checks it's on from start-up and after calls. Confirm on the Surface with a recorded call
   (record-next-call): raw channel should have no −0.51 clipping in the first 20 s.
+- v0.8.241: **saving up for a coin reward** (OPE-26; user's rules: kids set it themselves, coins only — stars stay for
+  screen time, nothing locked away). DB v19 `reward_goals` (person_id PK, reward_id, set_at; next migration v20): one goal
+  per kid. rewardsService `goals()` (only rewards still in the Shop, static + coins, kid not deleted — a reward switched
+  to stars or deleted just drops out), `setGoal` (replaces; refuses star/timer rewards), `clearGoal`, `goalsReached()`;
+  `grant()` deletes the goal when a parent OKs that reward (a "No" keeps it). Coins are NOT held: other buys still work
+  and the bar drops. Channels `rewards:goals|setGoal|clearGoal` (companion too, for OPE-27's phone card; not PIN-gated;
+  'chores' domain; renderer query key `goals`). Shop (ShopView.tsx): every kid column is a fixed `w-24` so a `GoalBar`
+  (`data-goal-bar`, kid-colour fill, "🎯 14 / 40" / "🎉 Saved up!") under one badge doesn't shift it; BuyDialog when short
+  on a coin reward: OK + "🎯 Save up for this" (`data-save-up`, flex-[2] nowrap; "Saving up for X now" above it when
+  they have another goal); on the goal: big bar, "N coins more to go!", Stop saving / OK; enough coins: "🎉 You saved up
+  for it!" over the usual Ask a parent. `GoalWatcher` (features/shop, mounted in App.tsx): toast "🎉 Emma saved up for
+  Lego set! Ask a parent in the Shop." + `goalReachedChime` (MAX_RINGS, quiet while sleeping) once per goal; goals
+  already reached at start-up are taken as known. Parents' push: `goals` in PushState → "🎯 Emma saved up for Lego set"
+  under approvals, Android channel shop, opens Chores, key `goal:<kid>:<reward>:<setAt>` (once per goal; picking it again
+  is new). Shared `src/shared/savingGoal.ts` (`goalProgress`, `goalKey`). Tests savingGoals.test.ts (10); routines
+  v18 test pinned to `runMigrations(sqlite, 18)`. Check script verify-savegoal.cjs (14, 1440×960) in session
+  555818109740's scratchpad.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

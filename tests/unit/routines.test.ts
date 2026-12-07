@@ -86,7 +86,7 @@ describe('database v18', () => {
     sqlite
       .prepare("INSERT INTO chore_checklists (id, title, assignees, created_at) VALUES ('c1', 'Screen time', '[]', '2026-01-01T00:00:00Z')")
       .run()
-    runMigrations(sqlite)
+    runMigrations(sqlite, 18)
     expect(sqlite.prepare('SELECT slot, coins, due_time FROM chore_checklists').get()).toEqual({ slot: null, coins: 0, due_time: null })
     expect(sqlite.pragma('user_version', { simple: true })).toBe(18)
   })

@@ -71,6 +71,10 @@ export const COMPANION_CHANNELS: ReadonlySet<IpcChannel> = new Set<IpcChannel>([
   'rewards:redemptions',
   'rewards:grant',
   'rewards:deny',
+  // saving up for a coin reward (OPE-26)
+  'rewards:goals',
+  'rewards:setGoal',
+  'rewards:clearGoal',
   'events:getOccurrences',
   'people:list',
   'notify:publicKey',

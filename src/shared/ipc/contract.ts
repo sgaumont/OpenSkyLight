@@ -41,6 +41,7 @@ import type {
   PersonDto,
   PersonUpdateInput,
   RedemptionDto,
+  SavingGoalDto,
   RewardDto,
   RewardKind,
   Currency,
@@ -251,6 +252,10 @@ export type IpcContract = {
   'rewards:redemptions': { req: void; res: RedemptionDto[] }
   'rewards:grant': { req: { redemptionId: string }; res: void }
   'rewards:deny': { req: { redemptionId: string }; res: void }
+  /** saving up for a coin reward (OPE-26): one goal per kid */
+  'rewards:goals': { req: void; res: SavingGoalDto[] }
+  'rewards:setGoal': { req: { personId: string; rewardId: string }; res: SavingGoalDto }
+  'rewards:clearGoal': { req: { personId: string }; res: void }
 
   'camera:list': { req: void; res: { id: string; name: string }[] }
   'camera:add': { req: { name: string; url: string }; res: { id: string; name: string } }

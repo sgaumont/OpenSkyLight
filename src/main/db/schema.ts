@@ -225,6 +225,17 @@ export const rewardRedemptions = sqliteTable('reward_redemptions', {
   currency: text('currency', { enum: ['stars', 'coins'] }).notNull().default('stars')
 })
 
+/** The coin reward each kid is saving up for (v19): one per kid, nothing set aside. */
+export const rewardGoals = sqliteTable('reward_goals', {
+  personId: text('person_id')
+    .primaryKey()
+    .references(() => people.id),
+  rewardId: text('reward_id')
+    .notNull()
+    .references(() => rewards.id),
+  setAt: text('set_at').notNull()
+})
+
 export const lists = sqliteTable('lists', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),

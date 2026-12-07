@@ -389,6 +389,15 @@ const MIGRATIONS: string[] = [
   ALTER TABLE chore_checklists ADD COLUMN coins INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE chore_checklists ADD COLUMN due_time TEXT;
   ALTER TABLE chores ADD COLUMN timer_minutes INTEGER;
+  `,
+  // v19: saving up (OPE-26). Each kid can pick one coin reward in the Shop to save up for; the
+  // Shop shows how close they are. Nothing is set aside: the coins stay spendable.
+  `
+  CREATE TABLE reward_goals (
+    person_id TEXT PRIMARY KEY REFERENCES people(id),
+    reward_id TEXT NOT NULL REFERENCES rewards(id),
+    set_at TEXT NOT NULL
+  );
   `
 ]
 

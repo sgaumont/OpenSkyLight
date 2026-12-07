@@ -297,6 +297,8 @@ export const rewardUpdateSchema = z.object({
   currency: currency.optional()
 })
 
+export const goalSetSchema = z.object({ personId: id, rewardId: id })
+export const goalClearSchema = z.object({ personId: id })
 export const redeemSchema = z.object({ rewardId: id, personId: id, stars: z.number().int().min(1).max(100_000).optional() })
 export const starsAdjustSchema = z.object({ personId: id, delta: z.number().int().min(-10_000).max(10_000), currency: currency.optional() })
 export const useTimeSchema = z.object({ personId: id, stars: z.number().int().min(1).max(100_000).optional(), rewardId: id.optional() })

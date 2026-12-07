@@ -75,6 +75,13 @@ export const MAX_RINGS = 3
 /** A 🔔 Ring chat message rings this many times (user's choice, v0.8.210; was 3), then waits quietly. */
 export const CHAT_RINGS = 10
 
+/** A kid has saved up for their goal (OPE-26): a happy ding, MAX_RINGS times, nothing to dismiss. */
+const goalChime = chimeLoop(1500, 0.8, MAX_RINGS)
+export function goalReachedChime(): void {
+  goalChime.start()
+  window.setTimeout(goalChime.stop, 1500 * MAX_RINGS + 500)
+}
+
 /** A family note waiting on the kiosk: a ding every 6 seconds (10 in all, v0.8.211), with a longer ring. */
 export const NOTE_CHIME_MS = 6_000
 const noteChime = chimeLoop(NOTE_CHIME_MS, 1.2, CHAT_RINGS)

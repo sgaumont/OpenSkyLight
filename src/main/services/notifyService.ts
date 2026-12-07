@@ -57,6 +57,8 @@ export interface NotifySources {
   approvals(today: string): PushState['approvals']
   /** Shop purchases waiting for a parent */
   requests?(): NonNullable<PushState['requests']>
+  /** kids who've saved up enough for their goal */
+  goals?(): NonNullable<PushState['goals']>
   leaves(): PushState['leaves']
   timers(): PushState['timers']
   weather(): Promise<PushState['weather']>
@@ -220,6 +222,7 @@ export function createNotifyService(deps: {
       chat: sources.chat(),
       approvals: sources.approvals(today),
       requests: sources.requests?.() ?? [],
+      goals: sources.goals?.() ?? [],
       leaves: sources.leaves(),
       timers: sources.timers(),
       weather: await sources.weather().catch(() => [])

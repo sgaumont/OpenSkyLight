@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import type { Currency, PersonDto, RedemptionDto, RewardDto } from '@shared/types'
+import type { Currency, PersonDto, RedemptionDto, RewardDto, SavingGoalDto } from '@shared/types'
 import { amountLabel } from '@shared/currency'
-import { useBalances, usePeople, useRedemptions, useRewardMutations, useRewards } from '../../api/hooks'
+import { goalProgress, type GoalProgress } from '@shared/savingGoal'
+import { useBalances, useGoalMutations, useGoals, usePeople, useRedemptions, useRewardMutations, useRewards } from '../../api/hooks'
 import { ControllerIcon, CurrencyIcon, StarIcon } from '../../components/icons'
 import { BigButton, Dialog } from '../../components/ui'
 import { useToasts } from '../../stores/toastStore'
@@ -22,6 +23,8 @@ export function ShopView() {
   const kids = people.filter((p) => p.role === 'child')
   const [picked, setPicked] = useState<{ personId: string; reward: RewardDto } | null>(null)
   const { data: redemptions = [] } = useRedemptions()
+  const { data: goals = [] } = useGoals()
+  const goalOf = (personId: string | undefined): SavingGoalDto | null => goals.find((g) => g.personId === personId) ?? null
   const balance = (id: string | null | undefined, currency: Currency = 'stars'): number => {
     const b = balances.find((x) => x.personId === id)
     return (currency === 'coins' ? b?.coins : b?.balance) ?? 0
@@ -69,7 +72,8 @@ export function ShopView() {
             ) : (
               <div className="flex shrink-0 items-start gap-5">
                 {kids.map((p) => (
-                  <div key={p.id} className="flex flex-col items-center gap-1.5">
+                  // fixed width, so a goal bar under one badge doesn't shift that column out of line
+                  <div key={p.id} className="flex w-24 flex-col items-center gap-1.5">
                     <GameTimeBadge
                       person={p}
                       stars={balance(p.id, r.currency)}
@@ -79,6 +83,9 @@ export function ShopView() {
                     <span className="max-w-24 truncate text-sm font-extrabold text-ink-soft">
                       {requestFor(p.id, r.id) ? <span data-request-badge>⏳ asked</span> : p.name}
                     </span>
+                    {goalOf(p.id)?.rewardId === r.id && (
+                      <GoalBar person={p} progress={goalProgress(available(p.id, r.id, 'coins'), r.costStars)} />
+                    )}
                   </div>
                 ))}
               </div>
@@ -99,6 +106,8 @@ export function ShopView() {
           reward={picked.reward}
           balance={available(person.id, picked.reward.id, picked.reward.currency)}
           request={requestFor(person.id, picked.reward.id)}
+          goal={goalOf(person.id)}
+          goalTitle={rewards.find((x) => x.id === goalOf(person.id)?.rewardId)?.title ?? null}
           onClose={() => setPicked(null)}
         />
       )}
@@ -113,24 +122,69 @@ function RewardIcon({ reward }: { reward: RewardDto }) {
   return <StarIcon className="shrink-0 text-4xl text-ember-deep" />
 }
 
-/** A static reward: ask a parent to spend its price on it. */
+/** Under a kid's badge on the reward they're saving up for: 🎯 and how close they are. */
+function GoalBar({ person, progress, large = false }: { person: PersonDto; progress: GoalProgress; large?: boolean }) {
+  return (
+    <span
+      className={`flex flex-col items-center gap-1 ${large ? 'w-full max-w-sm' : 'w-24'}`}
+      data-goal-bar
+      data-goal-reached={progress.reached ? 'true' : 'false'}
+    >
+      <span
+        className={`block w-full overflow-hidden rounded-full bg-line ${large ? 'h-4' : 'h-2.5'}`}
+        role="progressbar"
+        aria-label={`${person.name}: ${progress.have} of ${progress.cost} coins saved`}
+        aria-valuemin={0}
+        aria-valuemax={progress.cost}
+        aria-valuenow={progress.have}
+      >
+        <span className="block h-full rounded-full" style={{ width: `${Math.round(progress.ratio * 100)}%`, backgroundColor: person.color }} />
+      </span>
+      <span className={`font-extrabold tabular-nums whitespace-nowrap text-ink-soft ${large ? 'text-lg' : 'text-sm'}`} data-goal-text>
+        {progress.reached ? '🎉 Saved up!' : `🎯 ${progress.have} / ${progress.cost}`}
+      </span>
+    </span>
+  )
+}
+
+/** A static reward: ask a parent to spend its price on it — or, short on coins, save up for it. */
 function BuyDialog({
   person,
   reward,
   balance,
   request,
+  goal,
+  goalTitle,
   onClose
 }: {
   person: PersonDto
   reward: RewardDto
   balance: number
   request: RedemptionDto | null
+  /** what this kid is saving up for, if anything */
+  goal: SavingGoalDto | null
+  goalTitle: string | null
   onClose: () => void
 }) {
   const { redeem } = useRewardMutations()
+  const goalMutations = useGoalMutations()
   const pushToast = useToasts((s) => s.push)
   const short = reward.costStars - balance
   const c = reward.currency
+  const isGoal = goal?.rewardId === reward.id
+  // only coin rewards can be saved up for (stars are for screen time)
+  const canSave = c === 'coins' && reward.kind === 'static'
+  const saveUp = () =>
+    goalMutations.set.mutate(
+      { personId: person.id, rewardId: reward.id },
+      {
+        onSuccess: () => {
+          pushToast(`🎯 ${person.name} is saving up for ${reward.title}`)
+          onClose()
+        }
+      }
+    )
+  const stopSaving = () => goalMutations.clear.mutate({ personId: person.id }, { onSuccess: onClose })
   return (
     <Dialog open onClose={onClose} title={`${person.name} · ${reward.title}`}>
       <div className="flex flex-col items-center gap-5 text-center" data-buy-dialog>
@@ -144,15 +198,49 @@ function BuyDialog({
             </p>
             <BigButton onClick={onClose}>OK</BigButton>
           </>
+        ) : short > 0 && isGoal ? (
+          <>
+            <GoalBar person={person} progress={goalProgress(balance, reward.costStars)} large />
+            <p className="font-display text-2xl" data-goal-saving>
+              {amountLabel(short, c)} more to go!
+            </p>
+            <div className="flex w-full gap-3 [&>*]:flex-1">
+              <BigButton variant="ghost" disabled={goalMutations.clear.isPending} onClick={stopSaving}>
+                Stop saving
+              </BigButton>
+              <BigButton onClick={onClose}>OK</BigButton>
+            </div>
+          </>
         ) : short > 0 ? (
           <>
             <p className="font-display text-2xl">
               {amountLabel(short, c)} more to go — you have {balance}.
             </p>
-            <BigButton onClick={onClose}>OK</BigButton>
+            {canSave && goal && goalTitle && (
+              <p className="-mt-2 text-base font-bold text-ink-faint" data-goal-other>
+                Saving up for {goalTitle} now
+              </p>
+            )}
+            {canSave ? (
+              <div className="flex w-full gap-3">
+                <BigButton variant="ghost" className="flex-1" onClick={onClose}>
+                  OK
+                </BigButton>
+                <BigButton disabled={goalMutations.set.isPending} className="flex-[2] whitespace-nowrap" onClick={saveUp}>
+                  <span data-save-up>🎯 Save up for this</span>
+                </BigButton>
+              </div>
+            ) : (
+              <BigButton onClick={onClose}>OK</BigButton>
+            )}
           </>
         ) : (
           <>
+            {isGoal && (
+              <p className="font-display text-3xl" data-goal-done>
+                🎉 You saved up for it!
+              </p>
+            )}
             <p className="font-display text-3xl">Spend {amountLabel(reward.costStars, c)} on {reward.title}?</p>
             <p className="-mt-2 text-base font-bold text-ink-faint">{balance - reward.costStars} left over · a parent has to OK it first</p>
             <div className="flex w-full gap-3 [&>*]:flex-1">

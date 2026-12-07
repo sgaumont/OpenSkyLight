@@ -285,6 +285,18 @@ export function useRedemptions() {
   return useQuery({ queryKey: ['redemptions'], queryFn: () => ipcInvoke('rewards:redemptions', undefined) })
 }
 
+/** What each kid is saving up for in the Shop (OPE-26). */
+export function useGoals() {
+  return useQuery({ queryKey: ['goals'], queryFn: () => ipcInvoke('rewards:goals', undefined) })
+}
+
+export function useGoalMutations() {
+  return {
+    set: useInvalidatingMutation((input: { personId: string; rewardId: string }) => ipcInvoke('rewards:setGoal', input), [['goals']]),
+    clear: useInvalidatingMutation((input: { personId: string }) => ipcInvoke('rewards:clearGoal', input), [['goals']])
+  }
+}
+
 export function useRewardMutations() {
   return {
     create: useInvalidatingMutation(
@@ -302,7 +314,7 @@ export function useRewardMutations() {
     ),
     grant: useInvalidatingMutation(
       (input: { redemptionId: string }) => ipcInvoke('rewards:grant', input),
-      [['redemptions'], ['balances'], ['gameTimers']]
+      [['redemptions'], ['balances'], ['gameTimers'], ['goals']]
     ),
     deny: useInvalidatingMutation((input: { redemptionId: string }) => ipcInvoke('rewards:deny', input), [['redemptions'], ['balances']])
   }
@@ -562,7 +574,7 @@ export function usePushInvalidation(): void {
       if (domain === 'bins') void queryClient.invalidateQueries({ queryKey: ['settings'] })
       if (domain === 'chores') {
         // chore day views and star balances key off their own roots
-        for (const key of ['choresDay', 'balances', 'checklists', 'checklistsDay', 'pendingUnlocks', 'videoGamesStars', 'gameTimeLog', 'gameTimers', 'rewards', 'redemptions']) {
+        for (const key of ['choresDay', 'balances', 'checklists', 'checklistsDay', 'pendingUnlocks', 'videoGamesStars', 'gameTimeLog', 'gameTimers', 'rewards', 'redemptions', 'goals']) {
           void queryClient.invalidateQueries({ queryKey: [key] })
         }
       }

@@ -74,6 +74,8 @@ export interface PushState {
   approvals: { checklistId: string; title: string; personId: string; date: string; kind: string; round?: number }[]
   /** Shop purchases waiting for a parent (sent with the approvals) */
   requests?: { id: string; personId: string; rewardTitle: string; starsSpent: number; minutes: number | null; currency?: 'stars' | 'coins' }[]
+  /** kids who now have enough coins for what they're saving up for (OPE-26; sent with the approvals) */
+  goals?: { personId: string; rewardId: string; rewardTitle: string; cost: number; setAt: string }[]
   leaves: { key: string; title: string; location: string; leaveAt: string; driveMinutes: number }[]
   timers: { id: string; personId: string; endsAt: string; title?: string }[]
   /** weather warnings and watches (statements and advisories don't buzz a phone) */
@@ -139,6 +141,17 @@ export function dueAlerts(s: PushState): PushAlert[] {
         { id: 'ok', label: 'OK', rpc: 'rewards:grant', req: { redemptionId: q.id } },
         { id: 'no', label: 'No', rpc: 'rewards:deny', req: { redemptionId: q.id } }
       ]
+    })
+  }
+  for (const g of s.goals ?? []) {
+    // once per goal: picking it again later is a new goal
+    out.push({
+      key: `goal:${g.personId}:${g.rewardId}:${g.setAt}`,
+      kind: 'approvals',
+      channel: 'shop',
+      title: `🎯 ${name(g.personId)} saved up for ${g.rewardTitle}`,
+      body: `🪙 ${g.cost} — they can ask for it in the Shop`,
+      tab: 'chores'
     })
   }
   for (const l of s.leaves) {
