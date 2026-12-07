@@ -63,7 +63,7 @@ export function BinBanner() {
       {
         onSuccess: () => {
           const who = people.find((x) => x.id === personId)
-          toast(who ? `Thanks, ${who.name}!${status.coins ? ` +${status.coins} coins` : ''}` : 'Bins are out')
+          toast(who ? `Thanks, ${who.name}!${status.coins ? ` +${status.coins} gems` : ''}` : 'Bins are out')
         }
       }
     )

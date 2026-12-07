@@ -3,7 +3,7 @@ import type { DayChoreDto, PersonDto } from '@shared/types'
 import { sortDayChores } from '@shared/choreOrder'
 import { stillShown } from '@shared/todo'
 import { useChoreMutations, useChoresDay } from '../api/hooks'
-import { BottomSheet, Card, CheckCircle, CoinIcon, EmptyNote, GhostButton, PrimaryButton, TextInput } from '../components/ui'
+import { BottomSheet, Card, CheckCircle, GemIcon, EmptyNote, GhostButton, PrimaryButton, TextInput } from '../components/ui'
 
 /** Re-read the time now and then, so a ticked To do leaves once its 10-minute undo window is up. */
 function useNowTick(ms = 20_000): number {
@@ -16,17 +16,17 @@ function useNowTick(ms = 20_000): number {
 }
 
 /** − N + for a To do's coins (0–99). */
-function CoinStepper({ value, onChange }: { value: number; onChange: Dispatch<SetStateAction<number>> }) {
+function GemStepper({ value, onChange }: { value: number; onChange: Dispatch<SetStateAction<number>> }) {
   const btn = 'pressable flex h-11 w-11 items-center justify-center rounded-full bg-paper-deep text-xl font-extrabold'
   return (
     <div className="flex shrink-0 items-center gap-1.5" data-todo-coins>
-      <button type="button" aria-label="Fewer coins" className={btn} onClick={() => onChange((v) => Math.max(0, v - 1))}>
+      <button type="button" aria-label="Fewer gems" className={btn} onClick={() => onChange((v) => Math.max(0, v - 1))}>
         −
       </button>
       <span className="min-w-11 text-center text-base font-extrabold tabular-nums">
-        <CoinIcon /> {value}
+        <GemIcon /> {value}
       </span>
-      <button type="button" aria-label="More coins" className={btn} onClick={() => onChange((v) => Math.min(99, v + 1))}>
+      <button type="button" aria-label="More gems" className={btn} onClick={() => onChange((v) => Math.min(99, v + 1))}>
         +
       </button>
     </div>
@@ -82,7 +82,7 @@ export function TodoCard({ today, people, onClaim }: { today: string; people: Pe
               </span>
               {t.coinsValue > 0 && (
                 <span className="shrink-0 text-sm font-extrabold text-ink-faint">
-                  <CoinIcon /> {t.coinsValue}
+                  <GemIcon /> {t.coinsValue}
                 </span>
               )}
               {!t.completed && (
@@ -110,7 +110,7 @@ export function TodoCard({ today, people, onClaim }: { today: string; people: Pe
           <div className="min-w-0 flex-1 basis-40">
             <TextInput value={text} onChange={setText} placeholder="Add a to do…" />
           </div>
-          <CoinStepper value={coins} onChange={setCoins} />
+          <GemStepper value={coins} onChange={setCoins} />
           <PrimaryButton type="submit" disabled={text.trim() === '' || mutations.create.isPending}>
             Add
           </PrimaryButton>
@@ -133,8 +133,8 @@ function EditTodoSheet({ todo, onClose }: { todo: DayChoreDto; onClose: () => vo
         <h2 className="font-display text-xl font-semibold">Edit to do</h2>
         <TextInput value={title} onChange={setTitle} />
         <div className="flex items-center gap-3">
-          <span className="flex-1 text-base font-bold text-ink-soft">Coins for doing it</span>
-          <CoinStepper value={coins} onChange={setCoins} />
+          <span className="flex-1 text-base font-bold text-ink-soft">Gems for doing it</span>
+          <GemStepper value={coins} onChange={setCoins} />
         </div>
         <PrimaryButton
           disabled={title.trim() === ''}

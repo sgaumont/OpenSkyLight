@@ -3,7 +3,7 @@ import { DateTime } from 'luxon'
 import type { ChecklistDto, PersonDto, RecurrenceInput, RoutineSlot } from '@shared/types'
 import { ROUTINE_ICONS, ROUTINE_TEMPLATES, ROUTINE_TITLES } from '@shared/routineIcons'
 import { useChecklistMutations, useChecklists } from '../api/hooks'
-import { BottomSheet, Card, CoinIcon, GhostButton, PersonAvatar, PrimaryButton, TextInput } from '../components/ui'
+import { BottomSheet, Card, GemIcon, GhostButton, PersonAvatar, PrimaryButton, TextInput } from '../components/ui'
 
 const SLOTS: RoutineSlot[] = ['am', 'pm']
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
@@ -38,7 +38,7 @@ export function RoutinesCard({ people }: { people: PersonDto[] }) {
       <h2 className="mb-1 font-display text-xl font-semibold">Routines</h2>
       <p className="mb-2 text-xs font-semibold text-ink-faint">
         Each kid's morning and bedtime steps, on the tablet's AM and PM tabs. When they've done every step, a parent signs off
-        and the coins are paid.
+        and the gems are paid.
       </p>
       {shown.map((p) => (
         <div key={p.id} className="flex items-center gap-2.5 border-b border-line/60 py-2 last:border-0" data-routine-person={p.id}>
@@ -257,15 +257,15 @@ function RoutineSheet({
 
         <div className="flex items-center gap-3">
           <span className="flex-1 text-base font-bold">
-            <CoinIcon /> Coins when signed off
+            <GemIcon /> Gems when signed off
           </span>
-          <button type="button" aria-label="Fewer coins" onClick={() => setCoins(Math.max(0, coins - 1))} className="pressable h-11 w-11 rounded-full bg-paper-deep text-xl font-extrabold">
+          <button type="button" aria-label="Fewer gems" onClick={() => setCoins(Math.max(0, coins - 1))} className="pressable h-11 w-11 rounded-full bg-paper-deep text-xl font-extrabold">
             −
           </button>
           <span className="w-8 text-center text-lg font-extrabold tabular-nums" data-routine-coins>
             {coins}
           </span>
-          <button type="button" aria-label="More coins" onClick={() => setCoins(Math.min(999, coins + 1))} className="pressable h-11 w-11 rounded-full bg-paper-deep text-xl font-extrabold">
+          <button type="button" aria-label="More gems" onClick={() => setCoins(Math.min(999, coins + 1))} className="pressable h-11 w-11 rounded-full bg-paper-deep text-xl font-extrabold">
             +
           </button>
         </div>

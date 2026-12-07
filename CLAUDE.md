@@ -1378,6 +1378,14 @@ Add unit tests where sensible.
   is new). Shared `src/shared/savingGoal.ts` (`goalProgress`, `goalKey`). Tests savingGoals.test.ts (10); routines
   v18 test pinned to `runMigrations(sqlite, 18)`. Check script verify-savegoal.cjs (14, 1440×960) in session
   555818109740's scratchpad.
+- v0.8.242: **coins are now gems** (OPE-28; user's three currencies: ⭐ stars = screen time, 💎 gems = perks like
+  choosing dinner, 💵 dollars = real money owed, coming next). ON SCREEN ONLY: every stored name stays `coins`
+  (`Currency` 'coins', `star_ledger.currency`, `coinsValue`, `routine.coins`, `bins.coins`, `data-coin-*` attributes), so no
+  data moves. `GemIcon` (blue faceted gem SVG, renderer icons.tsx + companion ui.tsx; was CoinIcon; `GemStepper` in
+  TodoCard) and `CurrencyIcon` 'coins' → gem; `amountLabel` says "1 gem" / "3 gems"; every label, aria-label, toast,
+  error ("Not enough gems yet", "Only gem rewards can be saved up for") and push (💎 — Windows 10 has this emoji, unlike
+  🪙) says gems; phone card "Stars & Gems". Check script verify-gems.cjs (5: no visible "coin" in Shop/header/phone
+  Chores/balance sheet) in session 555818109740's scratchpad.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

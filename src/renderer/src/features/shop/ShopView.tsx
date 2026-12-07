@@ -133,7 +133,7 @@ function GoalBar({ person, progress, large = false }: { person: PersonDto; progr
       <span
         className={`block w-full overflow-hidden rounded-full bg-line ${large ? 'h-4' : 'h-2.5'}`}
         role="progressbar"
-        aria-label={`${person.name}: ${progress.have} of ${progress.cost} coins saved`}
+        aria-label={`${person.name}: ${progress.have} of ${progress.cost} gems saved`}
         aria-valuemin={0}
         aria-valuemax={progress.cost}
         aria-valuenow={progress.have}

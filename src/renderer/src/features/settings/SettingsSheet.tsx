@@ -67,7 +67,7 @@ import { ipcInvoke } from '../../api/client'
 import { useUi, ZONE } from '../../stores/uiStore'
 import { BigButton, Dialog, FieldLabel, SegmentedControl, Sheet, Toggle } from '../../components/ui'
 import { OskInput } from '../../components/Osk'
-import { CoinIcon, CurrencyIcon, StarIcon, PlusIcon } from '../../components/icons'
+import { GemIcon, CurrencyIcon, StarIcon, PlusIcon } from '../../components/icons'
 import {
   ChecklistsSection,
   PeoplePicker,
@@ -617,7 +617,7 @@ function TodoSettings() {
         {todos.map((t) => (
           <div key={t.id} className="flex items-center gap-3 rounded-2xl bg-panel p-3">
             <span className="min-w-0 flex-1 truncate text-lg font-bold">{t.title}</span>
-            {t.coinsValue > 0 && <span className="text-base font-extrabold text-ink-soft"><CoinIcon /> {t.coinsValue}</span>}
+            {t.coinsValue > 0 && <span className="text-base font-extrabold text-ink-soft"><GemIcon /> {t.coinsValue}</span>}
             {confirm === t.id ? (
               <BigButton variant="danger" onClick={() => remove.mutate({ id: t.id }, { onSettled: () => setConfirm(null) })}>
                 Remove?
@@ -793,7 +793,7 @@ function ChoresTab() {
                 </span>
               </span>
               {c.starsValue > 0 && <span className="text-base font-extrabold text-ember-deep"><StarIcon /> {c.starsValue}</span>}
-              {c.coinsValue > 0 && <span className="text-base font-extrabold text-ink-soft"><CoinIcon /> {c.coinsValue}</span>}
+              {c.coinsValue > 0 && <span className="text-base font-extrabold text-ink-soft"><GemIcon /> {c.coinsValue}</span>}
             </button>
           ))}
           <BigButton variant="ghost" onClick={() => openChoreEditor('new')}>
@@ -891,7 +891,7 @@ function ChoresTab() {
                   <Stepper value={choreStars} onChange={setChoreStars} max={20} />
                 </div>
                 <div data-chore-coins>
-                  <FieldLabel>Coins</FieldLabel>
+                  <FieldLabel>Gems</FieldLabel>
                   <Stepper value={choreCoins} onChange={setChoreCoins} max={20} />
                 </div>
               </>
@@ -986,12 +986,12 @@ function ChoresTab() {
                   onChange={setRewardCurrency}
                   options={[
                     { value: 'stars', label: '⭐ Stars' },
-                    { value: 'coins', label: 'Coins' }
+                    { value: 'coins', label: 'Gems' }
                   ]}
                 />
               </div>
               <div>
-                <FieldLabel>{rewardCurrency === 'coins' ? 'Cost in coins' : 'Cost in stars'}</FieldLabel>
+                <FieldLabel>{rewardCurrency === 'coins' ? 'Cost in gems' : 'Cost in stars'}</FieldLabel>
                 <Stepper value={rewardCost} onChange={setRewardCost} min={1} max={999} />
               </div>
             </>
@@ -1781,7 +1781,7 @@ function BinsSection() {
             onChange={(m) => mutation.mutate({ bins: { ...cfg, remindAt: minutesToHhMm(m) } })}
           />
           <div>
-            <FieldLabel>Coins for taking them out</FieldLabel>
+            <FieldLabel>Gems for taking them out</FieldLabel>
             <Stepper value={cfg.coins} min={0} max={20} onChange={(coins) => mutation.mutate({ bins: { ...cfg, coins } })} />
           </div>
         </div>
@@ -1823,7 +1823,7 @@ function RoutinesSection() {
             />
           </div>
         )}
-        <span className="text-sm font-semibold text-ink-faint">Each kid's steps and coins are set up in Family Skyview: Chores → ⚙ Manage → Routines.</span>
+        <span className="text-sm font-semibold text-ink-faint">Each kid's steps and gems are set up in Family Skyview: Chores → ⚙ Manage → Routines.</span>
       </div>
     </div>
   )

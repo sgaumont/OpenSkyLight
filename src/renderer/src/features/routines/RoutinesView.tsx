@@ -4,7 +4,7 @@ import type { DayChecklistDto, DayChoreDto, PersonDto, RoutineSlot } from '@shar
 import { ROUTINE_TITLES } from '@shared/routineIcons'
 import { hhmmToMinutes } from '@shared/routineSwitch'
 import { useChecklistMutations, useChecklistsDay, useChoreMutations, usePeople, useSettings } from '../../api/hooks'
-import { CheckIcon, CoinIcon, MoonIcon, SunIcon } from '../../components/icons'
+import { CheckIcon, GemIcon, MoonIcon, SunIcon } from '../../components/icons'
 import { Dialog } from '../../components/ui'
 import { useParentGate } from '../../components/ParentGate'
 import { ZONE } from '../../stores/uiStore'
@@ -162,7 +162,7 @@ function RoutineColumn({ routine, person, date, wide }: { routine: DayChecklistD
         <div className="flex items-center gap-2 text-xl font-extrabold text-ink-soft" data-routine-reward>
           {routine.coins ? (
             <>
-              <CoinIcon /> {routine.coins} coins when a parent signs off
+              <GemIcon /> {routine.coins} gems when a parent signs off
             </>
           ) : (
             'A parent signs off when it’s all done'
@@ -191,7 +191,7 @@ function RoutineColumn({ routine, person, date, wide }: { routine: DayChecklistD
                 onClick={() => signOff('approve')}
                 className="pressable flex min-h-14 flex-[2] items-center justify-center gap-2 rounded-2xl bg-ember text-lg font-extrabold text-white"
               >
-                Approve{routine.coins ? <> · <CoinIcon /> {routine.coins}</> : null}
+                Approve{routine.coins ? <> · <GemIcon /> {routine.coins}</> : null}
               </button>
             </div>
           )}
@@ -199,7 +199,7 @@ function RoutineColumn({ routine, person, date, wide }: { routine: DayChecklistD
       )}
       {state.unlock === 'approved' && (
         <div className="flex items-center gap-2 text-xl font-extrabold" style={{ color: person.color }} data-routine-approved>
-          <CheckIcon size={24} /> Signed off{routine.coins ? <> · +{routine.coins} <CoinIcon /></> : null}
+          <CheckIcon size={24} /> Signed off{routine.coins ? <> · +{routine.coins} <GemIcon /></> : null}
           <span className="font-bold text-ink-soft">· locked until tomorrow</span>
         </div>
       )}

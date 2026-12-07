@@ -42,8 +42,8 @@ describe('saving up for a coin reward (OPE-26)', () => {
 
   it('only fixed-price coin rewards can be saved up for', () => {
     const gum = rewards.create({ title: 'Gum', costStars: 5 })
-    expect(() => rewards.setGoal('emma', gum.id)).toThrow(/Only coin rewards/)
-    expect(() => rewards.setGoal('emma', VIDEO_GAME_REWARD_ID)).toThrow(/Only coin rewards/)
+    expect(() => rewards.setGoal('emma', gum.id)).toThrow(/Only gem rewards/)
+    expect(() => rewards.setGoal('emma', VIDEO_GAME_REWARD_ID)).toThrow(/Only gem rewards/)
     expect(() => rewards.setGoal('ghost', gum.id)).toThrow()
   })
 

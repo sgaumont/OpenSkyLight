@@ -3,7 +3,7 @@ import { DateTime } from 'luxon'
 import { useBalances, useChat, usePeople, useSettings } from '../../api/hooks'
 import { useUi, ZONE } from '../../stores/uiStore'
 import { SegmentedControl, IconButton } from '../../components/ui'
-import { ChevronLeftIcon, ChevronRightIcon, CoinIcon, CurrencyIcon, GearIcon, PencilIcon, PlusIcon } from '../../components/icons'
+import { ChevronLeftIcon, ChevronRightIcon, GemIcon, CurrencyIcon, GearIcon, PencilIcon, PlusIcon } from '../../components/icons'
 import { WeatherButton } from '../weather/WeatherHeader'
 import { IssueLine } from './IssueLine'
 import { initials, textOn } from '../../lib/format'
@@ -226,7 +226,7 @@ export function GameTimeBadge({
   coins?: number
   onClick: () => void
 }) {
-  const label = `${person.name}: ${stars} ${currency}${coins !== undefined ? `, ${coins} coins` : ''}`
+  const label = `${person.name}: ${stars} ${currency === 'coins' ? 'gems' : 'stars'}${coins !== undefined ? `, ${coins} gems` : ''}`
   return (
     <button
       type="button"
@@ -246,7 +246,7 @@ export function GameTimeBadge({
           className="absolute -bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-full bg-card px-2 py-px text-sm leading-tight font-extrabold whitespace-nowrap text-ink shadow-card ring-1 ring-line max-[1300px]:text-xs"
           data-coin-pill
         >
-          <CoinIcon className="h-[1.05em] w-[1.05em] align-[-0.15em]" />
+          <GemIcon className="h-[1.05em] w-[1.05em] align-[-0.15em]" />
           {coins}
         </span>
       )}

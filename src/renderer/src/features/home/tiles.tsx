@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { CoinIcon, StarIcon } from '../../components/icons'
+import { GemIcon, StarIcon } from '../../components/icons'
 import { setProgressLabel } from '@shared/setProgress'
 import { useApprovals } from '../../stores/approvalStore'
 import { createPortal } from 'react-dom'
@@ -457,7 +457,7 @@ export function TodoTile() {
                 ) : (
                   t.coinsValue > 0 && (
                     <span className="shrink-0 text-xs font-extrabold text-ink-faint">
-                      <CoinIcon /> {t.coinsValue}
+                      <GemIcon /> {t.coinsValue}
                     </span>
                   )
                 )}
@@ -664,7 +664,7 @@ export function StarBalancesTile({ compact }: TileProps) {
                 <StarIcon /> {balances.find((b) => b.personId === p.id)?.balance ?? 0}
               </span>
               <span className={`font-extrabold text-ink-soft ${compact ? 'text-sm' : 'text-base'}`} data-tile-coins>
-                <CoinIcon /> {balances.find((b) => b.personId === p.id)?.coins ?? 0}
+                <GemIcon /> {balances.find((b) => b.personId === p.id)?.coins ?? 0}
               </span>
             </div>
           ))}

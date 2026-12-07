@@ -145,20 +145,20 @@ export function EmptyNote({ children }: { children: ReactNode }) {
   return <p className="py-6 text-center text-base font-semibold text-ink-faint">{children}</p>
 }
 
-/** A gold coin, sized to the text around it — the coins currency's mark (same as the kiosk's). */
-export function CoinIcon({ className = '', ...p }: SVGProps<SVGSVGElement>) {
+/** A blue gem, sized to the text around it — the gems currency's mark (same as the kiosk's). */
+export function GemIcon({ className = '', ...p }: SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden className={`inline-block shrink-0 align-[-0.25em] ${className}`} {...p}>
-      <circle cx="12" cy="12" r="10" fill="#F2B705" stroke="#B57F00" strokeWidth="1.5" />
-      <circle cx="12" cy="12" r="6.3" fill="none" stroke="#B57F00" strokeWidth="1.5" />
-      <path d="M8.6 8.4a5 5 0 0 1 3.4-1.4" fill="none" stroke="#FFF3C4" strokeWidth="1.3" strokeLinecap="round" />
+      <path d="M7 3h10l5 6-10 12L2 9Z" fill="#3FA9F5" stroke="#1C5FA8" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M2.4 9h19.2M7 3l2.5 6L12 3l2.5 6L17 3M9.5 9 12 20.6 14.5 9" fill="none" stroke="#1C5FA8" strokeWidth="1.1" strokeLinejoin="round" />
+      <path d="M5.2 8.2 7 4.6" fill="none" stroke="#D6F0FF" strokeWidth="1.3" strokeLinecap="round" />
     </svg>
   )
 }
 
-/** ⭐ for stars, the gold coin for coins. */
+/** ⭐ for stars, the gem for gems (stored as 'coins'). */
 export function CurrencyIcon({ currency, ...p }: SVGProps<SVGSVGElement> & { currency: 'stars' | 'coins' }) {
-  return currency === 'coins' ? <CoinIcon {...p} /> : <StarIcon {...p} />
+  return currency === 'coins' ? <GemIcon {...p} /> : <StarIcon {...p} />
 }
 
 /** Solid star, sized to the text around it — the stars currency's mark (same as the kiosk's). */

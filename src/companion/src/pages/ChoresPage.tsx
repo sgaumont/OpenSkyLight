@@ -21,7 +21,7 @@ import {
   useRewards,
   useToday
 } from '../api/hooks'
-import { Card, CheckCircle, CoinIcon, CurrencyIcon, EmptyNote, StarIcon, GhostButton, PersonAvatar, PrimaryButton, TextInput, textOn } from '../components/ui'
+import { Card, CheckCircle, GemIcon, CurrencyIcon, EmptyNote, StarIcon, GhostButton, PersonAvatar, PrimaryButton, TextInput, textOn } from '../components/ui'
 import { sortDayChores } from '@shared/choreOrder'
 import { TodoCard } from './TodoCard'
 import { RoutinesCard } from './RoutinesCard'
@@ -52,7 +52,7 @@ function AmountStepper({
   who: string
   onStep: (delta: 1 | -1) => void
 }) {
-  const word = currency === 'coins' ? 'coins' : 'stars'
+  const word = currency === 'coins' ? 'gems' : 'stars'
   return (
     <div className="flex shrink-0 items-center gap-2" data-stepper={currency}>
       <button type="button" aria-label={`Fewer ${word} for ${who}`} onClick={() => onStep(-1)} className={STEP_BUTTON}>
@@ -75,7 +75,7 @@ function AmountStepper({
 }
 
 /**
- * Each child's stars and coins, one compact row per kid ("Emma ⭐ 44 · 🪙 6 ›"). Tapping a row opens
+ * Each child's stars and coins, one compact row per kid ("Emma ⭐ 44 · 💎 6 ›"). Tapping a row opens
  * that kid's − / + steppers (one a tap) and a way to type new totals; with two or more kids, an
  * "All" row does the same for everyone at once. History is the whole log.
  */
@@ -99,7 +99,7 @@ function StarsCard({
     <>
       <Card>
         <div className="mb-1 flex items-center gap-2">
-          <h2 className="flex-1 font-display text-xl font-semibold">Stars &amp; Coins</h2>
+          <h2 className="flex-1 font-display text-xl font-semibold">Stars &amp; Gems</h2>
           <button
             type="button"
             onClick={() => setHistory(true)}
@@ -109,14 +109,14 @@ function StarsCard({
           </button>
         </div>
         {shown.map((p) => (
-          <button key={p.id} type="button" onClick={() => setOpen(p)} className={row} data-balance-row aria-label={`${p.name}: change stars and coins`}>
+          <button key={p.id} type="button" onClick={() => setOpen(p)} className={row} data-balance-row aria-label={`${p.name}: change stars and gems`}>
             <PersonAvatar name={p.name} color={p.color} />
             <span className="min-w-0 flex-1 truncate text-base font-bold">{p.name}</span>
             <span className="shrink-0 text-base font-extrabold tabular-nums text-ember-deep">
               <StarIcon /> {balanceOf(p.id)}
             </span>
             <span className="shrink-0 text-base font-extrabold tabular-nums text-ink">
-              <CoinIcon /> {coinsOf(p.id)}
+              <GemIcon /> {coinsOf(p.id)}
             </span>
             <span className="shrink-0 pl-1 text-xl font-bold text-ink-faint">›</span>
           </button>
@@ -181,13 +181,13 @@ function BalanceSheet({
           <PersonAvatar name={who.name} color={who.color} />
         )}
         <h2 className="flex-1 truncate font-display text-xl font-semibold">
-          {who === 'all' ? 'Everyone' : who.name}: stars &amp; coins
+          {who === 'all' ? 'Everyone' : who.name}: stars &amp; gems
         </h2>
       </div>
       <div className="mb-4 flex flex-col gap-3">
         {(['stars', 'coins'] as const).map((currency) => (
           <div key={currency} className="flex items-center gap-2">
-            <span className="flex-1 text-base font-bold text-ink-soft">{currency === 'coins' ? 'Coins' : 'Stars'}</span>
+            <span className="flex-1 text-base font-bold text-ink-soft">{currency === 'coins' ? 'Gems' : 'Stars'}</span>
             <AmountStepper
               currency={currency}
               value={who === 'all' ? null : currency === 'coins' ? coinsOf(who.id) : balanceOf(who.id)}
@@ -219,7 +219,7 @@ function GameTimeLogSheet({ people, onClose }: { people: PersonDto[]; onClose: (
   return (
     <Sheet onClose={onClose}>
       <div className="mb-3 flex items-center gap-2">
-        <h2 className="flex-1 font-display text-xl font-semibold">Stars &amp; coins history</h2>
+        <h2 className="flex-1 font-display text-xl font-semibold">Stars &amp; gems history</h2>
         <GhostButton onClick={onClose}>Close</GhostButton>
       </div>
       <div className="mb-3 flex flex-wrap gap-2">
@@ -241,7 +241,7 @@ function GameTimeLogSheet({ people, onClose }: { people: PersonDto[]; onClose: (
         ))}
       </div>
       {entries.length === 0 ? (
-        <EmptyNote>Nothing yet — stars and coins earned, spent or changed show up here.</EmptyNote>
+        <EmptyNote>Nothing yet — stars and gems earned, spent or changed show up here.</EmptyNote>
       ) : (
         <div className="flex flex-col divide-y divide-line/60">
           {entries.map((e) => {
@@ -333,7 +333,7 @@ function ClaimSheet({
         {chore.coinsValue > 0 && (
           <>
             {' · '}
-            <CoinIcon /> {chore.coinsValue}
+            <GemIcon /> {chore.coinsValue}
           </>
         )}
         {counted && !each && ` · today ${countLabel(chore)}`}
@@ -413,7 +413,7 @@ function EditAmount({
       <div className="mb-4 flex items-center gap-2.5">
         <PersonAvatar name={person.name} color={person.color} />
         <h2 className="flex-1 truncate font-display text-xl font-semibold">
-          {person.name}'s {currency === 'coins' ? 'coins' : 'stars'}
+          {person.name}'s {currency === 'coins' ? 'gems' : 'stars'}
         </h2>
         <span className="text-sm font-extrabold text-ink-faint">
           now <CurrencyIcon currency={currency} /> {current}
@@ -425,7 +425,7 @@ function EditAmount({
           onChange={onCurrency}
           options={[
             { value: 'stars', label: '⭐ Stars' },
-            { value: 'coins', label: '🪙 Coins' }
+            { value: 'coins', label: '💎 Gems' }
           ]}
         />
       </div>
@@ -483,7 +483,7 @@ function EachChoreRow({
           {chore.title}
         </span>
         {chore.starsValue > 0 && <span className="shrink-0 text-sm font-extrabold text-ink-faint"><StarIcon /> {chore.starsValue}</span>}
-        {chore.coinsValue > 0 && <span className="shrink-0 text-sm font-extrabold text-ink-faint"><CoinIcon /> {chore.coinsValue}</span>}
+        {chore.coinsValue > 0 && <span className="shrink-0 text-sm font-extrabold text-ink-faint"><GemIcon /> {chore.coinsValue}</span>}
       </div>
       <div className="mt-1.5 flex flex-wrap gap-2">
         {chore.assignees.map((id) => {
@@ -643,7 +643,7 @@ export function ChoresPage() {
                     <span className="shrink-0 text-sm font-extrabold text-ink-faint"><StarIcon /> {chore.starsValue}</span>
                   )}
                   {chore.coinsValue > 0 && (
-                    <span className="ml-1.5 shrink-0 text-sm font-extrabold text-ink-faint"><CoinIcon /> {chore.coinsValue}</span>
+                    <span className="ml-1.5 shrink-0 text-sm font-extrabold text-ink-faint"><GemIcon /> {chore.coinsValue}</span>
                   )}
                 </div>
               </div>
@@ -921,15 +921,15 @@ function ChoreSheet({ chore, people, onClose }: { chore: ChoreDto | 'new'; peopl
         {mode === 'videogames' && <VideoGamesNote />}
         <div className="flex flex-wrap items-end gap-4">
           <div className={mode === 'videogames' ? 'hidden' : ''} data-chore-coins>
-            <FieldLabel>Coins</FieldLabel>
+            <FieldLabel>Gems</FieldLabel>
             <div className="flex items-center gap-1.5">
-              <button type="button" aria-label="Fewer coins" onClick={() => setCoins((n) => Math.max(0, n - 1))} className={STEP_BUTTON}>
+              <button type="button" aria-label="Fewer gems" onClick={() => setCoins((n) => Math.max(0, n - 1))} className={STEP_BUTTON}>
                 −
               </button>
               <span className="min-w-11 text-center text-base font-extrabold tabular-nums">
-                <CoinIcon /> {coins}
+                <GemIcon /> {coins}
               </span>
-              <button type="button" aria-label="More coins" onClick={() => setCoins((n) => Math.min(20, n + 1))} className={STEP_BUTTON}>
+              <button type="button" aria-label="More gems" onClick={() => setCoins((n) => Math.min(20, n + 1))} className={STEP_BUTTON}>
                 +
               </button>
             </div>
@@ -1172,7 +1172,7 @@ export function PendingUnlocksCard({ people, today }: { people: PersonDto[]; tod
             )}
             {u.coins ? (
               <span className="ml-1.5 text-ember-deep">
-                · <CoinIcon /> {u.coins}
+                · <GemIcon /> {u.coins}
               </span>
             ) : null}
           </span>
@@ -1255,7 +1255,7 @@ function ManageChores({ people, onEditChore }: { people: PersonDto[]; onEditChor
                 </span>
               </span>
               {c.starsValue > 0 && <span className="shrink-0 text-sm font-extrabold text-ink-faint"><StarIcon /> {c.starsValue}</span>}
-              {c.coinsValue > 0 && <span className="shrink-0 text-sm font-extrabold text-ink-faint"><CoinIcon /> {c.coinsValue}</span>}
+              {c.coinsValue > 0 && <span className="shrink-0 text-sm font-extrabold text-ink-faint"><GemIcon /> {c.coinsValue}</span>}
             </button>
           ))}
       </Card>
@@ -1296,7 +1296,7 @@ function RewardsCard() {
       <h2 className="mb-1 font-display text-xl font-semibold" data-rewards-card>
         Rewards
       </h2>
-      <p className="mb-2 text-sm font-bold text-ink-faint">What the kids can spend their stars or coins on in the tablet's Shop.</p>
+      <p className="mb-2 text-sm font-bold text-ink-faint">What the kids can spend their stars or gems on in the tablet's Shop.</p>
       {rewards.length === 0 && <EmptyNote>No rewards yet</EmptyNote>}
       {rewards.map((r) => (
         <button
@@ -1434,12 +1434,12 @@ function RewardSheet({ reward, onClose }: { reward: RewardDto | 'new'; onClose: 
                 onChange={setCurrency}
                 options={[
                   { value: 'stars', label: '⭐ Stars' },
-                  { value: 'coins', label: '🪙 Coins' }
+                  { value: 'coins', label: '💎 Gems' }
                 ]}
               />
             </div>
             <div>
-              <FieldLabel>{currency === 'coins' ? 'Cost in coins' : 'Cost in stars'}</FieldLabel>
+              <FieldLabel>{currency === 'coins' ? 'Cost in gems' : 'Cost in stars'}</FieldLabel>
               <NumberStepper value={cost} onChange={setCost} min={1} max={999} label={currency} />
             </div>
           </>

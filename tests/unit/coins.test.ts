@@ -62,7 +62,7 @@ describe('coins, a second currency beside stars', () => {
     expect(ask.currency).toBe('coins')
     // coins asked for are set aside: a second coins reward can't use them too
     const gum = rewards.create({ title: 'Gum', costStars: 2, currency: 'coins' })
-    expect(() => rewards.redeem(gum.id, 'emma')).toThrow(/Not enough coins/)
+    expect(() => rewards.redeem(gum.id, 'emma')).toThrow(/Not enough gems/)
     rewards.grant(ask.id)
     expect(chores.balanceOf('emma', 'coins')).toBe(1)
     expect(chores.balanceOf('emma')).toBe(10)
@@ -71,7 +71,7 @@ describe('coins, a second currency beside stars', () => {
   it("refuses a coins reward the kid can't cover, whatever their stars", () => {
     rewards.adjust('emma', 100)
     const toy = rewards.create({ title: 'Toy', costStars: 5, currency: 'coins' })
-    expect(() => rewards.redeem(toy.id, 'emma')).toThrow(/Not enough coins yet — 5 more/)
+    expect(() => rewards.redeem(toy.id, 'emma')).toThrow(/Not enough gems yet — 5 more/)
   })
 
   it('a denied coins request costs nothing', () => {

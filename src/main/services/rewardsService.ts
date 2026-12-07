@@ -232,7 +232,7 @@ export function createRewardsService(db: AppDb, choresService: ChoresService) {
       .all()
     const currency = reward.currency
     const available = choresService.balanceOf(personId, currency) - held(personId, earlier?.id, currency)
-    if (available < want) throw invalid(`Not enough ${currency} yet — ${want - available} more to go!`)
+    if (available < want) throw invalid(`Not enough ${currency === 'coins' ? 'gems' : 'stars'} yet — ${want - available} more to go!`)
     const now = isoUtc(DateTime.utc())
     const id = earlier?.id ?? uuidv7()
     if (earlier) {
@@ -276,7 +276,7 @@ export function createRewardsService(db: AppDb, choresService: ChoresService) {
     const now = isoUtc(DateTime.utc())
     if (!row.charged) {
       const balance = choresService.balanceOf(row.personId, row.currency)
-      const unit = row.currency === 'coins' ? (balance === 1 ? 'coin' : 'coins') : balance === 1 ? 'star' : 'stars'
+      const unit = row.currency === 'coins' ? (balance === 1 ? 'gem' : 'gems') : balance === 1 ? 'star' : 'stars'
       if (balance < row.starsSpent) throw invalid(`Only ${balance} ${unit} left now — not enough for this`)
     }
     db.transaction(() => {
@@ -357,7 +357,7 @@ export function createRewardsService(db: AppDb, choresService: ChoresService) {
     if (!person) throw notFound('Person')
     const [reward] = db.select().from(rewards).where(and(eq(rewards.id, rewardId), isNull(rewards.deletedAt), eq(rewards.active, true))).all()
     if (!reward) throw notFound('Reward')
-    if (reward.kind !== 'static' || reward.currency !== 'coins') throw invalid('Only coin rewards can be saved up for')
+    if (reward.kind !== 'static' || reward.currency !== 'coins') throw invalid('Only gem rewards can be saved up for')
     const setAt = isoUtc(DateTime.utc())
     db.insert(rewardGoals)
       .values({ personId, rewardId, setAt })

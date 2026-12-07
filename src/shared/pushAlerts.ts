@@ -135,7 +135,7 @@ export function dueAlerts(s: PushState): PushAlert[] {
       kind: 'approvals',
       channel: 'shop',
       title: `🛒 ${name(q.personId)} wants ${q.rewardTitle}`,
-      body: `${q.currency === 'coins' ? '🪙' : '⭐'} ${q.starsSpent}${q.minutes ? ` · ${q.minutes} min` : ''} — waiting for a parent to OK it`,
+      body: `${q.currency === 'coins' ? '💎' : '⭐'} ${q.starsSpent}${q.minutes ? ` · ${q.minutes} min` : ''} — waiting for a parent to OK it`,
       tab: 'today',
       actions: [
         { id: 'ok', label: 'OK', rpc: 'rewards:grant', req: { redemptionId: q.id } },
@@ -150,7 +150,7 @@ export function dueAlerts(s: PushState): PushAlert[] {
       kind: 'approvals',
       channel: 'shop',
       title: `🎯 ${name(g.personId)} saved up for ${g.rewardTitle}`,
-      body: `🪙 ${g.cost} — they can ask for it in the Shop`,
+      body: `💎 ${g.cost} — they can ask for it in the Shop`,
       tab: 'chores'
     })
   }
