@@ -68,6 +68,7 @@ import { useUi, ZONE } from '../../stores/uiStore'
 import { BigButton, Dialog, FieldLabel, SegmentedControl, Sheet, Toggle } from '../../components/ui'
 import { OskInput } from '../../components/Osk'
 import { GemIcon, CurrencyIcon, StarIcon, PlusIcon } from '../../components/icons'
+import { formatDollars } from '@shared/money'
 import {
   ChecklistsSection,
   PeoplePicker,
@@ -576,7 +577,20 @@ function VideoGamesReward() {
   )
 }
 
-function Stepper({ value, onChange, min = 0, max = 99 }: { value: number; onChange: (v: number) => void; min?: number; max?: number }) {
+function Stepper({
+  value,
+  onChange,
+  min = 0,
+  max = 99,
+  format
+}: {
+  value: number
+  onChange: (v: number) => void
+  min?: number
+  max?: number
+  /** how the value is shown (dollars: quarters → "$1.25") */
+  format?: (v: number) => string
+}) {
   return (
     <div className="flex items-center gap-3">
       <button
@@ -586,7 +600,7 @@ function Stepper({ value, onChange, min = 0, max = 99 }: { value: number; onChan
       >
         −
       </button>
-      <span className="w-12 text-center text-2xl font-extrabold">{value}</span>
+      <span className={`text-center text-2xl font-extrabold ${format ? 'w-24 text-money tabular-nums' : 'w-12'}`}>{format ? format(value) : value}</span>
       <button
         type="button"
         onClick={() => onChange(Math.min(max, value + 1))}
@@ -649,6 +663,8 @@ function ChoresTab() {
   const [choreTitle, setChoreTitle] = useState('')
   const [choreStars, setChoreStars] = useState(1)
   const [choreCoins, setChoreCoins] = useState(0)
+  // real money a tick pays (OPE-29), counted in quarters here
+  const [choreQuarters, setChoreQuarters] = useState(0)
   const [schedule, setSchedule] = useState<ScheduleKind>('daily')
   const [weekdays, setWeekdays] = useState<number[]>([])
   const [routine, setRoutine] = useState<'any' | 'morning' | 'evening'>('any')
@@ -680,6 +696,7 @@ function ChoresTab() {
       setChoreTitle('')
       setChoreStars(1)
       setChoreCoins(0)
+      setChoreQuarters(0)
       setSchedule('daily')
       setWeekdays([])
       setRoutine('any')
@@ -691,6 +708,7 @@ function ChoresTab() {
       setChoreTitle(c.title)
       setChoreStars(c.starsValue)
       setChoreCoins(c.coinsValue)
+      setChoreQuarters(Math.round(c.dollarsCents / 25))
       setSchedule(scheduleOf(c.recurrence))
       setWeekdays(c.recurrence?.byWeekdays ?? [])
       setRoutine(c.routine ?? 'any')
@@ -709,6 +727,7 @@ function ChoresTab() {
       title: choreTitle.trim(),
       starsValue: choreStars,
       coinsValue: choreCoins,
+      dollarsCents: mode === 'videogames' ? 0 : choreQuarters * 25,
       recurrence: toRecurrence(schedule, weekdays),
       routine: routine === 'any' ? null : routine,
       mode,
@@ -794,6 +813,7 @@ function ChoresTab() {
               </span>
               {c.starsValue > 0 && <span className="text-base font-extrabold text-ember-deep"><StarIcon /> {c.starsValue}</span>}
               {c.coinsValue > 0 && <span className="text-base font-extrabold text-ink-soft"><GemIcon /> {c.coinsValue}</span>}
+              {c.dollarsCents > 0 && <span className="text-base font-extrabold text-money">{formatDollars(c.dollarsCents)}</span>}
             </button>
           ))}
           <BigButton variant="ghost" onClick={() => openChoreEditor('new')}>
@@ -893,6 +913,10 @@ function ChoresTab() {
                 <div data-chore-coins>
                   <FieldLabel>Gems</FieldLabel>
                   <Stepper value={choreCoins} onChange={setChoreCoins} max={20} />
+                </div>
+                <div data-chore-dollars>
+                  <FieldLabel>Dollars</FieldLabel>
+                  <Stepper value={choreQuarters} onChange={setChoreQuarters} max={80} format={(q) => formatDollars(q * 25)} />
                 </div>
               </>
             )}

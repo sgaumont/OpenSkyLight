@@ -1,4 +1,5 @@
 import { amountLabel } from '@shared/currency'
+import { formatDollars } from '@shared/money'
 import { useState, type ReactNode } from 'react'
 import type { DayChoreDto, PersonDto } from '@shared/types'
 import { canAddMore, claimSummary, countLabel, countOf, isCounted } from '@shared/choreCount'
@@ -51,6 +52,7 @@ function ClaimDialog({
           {chore?.title}
           {chore && chore.starsValue > 0 && <span className="ml-2 text-ember-deep"><StarIcon /> {chore.starsValue}</span>}
           {chore && chore.coinsValue > 0 && <span className="ml-2 text-ink-soft"><GemIcon /> {chore.coinsValue}</span>}
+          {chore && chore.dollarsCents > 0 && <span className="ml-2 text-money">{formatDollars(chore.dollarsCents)}</span>}
         </div>
         {chore && counted && !each && (
           <div className="text-base font-bold text-ink-faint" data-count>
@@ -158,9 +160,9 @@ export function useChoreClaim(date: string): {
       {
         onSuccess: (res) => {
           if (res.unlocked) pushToast(`⭐ ${person.name} finished ${res.unlocked}! Ask a parent to sign off.`)
-          else if (chore.starsValue > 0 || chore.coinsValue > 0)
+          else if (chore.starsValue > 0 || chore.coinsValue > 0 || chore.dollarsCents > 0)
             pushToast(
-              `${[chore.starsValue > 0 ? `⭐ ${chore.starsValue}` : '', /* gems are written out ("2 gems"), like the stars' number */ chore.coinsValue > 0 ? amountLabel(chore.coinsValue, 'coins') : ''].filter(Boolean).join(' + ')} for ${person.name}!`
+              `${[chore.starsValue > 0 ? `⭐ ${chore.starsValue}` : '', /* gems are written out ("2 gems"), like the stars' number */ chore.coinsValue > 0 ? amountLabel(chore.coinsValue, 'coins') : '', chore.dollarsCents > 0 ? formatDollars(chore.dollarsCents) : ''].filter(Boolean).join(' + ')} for ${person.name}!`
             )
           else if (chore.mode === 'anyone') pushToast(`Thanks, ${person.name}!`)
         }

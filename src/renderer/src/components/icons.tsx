@@ -193,9 +193,17 @@ export const GemIcon = ({ className = '', ...p }: SVGProps<SVGSVGElement>) => (
   </svg>
 )
 
-/** The mark for a currency: ⭐ for stars, the gem for gems (stored as 'coins'). */
-export const CurrencyIcon = ({ currency, ...p }: SVGProps<SVGSVGElement> & { currency: 'stars' | 'coins' }) =>
-  currency === 'coins' ? <GemIcon {...p} /> : <StarIcon {...p} />
+/** A green $ disc, sized to the text around it — dollars, real money owed (OPE-29). */
+export const DollarIcon = ({ className = '', ...p }: SVGProps<SVGSVGElement>) => (
+  <svg viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden className={`inline-block shrink-0 align-[-0.25em] ${className}`} {...p}>
+    <circle cx="12" cy="12" r="10" fill="#2E9E5B" stroke="#1E6B3D" strokeWidth="1.5" />
+    <path d="M14.9 8.6c-.5-1-1.6-1.6-2.9-1.6-1.7 0-2.9.9-2.9 2.2 0 3 6 1.6 6 4.6 0 1.4-1.3 2.3-3.1 2.3-1.4 0-2.6-.6-3.1-1.7M12 5.6v12.8" fill="none" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" />
+  </svg>
+)
+
+/** The mark for a currency: ⭐ for stars, the gem for gems (stored as 'coins'), $ for dollars. */
+export const CurrencyIcon = ({ currency, ...p }: SVGProps<SVGSVGElement> & { currency: 'stars' | 'coins' | 'dollars' }) =>
+  currency === 'coins' ? <GemIcon {...p} /> : currency === 'dollars' ? <DollarIcon {...p} /> : <StarIcon {...p} />
 
 /** Solid game controller, sized to the text around it — the Shop's Video Game Time item (stars use StarIcon). */
 export const ControllerIcon = ({ className = '', ...p }: SVGProps<SVGSVGElement>) => (

@@ -285,6 +285,11 @@ export function useRedemptions() {
   return useQuery({ queryKey: ['redemptions'], queryFn: () => ipcInvoke('rewards:redemptions', undefined) })
 }
 
+/** Each kid's weekly allowance (OPE-29; set up on the phone). */
+export function useAllowances() {
+  return useQuery({ queryKey: ['allowances'], queryFn: () => ipcInvoke('dollars:allowances', undefined) })
+}
+
 /** What each kid is saving up for in the Shop (OPE-26). */
 export function useGoals() {
   return useQuery({ queryKey: ['goals'], queryFn: () => ipcInvoke('rewards:goals', undefined) })
@@ -574,7 +579,7 @@ export function usePushInvalidation(): void {
       if (domain === 'bins') void queryClient.invalidateQueries({ queryKey: ['settings'] })
       if (domain === 'chores') {
         // chore day views and star balances key off their own roots
-        for (const key of ['choresDay', 'balances', 'checklists', 'checklistsDay', 'pendingUnlocks', 'videoGamesStars', 'gameTimeLog', 'gameTimers', 'rewards', 'redemptions', 'goals']) {
+        for (const key of ['choresDay', 'balances', 'checklists', 'checklistsDay', 'pendingUnlocks', 'videoGamesStars', 'gameTimeLog', 'gameTimers', 'rewards', 'redemptions', 'goals', 'allowances']) {
           void queryClient.invalidateQueries({ queryKey: [key] })
         }
       }

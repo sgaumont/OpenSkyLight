@@ -243,6 +243,33 @@ export function useGameTimeLog(personId: string | null, limit: number) {
   })
 }
 
+/** Dollars (OPE-29): each kid's weekly allowance. */
+export function useAllowances() {
+  return useQuery({ queryKey: ['allowances'], queryFn: () => rpc('dollars:allowances', undefined), ...LIVE })
+}
+
+/** Dollars history, newest first: one kid, or everyone. */
+export function useDollarLog(personId: string | null, limit: number) {
+  return useQuery({
+    queryKey: ['dollarLog', personId, limit],
+    queryFn: () => rpc('dollars:log', { personId, limit }),
+    placeholderData: (prev) => prev,
+    ...LIVE
+  })
+}
+
+export function useDollarMutations() {
+  const keys = [['balances'], ['dollarLog'], ['allowances']]
+  return {
+    add: useInvalidatingMutation((input: { personId: string; cents: number; note?: string }) => rpc('dollars:add', input), keys),
+    payOut: useInvalidatingMutation((input: { personId: string; cents: number; note?: string }) => rpc('dollars:payOut', input), keys),
+    setAllowance: useInvalidatingMutation(
+      (input: { personId: string; cents: number; weekday: number }) => rpc('dollars:setAllowance', input),
+      keys
+    )
+  }
+}
+
 /** Controllers paid for each finished Video Games set. */
 export function useVideoGamesStars() {
   return useQuery({ queryKey: ['videoGamesStars'], queryFn: () => rpc('chores:videoGamesStars', undefined), ...LIVE })

@@ -10,6 +10,16 @@ import { BigButton } from '../../components/ui'
 import { Avatar, useChoreClaim } from './ClaimChore'
 import { setProgressLabel } from '@shared/setProgress'
 import { claimSummary, countLabel, countOf, isCounted } from '@shared/choreCount'
+import { formatDollars } from '@shared/money'
+
+/** Real money a chore pays, or a kid is owed (OPE-29): always green with a $. */
+function DollarBadge({ cents }: { cents: number }) {
+  return (
+    <span className="inline-flex items-center rounded-full bg-paper-deep px-2.5 py-1 text-sm font-extrabold text-money tabular-nums" data-dollar-badge>
+      {formatDollars(cents)}
+    </span>
+  )
+}
 
 function StarBadge({ count, coins = false }: { count: number; coins?: boolean }) {
   return (
@@ -98,6 +108,7 @@ function ChoreRow({
       )}
       {chore.starsValue > 0 && <StarBadge count={chore.starsValue} />}
       {chore.coinsValue > 0 && <StarBadge count={chore.coinsValue} coins />}
+      {chore.dollarsCents > 0 && <DollarBadge cents={chore.dollarsCents} />}
     </button>
   )
 }
@@ -124,6 +135,7 @@ function EachChoreRow({
         </span>
         {chore.starsValue > 0 && <StarBadge count={chore.starsValue} />}
         {chore.coinsValue > 0 && <StarBadge count={chore.coinsValue} coins />}
+        {chore.dollarsCents > 0 && <DollarBadge cents={chore.dollarsCents} />}
       </div>
       <div className="flex flex-wrap gap-2">
         {chore.assignees.map((id) => {
@@ -237,6 +249,7 @@ function FamilyPanel({ people, chores }: { people: PersonDto[]; chores: DayChore
             </div>
             <StarBadge count={balances.find((b) => b.personId === p.id)?.balance ?? 0} />
             <StarBadge count={balances.find((b) => b.personId === p.id)?.coins ?? 0} coins />
+            <DollarBadge cents={balances.find((b) => b.personId === p.id)?.dollars ?? 0} />
           </div>
         )
       })}

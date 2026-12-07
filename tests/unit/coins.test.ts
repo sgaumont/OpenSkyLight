@@ -31,7 +31,7 @@ describe('coins, a second currency beside stars', () => {
     chores.complete(chore.id, '2026-06-10', 'emma')
     expect(chores.balanceOf('emma')).toBe(3)
     expect(chores.balanceOf('emma', 'coins')).toBe(2)
-    expect(chores.balances()).toEqual([{ personId: 'emma', balance: 3, coins: 2 }])
+    expect(chores.balances()).toEqual([{ personId: 'emma', balance: 3, coins: 2, dollars: 0 }])
     chores.uncomplete(chore.id, '2026-06-10')
     expect(chores.balanceOf('emma')).toBe(0)
     expect(chores.balanceOf('emma', 'coins')).toBe(0)
@@ -94,7 +94,7 @@ describe('coins, a second currency beside stars', () => {
     expect(rewards.adjust('emma', 4, 'coins')).toEqual({ balance: 4 })
     expect(rewards.adjust('emma', -6, 'coins')).toEqual({ balance: -2 })
     expect(rewards.adjust('emma', 3)).toEqual({ balance: 3 })
-    expect(chores.balances()).toEqual([{ personId: 'emma', balance: 3, coins: -2 }])
+    expect(chores.balances()).toEqual([{ personId: 'emma', balance: 3, coins: -2, dollars: 0 }])
   })
 
   it('the history marks each line stars or coins, with that currency balance after it', () => {

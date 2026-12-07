@@ -123,6 +123,8 @@ export const chores = sqliteTable('chores', {
   starsValue: integer('stars_value').notNull().default(1),
   /** coins paid alongside the stars (v15) */
   coinsValue: integer('coins_value').notNull().default(0),
+  /** real money a tick pays, in cents (v20) */
+  dollarsCents: integer('dollars_cents').notNull().default(0),
   scheduleRrule: text('schedule_rrule'),
   dueDate: text('due_date'),
   routine: text('routine', { enum: ['morning', 'evening'] }),
@@ -185,13 +187,13 @@ export const starLedger = sqliteTable('star_ledger', {
   id: text('id').primaryKey(),
   personId: text('person_id').notNull().references(() => people.id),
   delta: integer('delta').notNull(),
-  reason: text('reason', { enum: ['chore', 'redemption', 'manual_adjust'] }).notNull(),
+  reason: text('reason', { enum: ['chore', 'redemption', 'manual_adjust', 'allowance', 'payout'] }).notNull(),
   refId: text('ref_id'),
   createdAt: text('created_at').notNull(),
   /** what it was for, as shown in the game time log ("Make bed", "Un-ticked: Make bed", "Used game time") */
   note: text('note'),
-  /** which currency this line moves (v15; everything before is stars) */
-  currency: text('currency', { enum: ['stars', 'coins'] }).notNull().default('stars')
+  /** which currency this line moves (v15; everything before is stars); dollars (v20) are in cents */
+  currency: text('currency', { enum: ['stars', 'coins', 'dollars'] }).notNull().default('stars')
 })
 
 export const rewards = sqliteTable('rewards', {
@@ -223,6 +225,17 @@ export const rewardRedemptions = sqliteTable('reward_redemptions', {
   decidedAt: text('decided_at'),
   /** what `starsSpent` is counted in (the reward's currency when it was asked for; v15) */
   currency: text('currency', { enum: ['stars', 'coins'] }).notNull().default('stars')
+})
+
+/** A kid's weekly allowance (v20): `cents` added every `weekday` (1 = Monday … 7 = Sunday). */
+export const allowances = sqliteTable('allowances', {
+  personId: text('person_id')
+    .primaryKey()
+    .references(() => people.id),
+  cents: integer('cents').notNull(),
+  weekday: integer('weekday').notNull(),
+  /** YYYY-MM-DD: the last day it was added (or the day it was set up) */
+  lastPaidOn: text('last_paid_on').notNull()
 })
 
 /** The coin reward each kid is saving up for (v19): one per kid, nothing set aside. */

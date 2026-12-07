@@ -75,6 +75,12 @@ export const COMPANION_CHANNELS: ReadonlySet<IpcChannel> = new Set<IpcChannel>([
   'rewards:goals',
   'rewards:setGoal',
   'rewards:clearGoal',
+  // dollars owed to the kids (OPE-29): see, add, pay out, allowance
+  'dollars:add',
+  'dollars:payOut',
+  'dollars:allowances',
+  'dollars:setAllowance',
+  'dollars:log',
   'events:getOccurrences',
   'people:list',
   'notify:publicKey',

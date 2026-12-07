@@ -398,6 +398,18 @@ const MIGRATIONS: string[] = [
     reward_id TEXT NOT NULL REFERENCES rewards(id),
     set_at TEXT NOT NULL
   );
+  `,
+  // v20: dollars (OPE-29), real money the parents owe each kid, kept in cents in star_ledger
+  // (currency 'dollars'). Chores can pay some; a weekly allowance per kid adds it on its day
+  // (last_paid_on = the last day it was added, so days the tablet was off are caught up).
+  `
+  ALTER TABLE chores ADD COLUMN dollars_cents INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE allowances (
+    person_id TEXT PRIMARY KEY REFERENCES people(id),
+    cents INTEGER NOT NULL,
+    weekday INTEGER NOT NULL,
+    last_paid_on TEXT NOT NULL
+  );
   `
 ]
 

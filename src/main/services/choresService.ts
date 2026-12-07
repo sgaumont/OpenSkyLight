@@ -18,7 +18,7 @@ import type {
   StarBalanceDto,
   UnlockState
 } from '@shared/types'
-import { VIDEO_GAMES_SET_ID, type Currency } from '@shared/types'
+import { VIDEO_GAMES_SET_ID, type LedgerCurrency } from '@shared/types'
 import { invalid, notFound } from './errors'
 
 type ChoreRow = typeof chores.$inferSelect
@@ -65,6 +65,7 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
       icon: row.icon,
       starsValue: row.starsValue,
       coinsValue: row.coinsValue,
+      dollarsCents: row.dollarsCents,
       recurrence: row.scheduleRrule ? parseRRuleString(row.scheduleRrule, deviceTz()) : null,
       anchorDate: anchorOf(row),
       routine: row.routine,
@@ -116,6 +117,7 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
         // Video Games tasks pay nothing alone: the set's reward is paid per finished round
         starsValue: mode === 'videogames' || todo ? 0 : input.starsValue,
         coinsValue: mode === 'videogames' ? 0 : (input.coinsValue ?? 0),
+        dollarsCents: mode === 'videogames' ? 0 : (input.dollarsCents ?? 0),
         scheduleRrule: input.recurrence && !todo ? buildRRuleString(input.recurrence, zone) : null,
         dueDate: anchor,
         routine: todo ? null : (input.routine ?? null),
@@ -137,6 +139,7 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
     if (input.title !== undefined) patch.title = input.title
     if (input.starsValue !== undefined) patch.starsValue = input.starsValue
     if (input.coinsValue !== undefined) patch.coinsValue = input.coinsValue
+    if (input.dollarsCents !== undefined) patch.dollarsCents = input.dollarsCents
     if (input.recurrence !== undefined) {
       patch.scheduleRrule = input.recurrence ? buildRRuleString(input.recurrence, zone) : null
     }
@@ -147,6 +150,7 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
     if (input.mode === 'videogames') {
       patch.starsValue = 0
       patch.coinsValue = 0
+      patch.dollarsCents = 0
     }
     if (input.assignees !== undefined) patch.assignees = JSON.stringify(input.assignees)
     if (input.times !== undefined) patch.times = input.times ?? 0
@@ -244,6 +248,7 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
         icon: row.icon,
         starsValue: row.starsValue,
         coinsValue: row.coinsValue,
+        dollarsCents: row.dollarsCents,
         routine: row.routine,
         completed: done.length >= needed,
         completedBy: done[0] ?? null,
@@ -265,6 +270,7 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
       icon: row.icon,
       starsValue: row.starsValue,
       coinsValue: row.coinsValue,
+      dollarsCents: row.dollarsCents,
       routine: row.routine,
       completed: who.length > 0 && doneBy.length === who.length,
       completedBy: null,
@@ -298,7 +304,7 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
       .sort((a, b) => routineOrder[String(a.routine)] - routineOrder[String(b.routine)])
   }
 
-  function balanceOf(personId: string, currency: Currency = 'stars'): number {
+  function balanceOf(personId: string, currency: LedgerCurrency = 'stars'): number {
     const rows = db
       .select()
       .from(starLedger)
@@ -311,8 +317,9 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
   function balances(): StarBalanceDto[] {
     const totals = new Map<string, StarBalanceDto>()
     for (const row of db.select().from(starLedger).all()) {
-      const t = totals.get(row.personId) ?? { personId: row.personId, balance: 0, coins: 0 }
+      const t = totals.get(row.personId) ?? { personId: row.personId, balance: 0, coins: 0, dollars: 0 }
       if (row.currency === 'coins') t.coins += row.delta
+      else if (row.currency === 'dollars') t.dollars += row.delta
       else t.balance += row.delta
       totals.set(row.personId, t)
     }
@@ -389,6 +396,11 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
       if (chore.coinsValue > 0) {
         tx.insert(starLedger)
           .values({ id: uuidv7(), personId, delta: chore.coinsValue, reason: 'chore', refId: completionId, createdAt: now, note: chore.title, currency: 'coins' })
+          .run()
+      }
+      if (chore.dollarsCents > 0) {
+        tx.insert(starLedger)
+          .values({ id: uuidv7(), personId, delta: chore.dollarsCents, reason: 'chore', refId: completionId, createdAt: now, note: chore.title, currency: 'dollars' })
           .run()
       }
       if (chore.checklistId) {
@@ -773,7 +785,7 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
    * the gain and the take-back); nothing if nothing was paid or it was already taken back.
    */
   function reverse(tx: DbOrTx, refId: string, personId: string, note: string): void {
-    const paid = new Map<Currency, number>()
+    const paid = new Map<LedgerCurrency, number>()
     for (const r of tx.select().from(starLedger).where(eq(starLedger.refId, refId)).all()) {
       paid.set(r.currency, (paid.get(r.currency) ?? 0) + r.delta)
     }
@@ -891,6 +903,7 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
         icon: t.icon,
         starsValue: 0,
         coinsValue: 0,
+        dollarsCents: 0,
         routine: t.routine,
         completed: who.length > 0 && doneBy.length === who.length,
         completedBy: null,

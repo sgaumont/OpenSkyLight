@@ -241,6 +241,8 @@ export interface ChoreDto {
   starsValue: number
   /** coins paid alongside the stars */
   coinsValue: number
+  /** real money a tick pays, in cents (OPE-29) */
+  dollarsCents: number
   /** null = one-time chore on anchorDate */
   recurrence: RecurrenceInput | null
   /** YYYY-MM-DD; first day the chore applies (and the only day for one-offs) */
@@ -262,6 +264,8 @@ export interface ChoreCreateInput {
   starsValue: number
   /** 0 when left out */
   coinsValue?: number
+  /** cents; 0 when left out */
+  dollarsCents?: number
   recurrence?: RecurrenceInput | null
   anchorDate?: string
   routine?: ChoreRoutine
@@ -277,6 +281,7 @@ export interface ChoreUpdateInput {
   title?: string
   starsValue?: number
   coinsValue?: number
+  dollarsCents?: number
   recurrence?: RecurrenceInput | null
   anchorDate?: string
   routine?: ChoreRoutine
@@ -292,6 +297,8 @@ export interface DayChoreDto {
   icon: string | null
   starsValue: number
   coinsValue: number
+  /** cents */
+  dollarsCents: number
   routine: ChoreRoutine
   /** 'anyone': claimed; 'each': every assignee has done it */
   completed: boolean
@@ -413,6 +420,8 @@ export interface GameTimerDto {
 /** One line of the game time log: a gain (+), loss or use (−), with the kid's balance right after. */
 /** The two things kids earn: stars (also game-time minutes) and coins (fixed-price rewards only). */
 export type Currency = 'stars' | 'coins'
+/** What the ledger can hold: the Shop's two currencies plus dollars (cents; real money owed, never spent in the Shop). */
+export type LedgerCurrency = Currency | 'dollars'
 
 export interface GameTimeLogEntry {
   id: string
@@ -423,7 +432,7 @@ export interface GameTimeLogEntry {
   note: string
   /** that currency's balance right after this line */
   balanceAfter: number
-  currency: Currency
+  currency: LedgerCurrency
 }
 
 export interface StarBalanceDto {
@@ -431,6 +440,17 @@ export interface StarBalanceDto {
   /** stars */
   balance: number
   coins: number
+  /** real money owed to them, in cents (OPE-29; never spent in the Shop) */
+  dollars: number
+}
+
+/** A kid's weekly allowance (OPE-29): `cents` added every `weekday` (1 = Monday … 7 = Sunday). */
+export interface AllowanceDto {
+  personId: string
+  cents: number
+  weekday: number
+  /** YYYY-MM-DD it's next added */
+  nextOn: string
 }
 
 export type RewardKind = 'static' | 'dynamic'

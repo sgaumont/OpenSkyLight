@@ -217,6 +217,7 @@ export const choreCreateSchema = z.object({
   title: z.string().trim().min(1).max(120),
   starsValue: z.number().int().min(0).max(99),
   coinsValue: z.number().int().min(0).max(99).optional(),
+  dollarsCents: z.number().int().min(0).max(10_000).optional(),
   recurrence: recurrenceSchema.nullish(),
   anchorDate: isoDate.optional(),
   routine: routine.optional(),
@@ -231,6 +232,7 @@ export const choreUpdateSchema = z.object({
   title: z.string().trim().min(1).max(120).optional(),
   starsValue: z.number().int().min(0).max(99).optional(),
   coinsValue: z.number().int().min(0).max(99).optional(),
+  dollarsCents: z.number().int().min(0).max(10_000).optional(),
   recurrence: recurrenceSchema.nullable().optional(),
   anchorDate: isoDate.optional(),
   routine: routine.optional(),
@@ -297,6 +299,13 @@ export const rewardUpdateSchema = z.object({
   currency: currency.optional()
 })
 
+export const dollarsAmountSchema = z.object({
+  personId: id,
+  /** cents; negative only makes sense for dollars:add (taking some back) */
+  cents: z.number().int().min(-100_000).max(100_000),
+  note: z.string().trim().max(60).optional()
+})
+export const allowanceSchema = z.object({ personId: id, cents: z.number().int().min(0).max(100_000), weekday: z.number().int().min(1).max(7) })
 export const goalSetSchema = z.object({ personId: id, rewardId: id })
 export const goalClearSchema = z.object({ personId: id })
 export const redeemSchema = z.object({ rewardId: id, personId: id, stars: z.number().int().min(1).max(100_000).optional() })

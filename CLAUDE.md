@@ -1386,6 +1386,23 @@ Add unit tests where sensible.
   error ("Not enough gems yet", "Only gem rewards can be saved up for") and push (💎 — Windows 10 has this emoji, unlike
   🪙) says gems; phone card "Stars & Gems". Check script verify-gems.cjs (5: no visible "coin" in Shop/header/phone
   Chores/balance sheet) in session 555818109740's scratchpad.
+- v0.8.243: **dollars, real money owed to each kid** (OPE-29; user's rules: earned from a weekly allowance, chores that
+  pay dollars and parents adding by hand; shown on the tablet and the phones; "paid out" is enough, no savings jar).
+  Stored in CENTS in `star_ledger` with `currency` 'dollars' (reasons + 'allowance', 'payout'); DB v20:
+  `chores.dollars_cents` + `allowances` (person_id PK, cents, weekday 1=Mon…7=Sun, last_paid_on); next migration v21.
+  `LedgerCurrency` = Currency | 'dollars' (rewards/Shop stay stars/gems only); `StarBalanceDto.dollars`; chores pay it on
+  complete and reverse on un-tick (0 for Video Games tasks). shared/money.ts `formatDollars` ("$12.50", "−$3.00"),
+  `parseDollars`, `weekdayName`, `MAX_DOLLAR_CENTS`. main services/moneyService.ts: `add` (manual_adjust + note),
+  `payOut` (refuses more than owed; note "Paid out (Cash|E-transfer)"), `setAllowance` (0 = off; starts at the NEXT
+  matching weekday, never today), `payAllowances()` at start + every 15 min (catches up missed days, refId
+  `allowance:<kid>:<date>`, broadcasts 'chores'), `log` (dollars only; stars:log leaves dollars out). Channels
+  `dollars:add|payOut|allowances|setAllowance|log` (companion too; the three changes PIN-gated on the tablet; preload
+  'dollars:'). Token `--color-money`; `DollarIcon`. Phone: Chores → "Dollars owed" card under Stars & Gems
+  (pages/DollarsCard.tsx: Pay out prefilled with the full amount / Add / Take off, Cash / E-transfer, weekly allowance
+  editor, History), chore editor Dollars stepper (25¢ steps, ≤$20), green $ on chore rows. Tablet: Shop "Money · owed to
+  you" card (`data-money-card`, read-only), $ on Chores rows + claim toast, Settings chore editor Dollars stepper. Not
+  built: tablet pay-out / allowance editing (phone only), dollars on the header badge, dollars on To-do items. Tests
+  dollars.test.ts (12); check script verify-dollars.cjs (12) in session 555818109740's scratchpad.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

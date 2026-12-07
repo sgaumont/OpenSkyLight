@@ -14,6 +14,7 @@ const ALLOWED_INVOKE_PREFIXES = [
   'chores:',
   'stars:',
   'rewards:',
+  'dollars:',
   'lists:',
   'listItems:',
   'meals:',

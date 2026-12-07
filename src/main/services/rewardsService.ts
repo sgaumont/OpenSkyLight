@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull, ne, sql } from 'drizzle-orm'
 import { DateTime } from 'luxon'
 import type { AppDb } from '../db/client'
 import { choreCompletions, chores, people, rewardGoals, rewardRedemptions, rewards, settings, starLedger, videoGameRounds } from '../db/schema'
@@ -475,7 +475,8 @@ export function createRewardsService(db: AppDb, choresService: ChoresService) {
     const rows = db
       .select()
       .from(starLedger)
-      .where(personId ? eq(starLedger.personId, personId) : undefined)
+      // dollars have their own history (moneyService.log)
+      .where(and(ne(starLedger.currency, 'dollars'), personId ? eq(starLedger.personId, personId) : undefined))
       .orderBy(asc(starLedger.createdAt), asc(sql`rowid`))
       .all()
     // a running balance per person and currency

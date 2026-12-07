@@ -41,6 +41,7 @@ import { createWeatherService } from './services/weatherService'
 import { createAuthService } from './services/authService'
 import { createChoresService } from './services/choresService'
 import { createRewardsService } from './services/rewardsService'
+import { createMoneyService } from './services/moneyService'
 import { createListsService } from './services/listsService'
 import { createMealsService } from './services/mealsService'
 import { createKiosk } from './kiosk/kiosk'
@@ -267,6 +268,7 @@ if (!gotLock) {
       auth: createAuthService(settings),
       chores: choresService,
       rewards: createRewardsService(db, choresService),
+      money: createMoneyService(db, choresService, deviceTz),
       lists: createListsService(db),
       meals: createMealsService(db),
       notes: createNotesService(db, deviceTz),
@@ -342,6 +344,16 @@ if (!gotLock) {
     }
     purgeChoreHistory()
     setInterval(purgeChoreHistory, 60 * 60_000).unref()
+    // weekly allowances (OPE-29): added on their day, and caught up after the tablet was off
+    const payAllowances = (): void => {
+      try {
+        if (services.money.payAllowances() > 0) broadcast('push:dataChanged', { domain: 'chores' })
+      } catch (e) {
+        console.warn('[money] allowance failed', e)
+      }
+    }
+    payAllowances()
+    setInterval(payAllowances, 15 * 60_000).unref()
     updater.start()
     companion.applySettings()
     travel.start()

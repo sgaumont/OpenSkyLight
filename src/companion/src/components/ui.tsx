@@ -126,7 +126,7 @@ export function TextInput({
   onChange: (v: string) => void
   placeholder?: string
   autoFocus?: boolean
-  inputMode?: 'text' | 'numeric'
+  inputMode?: 'text' | 'numeric' | 'decimal'
 }) {
   return (
     <input
@@ -156,9 +156,19 @@ export function GemIcon({ className = '', ...p }: SVGProps<SVGSVGElement>) {
   )
 }
 
-/** ⭐ for stars, the gem for gems (stored as 'coins'). */
-export function CurrencyIcon({ currency, ...p }: SVGProps<SVGSVGElement> & { currency: 'stars' | 'coins' }) {
-  return currency === 'coins' ? <GemIcon {...p} /> : <StarIcon {...p} />
+/** A green $ disc, sized to the text around it — dollars, real money owed (same as the kiosk's). */
+export function DollarIcon({ className = '', ...p }: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden className={`inline-block shrink-0 align-[-0.25em] ${className}`} {...p}>
+      <circle cx="12" cy="12" r="10" fill="#2E9E5B" stroke="#1E6B3D" strokeWidth="1.5" />
+      <path d="M14.9 8.6c-.5-1-1.6-1.6-2.9-1.6-1.7 0-2.9.9-2.9 2.2 0 3 6 1.6 6 4.6 0 1.4-1.3 2.3-3.1 2.3-1.4 0-2.6-.6-3.1-1.7M12 5.6v12.8" fill="none" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+/** ⭐ for stars, the gem for gems (stored as 'coins'), $ for dollars. */
+export function CurrencyIcon({ currency, ...p }: SVGProps<SVGSVGElement> & { currency: 'stars' | 'coins' | 'dollars' }) {
+  return currency === 'coins' ? <GemIcon {...p} /> : currency === 'dollars' ? <DollarIcon {...p} /> : <StarIcon {...p} />
 }
 
 /** Solid star, sized to the text around it — the stars currency's mark (same as the kiosk's). */

@@ -2,8 +2,9 @@ import { useState } from 'react'
 import type { Currency, PersonDto, RedemptionDto, RewardDto, SavingGoalDto } from '@shared/types'
 import { amountLabel } from '@shared/currency'
 import { goalProgress, type GoalProgress } from '@shared/savingGoal'
-import { useBalances, useGoalMutations, useGoals, usePeople, useRedemptions, useRewardMutations, useRewards } from '../../api/hooks'
-import { ControllerIcon, CurrencyIcon, StarIcon } from '../../components/icons'
+import { useAllowances, useBalances, useGoalMutations, useGoals, usePeople, useRedemptions, useRewardMutations, useRewards } from '../../api/hooks'
+import { formatDollars, weekdayName } from '@shared/money'
+import { ControllerIcon, CurrencyIcon, DollarIcon, StarIcon } from '../../components/icons'
 import { BigButton, Dialog } from '../../components/ui'
 import { useToasts } from '../../stores/toastStore'
 import { GameTimeBadge } from '../shell/Header'
@@ -45,6 +46,7 @@ export function ShopView() {
         💵 Kid's Shop 💵
       </h2>
       <div className="flex flex-col gap-3">
+        <MoneyCard kids={kids} dollarsOf={(id) => balances.find((b) => b.personId === id)?.dollars ?? 0} />
         {rewards.length === 0 && (
           <p className="rounded-3xl bg-card px-7 py-6 text-lg font-bold text-ink-faint shadow-card">
             Nothing in the shop yet — a parent can add rewards in Settings → Chores.
@@ -120,6 +122,43 @@ function RewardIcon({ reward }: { reward: RewardDto }) {
   if (reward.icon === '🎮') return <ControllerIcon className="shrink-0 text-4xl text-ember-deep" />
   if (reward.icon) return <span className="w-10 shrink-0 text-center text-4xl leading-none">{reward.icon}</span>
   return <StarIcon className="shrink-0 text-4xl text-ember-deep" />
+}
+
+/**
+ * Real money Mom and Dad owe each kid (OPE-29): shown, never spent here. Parents add it, set the
+ * weekly allowance and pay it out from their phones.
+ */
+function MoneyCard({ kids, dollarsOf }: { kids: PersonDto[]; dollarsOf: (id: string) => number }) {
+  const { data: allowances = [] } = useAllowances()
+  const shown = kids.filter((k) => dollarsOf(k.id) !== 0 || allowances.some((a) => a.personId === k.id))
+  if (shown.length === 0) return null
+  return (
+    <div className="flex items-center gap-6 rounded-3xl bg-card px-7 py-4 shadow-card" data-money-card>
+      <span className="shrink-0">
+        <span className="block font-display text-2xl">
+          <DollarIcon /> Money
+        </span>
+        <span className="block text-sm font-bold text-ink-faint">owed to you</span>
+      </span>
+      <div className="flex min-w-0 flex-1 flex-wrap justify-end gap-x-8 gap-y-2">
+        {shown.map((k) => {
+          const a = allowances.find((x) => x.personId === k.id)
+          return (
+            <div key={k.id} className="flex items-center gap-3" data-money-kid={k.id}>
+              <span className="h-4 w-4 shrink-0 rounded-full" style={{ backgroundColor: k.color }} aria-hidden />
+              <span className="flex flex-col leading-tight">
+                <span className="text-base font-extrabold text-ink-soft">{k.name}</span>
+                {a && <span className="text-xs font-bold text-ink-faint">+{formatDollars(a.cents)} every {weekdayName(a.weekday)}</span>}
+              </span>
+              <span className="text-3xl font-extrabold tabular-nums text-money" data-money-amount>
+                {formatDollars(dollarsOf(k.id))}
+              </span>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
 }
 
 /** Under a kid's badge on the reward they're saving up for: 🎯 and how close they are. */

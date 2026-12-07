@@ -21,6 +21,8 @@ import {
   useRewards,
   useToday
 } from '../api/hooks'
+import { formatDollars } from '@shared/money'
+import { DollarsCard } from './DollarsCard'
 import { Card, CheckCircle, GemIcon, CurrencyIcon, EmptyNote, StarIcon, GhostButton, PersonAvatar, PrimaryButton, TextInput, textOn } from '../components/ui'
 import { sortDayChores } from '@shared/choreOrder'
 import { TodoCard } from './TodoCard'
@@ -336,6 +338,12 @@ function ClaimSheet({
             <GemIcon /> {chore.coinsValue}
           </>
         )}
+        {chore.dollarsCents > 0 && (
+          <span className="text-money">
+            {' · '}
+            {formatDollars(chore.dollarsCents)}
+          </span>
+        )}
         {counted && !each && ` · today ${countLabel(chore)}`}
         {counted && !each && chore.claims.length > 0 && ` · ${claimSummary(chore.claims, nameOf)}`}
       </p>
@@ -484,6 +492,7 @@ function EachChoreRow({
         </span>
         {chore.starsValue > 0 && <span className="shrink-0 text-sm font-extrabold text-ink-faint"><StarIcon /> {chore.starsValue}</span>}
         {chore.coinsValue > 0 && <span className="shrink-0 text-sm font-extrabold text-ink-faint"><GemIcon /> {chore.coinsValue}</span>}
+        {chore.dollarsCents > 0 && <span className="shrink-0 text-sm font-extrabold text-money">{formatDollars(chore.dollarsCents)}</span>}
       </div>
       <div className="mt-1.5 flex flex-wrap gap-2">
         {chore.assignees.map((id) => {
@@ -546,6 +555,7 @@ export function ChoresPage() {
 
   const balanceOf = (personId: string): number => balances.find((b) => b.personId === personId)?.balance ?? 0
   const coinsOf = (personId: string): number => balances.find((b) => b.personId === personId)?.coins ?? 0
+  const dollarsOf = (personId: string): number => balances.find((b) => b.personId === personId)?.dollars ?? 0
   const done = dayChores.filter((c) => c.completed).length
 
   return (
@@ -553,6 +563,8 @@ export function ChoresPage() {
       {/* the kids' balances, the checklists and today's other chores; setup lives in ⚙ Manage at the bottom.
           What waits for a parent (sign-offs, Shop requests) moved to the Today tab (OPE-25). */}
       <StarsCard people={people} balanceOf={balanceOf} coinsOf={coinsOf} />
+      {/* real money owed (OPE-29) */}
+      <DollarsCard people={people} dollarsOf={dollarsOf} />
 
       {isPending && <EmptyNote>Loading…</EmptyNote>}
       {!isPending && dayChores.length === 0 && checklists.length === 0 && <EmptyNote>No chores today.</EmptyNote>}
@@ -644,6 +656,9 @@ export function ChoresPage() {
                   )}
                   {chore.coinsValue > 0 && (
                     <span className="ml-1.5 shrink-0 text-sm font-extrabold text-ink-faint"><GemIcon /> {chore.coinsValue}</span>
+                  )}
+                  {chore.dollarsCents > 0 && (
+                    <span className="ml-1.5 shrink-0 text-sm font-extrabold text-money">{formatDollars(chore.dollarsCents)}</span>
                   )}
                 </div>
               </div>
@@ -855,6 +870,8 @@ function ChoreSheet({ chore, people, onClose }: { chore: ChoreDto | 'new'; peopl
   const [title, setTitle] = useState(isNew ? '' : chore.title)
   const [stars, setStars] = useState(isNew ? 1 : chore.starsValue)
   const [coins, setCoins] = useState(isNew ? 0 : chore.coinsValue)
+  // real money a tick pays (OPE-29), in 25¢ steps
+  const [cents, setCents] = useState(isNew ? 0 : chore.dollarsCents)
   const [mode, setMode] = useState<ChoreMode>(isNew ? 'anyone' : chore.mode)
   const [assignees, setAssignees] = useState<string[]>(
     !isNew && chore.mode !== 'anyone' ? chore.assignees : defaultAssignees(people)
@@ -874,6 +891,7 @@ function ChoreSheet({ chore, people, onClose }: { chore: ChoreDto | 'new'; peopl
       title: title.trim(),
       starsValue: stars,
       coinsValue: coins,
+      dollarsCents: mode === 'videogames' ? 0 : cents,
       recurrence: toRecurrence(schedule, weekdays),
       routine: routine === 'any' ? null : routine,
       mode,
@@ -930,6 +948,18 @@ function ChoreSheet({ chore, people, onClose }: { chore: ChoreDto | 'new'; peopl
                 <GemIcon /> {coins}
               </span>
               <button type="button" aria-label="More gems" onClick={() => setCoins((n) => Math.min(20, n + 1))} className={STEP_BUTTON}>
+                +
+              </button>
+            </div>
+          </div>
+          <div className={mode === 'videogames' ? 'hidden' : ''} data-chore-dollars>
+            <FieldLabel>Dollars</FieldLabel>
+            <div className="flex items-center gap-1.5">
+              <button type="button" aria-label="25 cents less" onClick={() => setCents((n) => Math.max(0, n - 25))} className={STEP_BUTTON}>
+                −
+              </button>
+              <span className="min-w-16 text-center text-base font-extrabold tabular-nums text-money">{formatDollars(cents)}</span>
+              <button type="button" aria-label="25 cents more" onClick={() => setCents((n) => Math.min(2000, n + 25))} className={STEP_BUTTON}>
                 +
               </button>
             </div>

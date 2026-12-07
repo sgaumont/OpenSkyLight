@@ -42,6 +42,7 @@ import type {
   PersonUpdateInput,
   RedemptionDto,
   SavingGoalDto,
+  AllowanceDto,
   RewardDto,
   RewardKind,
   Currency,
@@ -256,6 +257,12 @@ export type IpcContract = {
   'rewards:goals': { req: void; res: SavingGoalDto[] }
   'rewards:setGoal': { req: { personId: string; rewardId: string }; res: SavingGoalDto }
   'rewards:clearGoal': { req: { personId: string }; res: void }
+  /** dollars (OPE-29): real money owed, in cents */
+  'dollars:add': { req: { personId: string; cents: number; note?: string }; res: { dollars: number } }
+  'dollars:payOut': { req: { personId: string; cents: number; note?: string }; res: { dollars: number } }
+  'dollars:allowances': { req: void; res: AllowanceDto[] }
+  'dollars:setAllowance': { req: { personId: string; cents: number; weekday: number }; res: AllowanceDto | null }
+  'dollars:log': { req: { personId: string | null; limit: number }; res: GameTimeLogEntry[] }
 
   'camera:list': { req: void; res: { id: string; name: string }[] }
   'camera:add': { req: { name: string; url: string }; res: { id: string; name: string } }

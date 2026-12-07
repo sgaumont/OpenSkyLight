@@ -20,6 +20,7 @@ import type { WeatherService } from '../services/weatherService'
 import type { AuthService } from '../services/authService'
 import type { ChoresService } from '../services/choresService'
 import type { RewardsService } from '../services/rewardsService'
+import type { MoneyService } from '../services/moneyService'
 import type { ListsService } from '../services/listsService'
 import type { MealsService } from '../services/mealsService'
 import type { Kiosk } from '../kiosk/kiosk'
@@ -48,6 +49,7 @@ export interface Services {
   auth: AuthService
   chores: ChoresService
   rewards: RewardsService
+  money: MoneyService
   lists: ListsService
   meals: MealsService
   kiosk: Kiosk
@@ -124,6 +126,9 @@ const PARENT_GATED: Set<IpcChannel> = new Set([
   'rewards:delete',
   'rewards:grant',
   'rewards:deny',
+  'dollars:add',
+  'dollars:payOut',
+  'dollars:setAllowance',
   'screensaver:pickFolder',
   'backup:pickFolder',
   'backup:clearFolder',
@@ -206,7 +211,11 @@ const MUTATION_DOMAINS: Partial<Record<IpcChannel, MutationDomain>> = {
   'rewards:grant': 'chores',
   'rewards:deny': 'chores',
   'rewards:setGoal': 'chores',
-  'rewards:clearGoal': 'chores'
+  'rewards:clearGoal': 'chores',
+  // dollars (OPE-29) live in the same ledger as stars and gems
+  'dollars:add': 'chores',
+  'dollars:payOut': 'chores',
+  'dollars:setAllowance': 'chores'
 }
 
 const broadcastListeners = new Set<(channel: string, payload: unknown) => void>()
@@ -394,6 +403,13 @@ export function buildChannelTable(services: Services): ChannelTable {
   handle('rewards:goals', null, () => services.rewards.goals())
   handle('rewards:setGoal', s.goalSetSchema, (req) => services.rewards.setGoal(req.personId, req.rewardId))
   handle('rewards:clearGoal', s.goalClearSchema, (req) => services.rewards.clearGoal(req.personId))
+
+  // dollars (OPE-29): real money owed; changing it is a parent's job (PIN on the tablet)
+  handle('dollars:add', s.dollarsAmountSchema, (req) => services.money.add(req.personId, req.cents, req.note))
+  handle('dollars:payOut', s.dollarsAmountSchema, (req) => services.money.payOut(req.personId, req.cents, req.note))
+  handle('dollars:allowances', null, () => services.money.allowances())
+  handle('dollars:setAllowance', s.allowanceSchema, (req) => services.money.setAllowance(req.personId, req.cents, req.weekday))
+  handle('dollars:log', s.gameTimeLogSchema, (req) => services.money.log(req.personId, req.limit))
 
   handle('lists:getAll', null, () => services.lists.getAll())
   handle('lists:create', s.listCreateSchema, (req) => services.lists.create(req))
