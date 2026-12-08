@@ -1403,6 +1403,22 @@ Add unit tests where sensible.
   you" card (`data-money-card`, read-only), $ on Chores rows + claim toast, Settings chore editor Dollars stepper. Not
   built: tablet pay-out / allowance editing (phone only), dollars on the header badge, dollars on To-do items. Tests
   dollars.test.ts (12); check script verify-dollars.cjs (12) in session 555818109740's scratchpad.
+- v0.8.244: **phone Chores tab rebuilt** (user picked mockup "B · One card per kid", https://claude.ai/artifact/TAviD7PPYwssQhda3RmoWg;
+  parents only use the phone). ChoresPage.tsx: a `KidCard` per kid (`data-kid-card`: name + allowance line, three tiles
+  ★ stars / 💎 gems / $ owed, "Done today: …" (`data-done-today`), a row + progress bar per checklist or Video Games set
+  that OPENS ON TAP to tick that kid's steps (`data-kid-checklist`)); "Stars & gems for everyone at once" (2+ kids); ONE
+  "Still to do today" card (`data-still-to-do`: To dos, then chores A–Z, only what's not done; "Done today (N)" fold to
+  un-tick; dashed "+ Add a chore or to do" → `AddSheet`: a To do (name + gems) or "A regular chore" → ChoreSheet); then
+  "Set up chores, rewards & more" (`data-manage-section`) → NEW pages/SetupPage.tsx, full screen sliding up (z-40,
+  `animate-slide-up`, `data-no-swipe`; Android back = sub-screen → list → closed): Chores, Checklists, Morning & evening
+  routines, Shop rewards, Allowances, Bin day (`data-setup-row`). Tapping a kid → NEW pages/KidSheet.tsx: stars/gems
+  − / + and "Type a new total…", `DollarsBox` (Pay out / Add / Take off open their form; allowance line + Change), and one
+  history of all three (All / Stars / Gems / Dollars chips; merges stars:log + dollars:log). Files: editors + setup lists
+  moved to NEW pages/choreSetup.tsx (Sheet, Segmented, ChoreSheet, ChecklistSheet, ChoreList, ChecklistList, RewardsCard);
+  DollarsCard.tsx → MoneyPanel.tsx (DollarsBox, AllowanceEditor, allowanceLine); TodoCard.tsx → todos.tsx (TodoRow,
+  GemStepper, useNowTick). Gone: the Stars & Gems card, the Dollars owed card, the separate histories, the To do card,
+  the nested Manage toggle. The phone has no Video Games reward editor (tablet Settings only). Check script
+  verify-chores-b.cjs (23, 412×915) in session 555818109740's scratchpad.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

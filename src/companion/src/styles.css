@@ -73,3 +73,16 @@ body {
 @utility animate-slide-from-left {
   animation: slide-from-left 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
+
+/* a full-screen page (the Chores tab's Set up) rises from the bottom */
+@keyframes slide-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@utility animate-slide-up {
+  animation: slide-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
