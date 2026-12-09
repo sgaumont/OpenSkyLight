@@ -41,11 +41,12 @@ export function TabTodayIcon({ active }: { active?: boolean }) {
   )
 }
 
-export function TabStarIcon({ active }: { active?: boolean }) {
+export function TabBoneIcon({ active }: { active?: boolean }) {
   return (
     <Icon active={active}>
       <path
-        d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1 6L12 17l-5.35 2.85 1-6L3.3 9.6l6-.9z"
+        d="M7.86 9.9H16.14A2.9 2.9 0 1 1 20.29 12A2.9 2.9 0 1 1 16.14 14.1H7.86A2.9 2.9 0 1 1 3.71 12A2.9 2.9 0 1 1 7.86 9.9Z"
+        transform="rotate(-35 12 12)"
         fill={shape(active)}
       />
     </Icon>

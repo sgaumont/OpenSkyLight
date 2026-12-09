@@ -168,8 +168,8 @@ export const LockIcon = (p: IconProps) => (
   </svg>
 )
 
-/** Solid star, sized to the text around it — the stars currency's mark. */
-export const StarIcon = ({ className = '', ...p }: SVGProps<SVGSVGElement>) => (
+/** A bone, sized to the text around it — the bones currency (stored as stars). */
+export const BoneIcon = ({ className = '', ...p }: SVGProps<SVGSVGElement>) => (
   <svg
     viewBox="0 0 24 24"
     width="1.2em"
@@ -180,7 +180,13 @@ export const StarIcon = ({ className = '', ...p }: SVGProps<SVGSVGElement>) => (
     className={`inline-block shrink-0 align-[-0.25em] ${className}`}
     {...p}
   >
-    <path d="M12 2.2l2.95 6.3 6.85.8-5.07 4.7 1.36 6.8L12 17.4l-6.09 3.4 1.36-6.8L2.2 9.3l6.85-.8Z" />
+    <g transform="rotate(-35 12 12)">
+      <rect x="5" y="9.7" width="14" height="4.6" rx="1" />
+      <circle cx="5" cy="9.4" r="2.9" />
+      <circle cx="5" cy="14.6" r="2.9" />
+      <circle cx="19" cy="9.4" r="2.9" />
+      <circle cx="19" cy="14.6" r="2.9" />
+    </g>
   </svg>
 )
 
@@ -201,11 +207,11 @@ export const DollarIcon = ({ className = '', ...p }: SVGProps<SVGSVGElement>) =>
   </svg>
 )
 
-/** The mark for a currency: ⭐ for stars, the gem for gems (stored as 'coins'), $ for dollars. */
+/** The mark for a currency: the bone for bones (stored as stars), the gem for gems (stored as 'coins'), $ for dollars. */
 export const CurrencyIcon = ({ currency, ...p }: SVGProps<SVGSVGElement> & { currency: 'stars' | 'coins' | 'dollars' }) =>
-  currency === 'coins' ? <GemIcon {...p} /> : currency === 'dollars' ? <DollarIcon {...p} /> : <StarIcon {...p} />
+  currency === 'coins' ? <GemIcon {...p} /> : currency === 'dollars' ? <DollarIcon {...p} /> : <BoneIcon {...p} />
 
-/** Solid game controller, sized to the text around it — the Shop's Video Game Time item (stars use StarIcon). */
+/** Solid game controller, sized to the text around it — the Shop's Video Game Time item (stars use BoneIcon). */
 export const ControllerIcon = ({ className = '', ...p }: SVGProps<SVGSVGElement>) => (
   <svg
     viewBox="0 0 24 24"

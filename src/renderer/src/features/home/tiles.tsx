@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { GemIcon, StarIcon } from '../../components/icons'
+import { GemIcon, BoneIcon } from '../../components/icons'
 import { setProgressLabel } from '@shared/setProgress'
 import { useApprovals } from '../../stores/approvalStore'
 import { createPortal } from 'react-dom'
@@ -601,7 +601,7 @@ export function ChoresProgressTile() {
                     }
                   })}
                 >
-                  ⭐ {cl.title}
+                  🦴 {cl.title}
                   {cl.kind === 'videogames' && ` · ${cl.stars}`}
                 </span>
                 {cl.people.map((s) => {
@@ -661,7 +661,7 @@ export function StarBalancesTile({ compact }: TileProps) {
               </span>
               {!compact && <span className="min-w-0 flex-1 truncate text-sm font-bold">{p.name}</span>}
               <span className={`font-extrabold text-ember-deep ${compact ? 'ml-auto text-sm' : 'text-base'}`}>
-                <StarIcon /> {balances.find((b) => b.personId === p.id)?.balance ?? 0}
+                <BoneIcon /> {balances.find((b) => b.personId === p.id)?.balance ?? 0}
               </span>
               <span className={`font-extrabold text-ink-soft ${compact ? 'text-sm' : 'text-base'}`} data-tile-coins>
                 <GemIcon /> {balances.find((b) => b.personId === p.id)?.coins ?? 0}

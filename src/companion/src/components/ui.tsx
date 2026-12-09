@@ -166,13 +166,13 @@ export function DollarIcon({ className = '', ...p }: SVGProps<SVGSVGElement>) {
   )
 }
 
-/** ⭐ for stars, the gem for gems (stored as 'coins'), $ for dollars. */
+/** the bone for bones (stored as stars), the gem for gems (stored as 'coins'), $ for dollars. */
 export function CurrencyIcon({ currency, ...p }: SVGProps<SVGSVGElement> & { currency: 'stars' | 'coins' | 'dollars' }) {
-  return currency === 'coins' ? <GemIcon {...p} /> : currency === 'dollars' ? <DollarIcon {...p} /> : <StarIcon {...p} />
+  return currency === 'coins' ? <GemIcon {...p} /> : currency === 'dollars' ? <DollarIcon {...p} /> : <BoneIcon {...p} />
 }
 
-/** Solid star, sized to the text around it — the stars currency's mark (same as the kiosk's). */
-export function StarIcon({ className = '', ...p }: SVGProps<SVGSVGElement>) {
+/** A bone, sized to the text around it — the bones currency (stored as stars)'s mark (same as the kiosk's). */
+export function BoneIcon({ className = '', ...p }: SVGProps<SVGSVGElement>) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -184,7 +184,13 @@ export function StarIcon({ className = '', ...p }: SVGProps<SVGSVGElement>) {
       className={`inline-block shrink-0 align-[-0.25em] ${className}`}
       {...p}
     >
-      <path d="M12 2.2l2.95 6.3 6.85.8-5.07 4.7 1.36 6.8L12 17.4l-6.09 3.4 1.36-6.8L2.2 9.3l6.85-.8Z" />
+      <g transform="rotate(-35 12 12)">
+        <rect x="5" y="9.7" width="14" height="4.6" rx="1" />
+        <circle cx="5" cy="9.4" r="2.9" />
+        <circle cx="5" cy="14.6" r="2.9" />
+        <circle cx="19" cy="9.4" r="2.9" />
+        <circle cx="19" cy="14.6" r="2.9" />
+      </g>
     </svg>
   )
 }

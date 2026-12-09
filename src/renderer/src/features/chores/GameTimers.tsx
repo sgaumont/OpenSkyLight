@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { GameTimerDto } from '@shared/types'
 import { formatDuration } from '@shared/timer'
 import { useGameTimers, usePeople, useStopGameTimer } from '../../api/hooks'
-import { StarIcon } from '../../components/icons'
+import { BoneIcon } from '../../components/icons'
 import { timerTitle } from '@shared/gameTime'
 import { startAlarm, stopAlarm } from '../../lib/alarm'
 import { initials, textOn } from '../../lib/format'
@@ -70,7 +70,7 @@ export function GameTimers() {
                 )}
                 <span className="flex flex-col leading-tight">
                   <span className="text-lg font-bold">
-                    <StarIcon /> {p?.name ?? 'Timer'}
+                    <BoneIcon /> {p?.name ?? 'Timer'}
                   </span>
                   <span className="text-xs font-bold text-paper/60" data-timer-title>
                     {timerTitle(t)}
@@ -87,7 +87,7 @@ export function GameTimers() {
                     stop.mutate(
                       { id: t.id },
                       // the time left goes back on their balance
-                      { onSuccess: (res) => res.refunded > 0 && pushToast(`⭐ ${res.refunded} back to ${p?.name ?? 'them'}`) }
+                      { onSuccess: (res) => res.refunded > 0 && pushToast(`🦴 ${res.refunded} back to ${p?.name ?? 'them'}`) }
                     )
                   }}
                   onBlur={() => setConfirming(null)}
@@ -112,7 +112,7 @@ export function GameTimers() {
             className="animate-pop flex w-full max-w-xl flex-col items-center gap-6 rounded-3xl bg-card px-10 py-9 text-center shadow-float ring-2 ring-ember"
           >
             <span className="text-6xl text-ember">
-              <StarIcon />
+              <BoneIcon />
             </span>
             <p className="font-display text-4xl leading-tight">
               {upPerson ? `${upPerson.name}'s` : 'Your'} {timerTitle(up)} is up!

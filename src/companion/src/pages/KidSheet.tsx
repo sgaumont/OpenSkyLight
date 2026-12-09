@@ -22,7 +22,7 @@ function AmountStepper({
   who: string
   onStep: (delta: 1 | -1) => void
 }) {
-  const word = currency === 'coins' ? 'gems' : 'stars'
+  const word = currency === 'coins' ? 'gems' : 'bones'
   return (
     <div className="flex shrink-0 items-center gap-2" data-stepper={currency}>
       <button type="button" aria-label={`Fewer ${word} for ${who}`} onClick={() => onStep(-1)} className={STEP_BUTTON}>
@@ -92,7 +92,7 @@ export function KidSheet({
           <div className="flex flex-col gap-2.5 rounded-2xl bg-panel p-3">
             {(['stars', 'coins'] as const).map((currency) => (
               <div key={currency} className="flex items-center gap-2">
-                <span className="flex-1 text-base font-extrabold text-ink-soft">{currency === 'coins' ? 'Gems' : 'Stars'}</span>
+                <span className="flex-1 text-base font-extrabold text-ink-soft">{currency === 'coins' ? 'Gems' : 'Bones'}</span>
                 <AmountStepper
                   currency={currency}
                   value={who === 'all' ? null : currency === 'coins' ? gemsOf(who.id) : starsOf(who.id)}
@@ -170,7 +170,7 @@ function TypeAmount({
   return (
     <div className="flex flex-col gap-3 rounded-2xl bg-panel p-3" data-type-total-form>
       <div className="flex gap-2">
-        {chip('stars', 'Stars')}
+        {chip('stars', 'Bones')}
         {chip('coins', 'Gems')}
       </div>
       <div className="flex items-center gap-2">
@@ -242,12 +242,12 @@ function KidHistory({ personId }: { personId: string }) {
       <h3 className="mb-2 font-display text-lg font-semibold">History</h3>
       <div className="mb-2 flex flex-wrap gap-2">
         {chip('all', 'All')}
-        {chip('stars', 'Stars')}
+        {chip('stars', 'Bones')}
         {chip('coins', 'Gems')}
         {chip('dollars', 'Dollars')}
       </div>
       {lines.length === 0 ? (
-        <EmptyNote>Nothing yet. Stars, gems and dollars earned, spent or changed show up here.</EmptyNote>
+        <EmptyNote>Nothing yet. Bones, gems and dollars earned, spent or changed show up here.</EmptyNote>
       ) : (
         <div className="flex flex-col divide-y divide-line/60">
           {lines.map((e) => {

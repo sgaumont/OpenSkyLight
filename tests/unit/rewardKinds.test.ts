@@ -103,7 +103,7 @@ describe('Shop rewards: static and dynamic', () => {
     rewards.adjust('emma', 10)
     const r = rewards.redeem(VIDEO_GAME_REWARD_ID, 'emma', 10)
     rewards.adjust('emma', -4)
-    expect(() => rewards.grant(r.id)).toThrow(/Only 6 stars left/)
+    expect(() => rewards.grant(r.id)).toThrow(/Only 6 bones left/)
     expect(rewards.pendingRedemptions()).toHaveLength(1)
   })
 
@@ -123,8 +123,8 @@ describe('Shop rewards: static and dynamic', () => {
       ]
     })
     expect(alerts.map((a) => [a.key, a.kind, a.title, a.body])).toEqual([
-      ['request:q1', 'approvals', '🛒 Emma wants Video Game Time', '⭐ 30 · 33 min — waiting for a parent to OK it'],
-      ['request:q2', 'approvals', '🛒 Emma wants Gum', '⭐ 5 — waiting for a parent to OK it']
+      ['request:q1', 'approvals', '🛒 Emma wants Video Game Time', '🦴 30 · 33 min — waiting for a parent to OK it'],
+      ['request:q2', 'approvals', '🛒 Emma wants Gum', '🦴 5 — waiting for a parent to OK it']
     ])
   })
 

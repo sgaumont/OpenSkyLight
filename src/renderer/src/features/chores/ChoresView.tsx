@@ -5,7 +5,7 @@ import type { DayChecklistDto, DayChoreDto, PersonDto, UnlockState } from '@shar
 import { useBalances, useChecklistsDay, useChoresDay, usePeople } from '../../api/hooks'
 import { useUi, ZONE } from '../../stores/uiStore'
 import { initials, isToday, textOn } from '../../lib/format'
-import { CheckIcon, GemIcon, StarIcon, MoonIcon, SunIcon } from '../../components/icons'
+import { CheckIcon, GemIcon, BoneIcon, MoonIcon, SunIcon } from '../../components/icons'
 import { BigButton } from '../../components/ui'
 import { Avatar, useChoreClaim } from './ClaimChore'
 import { setProgressLabel } from '@shared/setProgress'
@@ -27,7 +27,7 @@ function StarBadge({ count, coins = false }: { count: number; coins?: boolean })
       className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-sm font-extrabold ${coins ? 'bg-paper-deep text-ink-soft' : 'bg-sun-soft text-ember-deep'}`}
       {...(coins ? { 'data-coin-badge': true } : {})}
     >
-      {coins ? <GemIcon /> : <StarIcon />}
+      {coins ? <GemIcon /> : <BoneIcon />}
       {count}
     </span>
   )
@@ -196,10 +196,10 @@ function ChecklistCard({
     <div className="flex flex-col gap-3 rounded-card bg-paper-deep/40 p-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1">
         <div className="font-display text-2xl">
-          ⭐ {checklist.title}
+          🦴 {checklist.title}
           {checklist.kind === 'videogames' && (
             <span className="ml-2 text-xl text-ember-deep">
-              <StarIcon /> {checklist.stars}
+              <BoneIcon /> {checklist.stars}
             </span>
           )}
         </div>
@@ -301,7 +301,7 @@ export function ChoresView() {
         </div>
         {/* the rewards are bought in the Shop */}
         <BigButton variant="ghost" onClick={() => setView('shop')}>
-          <StarIcon /> Shop
+          <BoneIcon /> Shop
         </BigButton>
       </div>
 

@@ -3,7 +3,7 @@ import { DateTime } from 'luxon'
 import { VIDEO_GAME_REWARD_ID, type PersonDto, type RedemptionDto, type RewardDto } from '@shared/types'
 import { usePendingUnlocks, useRewardMutations } from '../../api/hooks'
 import { BigButton, Dialog } from '../../components/ui'
-import { StarIcon } from '../../components/icons'
+import { BoneIcon } from '../../components/icons'
 import { useToasts } from '../../stores/toastStore'
 import { useApprovals } from '../../stores/approvalStore'
 import { ZONE } from '../../stores/uiStore'
@@ -75,24 +75,24 @@ function UseTimeBody({
           <>
             {request && (
               <p className="w-full rounded-2xl bg-sun-soft px-4 py-2 text-base font-bold text-ink" data-request-waiting>
-                ⏳ Waiting for a parent to OK <StarIcon /> {request.starsSpent} — you can change it
+                ⏳ Waiting for a parent to OK <BoneIcon /> {request.starsSpent} — you can change it
               </p>
             )}
             <p className="font-display text-3xl">Do you want to use your time?</p>
-            {/* how many stars to spend: starts at all of them */}
+            {/* how many bones to spend: starts at all of them */}
             <div className="flex items-center gap-6" data-spend-picker>
-              <button type="button" aria-label="One star less" className={STEP} disabled={spend <= 1} onClick={() => setStars(spend - 1)}>
+              <button type="button" aria-label="One bone less" className={STEP} disabled={spend <= 1} onClick={() => setStars(spend - 1)}>
                 −
               </button>
               <span className="min-w-28 text-5xl font-extrabold text-ember-deep tabular-nums" data-spend>
-                <StarIcon /> {spend}
+                <BoneIcon /> {spend}
               </span>
-              <button type="button" aria-label="One star more" className={STEP} disabled={spend >= balance} onClick={() => setStars(spend + 1)}>
+              <button type="button" aria-label="One bone more" className={STEP} disabled={spend >= balance} onClick={() => setStars(spend + 1)}>
                 +
               </button>
             </div>
             <p className="-mt-2 text-base font-bold text-ink-faint">
-              {spend < balance ? `${balance - spend} left over after this` : `All ${balance} of ${person.name}'s stars`}
+              {spend < balance ? `${balance - spend} left over after this` : `All ${balance} of ${person.name}'s bones`}
             </p>
             <p className="-mt-2 text-lg font-bold text-ink-soft">
               {reward.bonusMinutes > 0
@@ -124,7 +124,7 @@ function UseTimeBody({
         ) : (
           <>
             <span className="text-4xl font-extrabold text-ember-deep tabular-nums">
-              <StarIcon /> 0
+              <BoneIcon /> 0
             </span>
             <p className="font-display text-2xl">No time saved up yet — finish some chores first!</p>
             <BigButton onClick={onClose}>OK</BigButton>

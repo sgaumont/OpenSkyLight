@@ -14,7 +14,7 @@ import {
   useToday
 } from '../api/hooks'
 import { formatDollars } from '@shared/money'
-import { BottomSheet, Card, CheckCircle, CurrencyIcon, EmptyNote, GemIcon, GhostButton, PersonAvatar, PrimaryButton, StarIcon, TextInput } from '../components/ui'
+import { BottomSheet, Card, CheckCircle, CurrencyIcon, EmptyNote, GemIcon, GhostButton, PersonAvatar, PrimaryButton, BoneIcon, TextInput } from '../components/ui'
 import { sortDayChores } from '@shared/choreOrder'
 import { stillShown } from '@shared/todo'
 import { canAddMore, claimSummary, countLabel, countOf, isCounted } from '@shared/choreCount'
@@ -63,7 +63,7 @@ function ClaimSheet({
         {chore.starsValue > 0 && (
           <>
             {' · '}
-            <StarIcon /> {chore.starsValue}
+            <BoneIcon /> {chore.starsValue}
           </>
         )}
         {chore.coinsValue > 0 && (
@@ -142,7 +142,7 @@ function EachChoreRow({
         <span className={`min-w-0 flex-1 truncate text-base font-semibold ${chore.completed ? 'text-ink-faint line-through' : ''}`}>
           {chore.title}
         </span>
-        {chore.starsValue > 0 && <span className="shrink-0 text-sm font-extrabold text-ink-faint"><StarIcon /> {chore.starsValue}</span>}
+        {chore.starsValue > 0 && <span className="shrink-0 text-sm font-extrabold text-ink-faint"><BoneIcon /> {chore.starsValue}</span>}
         {chore.coinsValue > 0 && <span className="shrink-0 text-sm font-extrabold text-ink-faint"><GemIcon /> {chore.coinsValue}</span>}
         {chore.dollarsCents > 0 && <span className="shrink-0 text-sm font-extrabold text-money">{formatDollars(chore.dollarsCents)}</span>}
       </div>
@@ -219,12 +219,12 @@ export function PendingUnlocksCard({ people, today }: { people: PersonDto[]; tod
         return (
         <div key={key} className="flex flex-wrap items-center gap-2 border-b border-line/60 py-2 last:border-0" data-pending-unlock>
           <span className="min-w-0 flex-1 text-base font-bold">
-            {nameOf(u.personId)} finished ⭐ {u.title}
+            {nameOf(u.personId)} finished 🦴 {u.title}
             {u.kind === 'videogames' && (u.round ?? 1) > 1 ? ` (set ${u.round})` : ''}
             {dayLabel(u.date, today) ? ` · ${dayLabel(u.date, today)}` : ''}
             {u.kind === 'videogames' && (
               <span className="ml-1.5 text-ember-deep">
-                · <StarIcon /> {u.stars}
+                · <BoneIcon /> {u.stars}
               </span>
             )}
             {u.coins ? (
@@ -312,7 +312,7 @@ function KidCard({
   return (
     <Card>
       <div data-kid-card={kid.id}>
-        <button type="button" onClick={onOpen} className="pressable flex w-full items-center gap-2.5 text-left" aria-label={`${kid.name}: stars, gems and dollars`} data-balance-row>
+        <button type="button" onClick={onOpen} className="pressable flex w-full items-center gap-2.5 text-left" aria-label={`${kid.name}: bones, gems and dollars`} data-balance-row>
           <PersonAvatar name={kid.name} color={kid.color} />
           <span className="min-w-0 flex-1">
             <span className="block truncate font-display text-xl font-semibold">{kid.name}</span>
@@ -321,9 +321,9 @@ function KidCard({
           <span className="shrink-0 pl-1 text-xl font-bold text-ink-faint">›</span>
         </button>
         <button type="button" onClick={onOpen} className="pressable mt-2.5 flex w-full gap-2" tabIndex={-1} aria-hidden>
-          <BalanceTile label="stars" testId="stars">
+          <BalanceTile label="bones" testId="stars">
             <span className="text-ember-deep">
-              <StarIcon /> {stars}
+              <BoneIcon /> {stars}
             </span>
           </BalanceTile>
           <BalanceTile label="gems" testId="gems">
@@ -429,7 +429,7 @@ function AnyoneChoreRow({ chore, people, today, onClaim }: { chore: DayChoreDto;
       )}
       {chore.starsValue > 0 && (
         <span className="shrink-0 text-sm font-extrabold text-ink-faint">
-          <StarIcon /> {chore.starsValue}
+          <BoneIcon /> {chore.starsValue}
         </span>
       )}
       {chore.coinsValue > 0 && (
@@ -473,7 +473,7 @@ function AddSheet({ onClose, onRegular }: { onClose: () => void; onRegular: () =
         </div>
         <div className="flex flex-col gap-2">
           {option(true, 'A to do', 'A one-off job. Stays on the list until someone does it.', () => {}, 'todo')}
-          {option(false, 'A regular chore', 'Repeats: every day, some weekdays, or once. Pays stars, gems or dollars.', onRegular, 'chore')}
+          {option(false, 'A regular chore', 'Repeats: every day, some weekdays, or once. Pays bones, gems or dollars.', onRegular, 'chore')}
         </div>
         <form
           className="flex flex-col gap-3"
@@ -569,7 +569,7 @@ export function ChoresPage() {
           className="pressable -mt-1 self-center px-3 py-1 text-sm font-extrabold text-ink-soft"
           data-balance-row="all"
         >
-          Stars &amp; gems for everyone at once ›
+          Bones &amp; gems for everyone at once ›
         </button>
       )}
 

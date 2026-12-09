@@ -15,7 +15,7 @@ export const NO_PUSH: PushPrefs = { chat: false, leave: false, approvals: false,
 export const PUSH_LABELS: Record<PushKind, string> = {
   chat: '💬 New chat messages',
   leave: '🚗 Time to leave for an event',
-  approvals: '⭐ Approvals (chores and Shop)',
+  approvals: '🦴 Approvals (chores and Shop)',
   weather: '⚠️ Weather warnings',
   timers: "⏳ A kid's timer is up"
 }
@@ -119,7 +119,7 @@ export function dueAlerts(s: PushState): PushAlert[] {
       key: `approve:${a.checklistId}:${a.personId}:${a.date}:${a.round ?? 0}`,
       kind: 'approvals',
       channel: 'approvals',
-      title: `⭐ ${name(a.personId)} finished ${what}`,
+      title: `🦴 ${name(a.personId)} finished ${what}`,
       body: 'Waiting for a parent to approve',
       tab: 'today',
       // "Send back" (v0.8.193): not done yet, so the ticks come off and they ask again
@@ -135,7 +135,7 @@ export function dueAlerts(s: PushState): PushAlert[] {
       kind: 'approvals',
       channel: 'shop',
       title: `🛒 ${name(q.personId)} wants ${q.rewardTitle}`,
-      body: `${q.currency === 'coins' ? '💎' : '⭐'} ${q.starsSpent}${q.minutes ? ` · ${q.minutes} min` : ''} — waiting for a parent to OK it`,
+      body: `${q.currency === 'coins' ? '💎' : '🦴'} ${q.starsSpent}${q.minutes ? ` · ${q.minutes} min` : ''} — waiting for a parent to OK it`,
       tab: 'today',
       actions: [
         { id: 'ok', label: 'OK', rpc: 'rewards:grant', req: { redemptionId: q.id } },

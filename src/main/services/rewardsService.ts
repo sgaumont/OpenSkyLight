@@ -216,7 +216,7 @@ export function createRewardsService(db: AppDb, choresService: ChoresService) {
     if (!reward) throw notFound('Reward')
     const [person] = db.select().from(people).where(and(eq(people.id, personId), isNull(people.deletedAt))).all()
     if (!person) throw notFound('Person')
-    if (reward.kind === 'dynamic' && !stars) throw invalid(`Pick how many stars to spend on ${reward.title}`)
+    if (reward.kind === 'dynamic' && !stars) throw invalid(`Pick how many bones to spend on ${reward.title}`)
     const want = reward.kind === 'dynamic' ? stars! : reward.costStars
     const [earlier] = db
       .select()
@@ -232,7 +232,7 @@ export function createRewardsService(db: AppDb, choresService: ChoresService) {
       .all()
     const currency = reward.currency
     const available = choresService.balanceOf(personId, currency) - held(personId, earlier?.id, currency)
-    if (available < want) throw invalid(`Not enough ${currency === 'coins' ? 'gems' : 'stars'} yet — ${want - available} more to go!`)
+    if (available < want) throw invalid(`Not enough ${currency === 'coins' ? 'gems' : 'bones'} yet — ${want - available} more to go!`)
     const now = isoUtc(DateTime.utc())
     const id = earlier?.id ?? uuidv7()
     if (earlier) {
@@ -276,7 +276,7 @@ export function createRewardsService(db: AppDb, choresService: ChoresService) {
     const now = isoUtc(DateTime.utc())
     if (!row.charged) {
       const balance = choresService.balanceOf(row.personId, row.currency)
-      const unit = row.currency === 'coins' ? (balance === 1 ? 'gem' : 'gems') : balance === 1 ? 'star' : 'stars'
+      const unit = row.currency === 'coins' ? (balance === 1 ? 'gem' : 'gems') : balance === 1 ? 'bone' : 'bones'
       if (balance < row.starsSpent) throw invalid(`Only ${balance} ${unit} left now — not enough for this`)
     }
     db.transaction(() => {
@@ -486,7 +486,7 @@ export function createRewardsService(db: AppDb, choresService: ChoresService) {
       const after = (running.get(key) ?? 0) + r.delta
       running.set(key, after)
       // notes saved before v0.8.153 have 🎮 where stars are shown as ⭐ now
-      const note = (r.note ?? describe(r)).replace(/🎮/gu, '⭐')
+      const note = (r.note ?? describe(r)).replace(/🎮|⭐/gu, '🦴')
       return { id: r.id, personId: r.personId, delta: r.delta, at: r.createdAt, note, balanceAfter: after, currency: r.currency }
     })
     return entries.reverse().slice(0, limit)
@@ -514,7 +514,7 @@ export function createRewardsService(db: AppDb, choresService: ChoresService) {
         .all()
       if (done) return done.title
       const [round] = db.select().from(videoGameRounds).where(eq(videoGameRounds.id, r.refId)).all()
-      if (round) return '⭐ Video Games set — approved'
+      if (round) return '🦴 Video Games set — approved'
     }
     return 'Chore'
   }

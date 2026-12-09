@@ -4,7 +4,7 @@ import type { ChecklistDto, ChoreDto, ChoreMode, Currency, PersonDto, RewardDto,
 import { REWARD_ICONS } from '@shared/rewardIcons'
 import { useChecklistMutations, useChecklists, useChoreMutations, useChores, useRewardMutations, useRewards, useVideoGamesStars } from '../api/hooks'
 import { formatDollars } from '@shared/money'
-import { Card, CurrencyIcon, EmptyNote, GemIcon, GhostButton, PersonAvatar, PrimaryButton, StarIcon, TextInput, textOn } from '../components/ui'
+import { Card, CurrencyIcon, EmptyNote, GemIcon, GhostButton, PersonAvatar, PrimaryButton, BoneIcon, TextInput, textOn } from '../components/ui'
 import { anchorOnSave, defaultAssignees, scheduleOf, toRecurrence, type ScheduleKind } from '@shared/choreSchedule'
 import { describeRecurrence } from '@shared/recurrence/build'
 import { useBackHandler } from '../lib/backButton'
@@ -234,7 +234,7 @@ export function ChoreSheet({ chore, people, onClose }: { chore: ChoreDto | 'new'
               // "Everyone" is no longer offered for new chores; an existing one keeps it so it isn't changed by accident
               { value: 'anyone', label: 'Whoever' },
               ...(!isNew && chore.mode === 'each' ? [{ value: 'each' as const, label: 'Everyone' }] : []),
-              { value: 'videogames', label: '⭐ Video Games' }
+              { value: 'videogames', label: '🦴 Video Games' }
             ]}
           />
           {mode !== 'anyone' && (
@@ -272,20 +272,20 @@ export function ChoreSheet({ chore, people, onClose }: { chore: ChoreDto | 'new'
             </div>
           </div>
           <div className={`order-first ${mode === 'videogames' ? 'hidden' : ''}`}>
-            <FieldLabel>Stars</FieldLabel>
+            <FieldLabel>Bones</FieldLabel>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                aria-label="Fewer stars"
+                aria-label="Fewer bones"
                 onClick={() => setStars((n) => Math.max(0, n - 1))}
                 className={STEP_BUTTON}
               >
                 −
               </button>
-              <span className="min-w-11 text-center text-base font-extrabold tabular-nums"><StarIcon /> {stars}</span>
+              <span className="min-w-11 text-center text-base font-extrabold tabular-nums"><BoneIcon /> {stars}</span>
               <button
                 type="button"
-                aria-label="More stars"
+                aria-label="More bones"
                 onClick={() => setStars((n) => Math.min(20, n + 1))}
                 className={STEP_BUTTON}
               >
@@ -466,7 +466,7 @@ function VideoGamesNote() {
   const { data } = useVideoGamesStars()
   return (
     <p className="rounded-xl bg-sun-soft px-3 py-2 text-sm font-bold text-ink-soft">
-      Pays nothing alone: finishing all of the day's ⭐ Video Games chores earns <StarIcon /> {data?.stars ?? '…'} (again for
+      Pays nothing alone: finishing all of the day's 🦴 Video Games chores earns <BoneIcon /> {data?.stars ?? '…'} (again for
       each full set), once a parent approves.
     </p>
   )
@@ -506,14 +506,14 @@ export function ChoreList({ people }: { people: PersonDto[] }) {
                 {c.mode === 'each'
                   ? `Everyone: ${namesOf(people, c.assignees)} · `
                   : c.mode === 'videogames'
-                    ? `⭐ Video Games: ${namesOf(people, c.assignees)} · `
+                    ? `🦴 Video Games: ${namesOf(people, c.assignees)} · `
                     : ''}
                 {repeats(c.recurrence)}
                 {c.times === null ? ' · no limit' : c.times > 1 ? ` · ${c.times}×` : ''}
                 {c.routine ? ` · ${c.routine}` : ''}
               </span>
             </span>
-            {c.starsValue > 0 && <span className="shrink-0 text-sm font-extrabold text-ink-faint"><StarIcon /> {c.starsValue}</span>}
+            {c.starsValue > 0 && <span className="shrink-0 text-sm font-extrabold text-ink-faint"><BoneIcon /> {c.starsValue}</span>}
             {c.coinsValue > 0 && <span className="shrink-0 text-sm font-extrabold text-ink-faint"><GemIcon /> {c.coinsValue}</span>}
             {c.dollarsCents > 0 && <span className="shrink-0 text-sm font-extrabold text-money">{formatDollars(c.dollarsCents)}</span>}
           </button>
@@ -542,7 +542,7 @@ export function ChecklistList({ people }: { people: PersonDto[] }) {
             onClick={() => setEditing(c)}
             className="pressable flex w-full flex-col border-b border-line/60 py-2 text-left last:border-0"
           >
-            <span className="truncate text-base font-bold">⭐ {c.title}</span>
+            <span className="truncate text-base font-bold">🦴 {c.title}</span>
             <span className="truncate text-xs font-extrabold text-ink-faint">{c.items.map((i) => i.title).join(' · ')}</span>
             <span className="truncate text-xs font-extrabold text-ink-faint">
               {namesOf(people, c.assignees)} · {repeats(c.recurrence)}
@@ -566,7 +566,7 @@ export function RewardsCard() {
   return (
     <Card>
       <p className="mb-2 text-sm font-bold text-ink-faint" data-rewards-card>
-        What the kids can spend their stars or gems on in the tablet's Shop.
+        What the kids can spend their bones or gems on in the tablet's Shop.
       </p>
       {rewards.length === 0 && <EmptyNote>No rewards yet</EmptyNote>}
       {rewards.map((r) => (
@@ -582,7 +582,7 @@ export function RewardsCard() {
             <span className="block truncate text-base font-bold">{r.title}</span>
             <span className="block text-sm font-bold text-ink-faint">
               {r.kind === 'dynamic'
-                ? `Kid picks the stars, 1 a minute${r.bonusMinutes > 0 ? ` · +${r.bonusMinutes} min bonus` : ''}`
+                ? `Kid picks the bones, 1 a minute${r.bonusMinutes > 0 ? ` · +${r.bonusMinutes} min bonus` : ''}`
                 : 'A parent hands it over'}
             </span>
           </span>
@@ -692,8 +692,8 @@ function RewardSheet({ reward, onClose }: { reward: RewardDto | 'new'; onClose: 
           />
           <p className="mt-1.5 text-sm font-bold text-ink-faint">
             {kind === 'static'
-              ? 'A set price (a pack of gum for 5 stars). A parent hands it over on the tablet.'
-              : 'The kid picks how many stars to spend, 1 a minute, and a timer runs (like Video Game Time).'}
+              ? 'A set price (a pack of gum for 5 bones). A parent hands it over on the tablet.'
+              : 'The kid picks how many bones to spend, 1 a minute, and a timer runs (like Video Game Time).'}
           </p>
         </div>
         {kind === 'static' ? (
@@ -704,13 +704,13 @@ function RewardSheet({ reward, onClose }: { reward: RewardDto | 'new'; onClose: 
                 value={currency}
                 onChange={setCurrency}
                 options={[
-                  { value: 'stars', label: '⭐ Stars' },
+                  { value: 'stars', label: '🦴 Bones' },
                   { value: 'coins', label: '💎 Gems' }
                 ]}
               />
             </div>
             <div>
-              <FieldLabel>{currency === 'coins' ? 'Cost in gems' : 'Cost in stars'}</FieldLabel>
+              <FieldLabel>{currency === 'coins' ? 'Cost in gems' : 'Cost in bones'}</FieldLabel>
               <NumberStepper value={cost} onChange={setCost} min={1} max={999} label={currency} />
             </div>
           </>

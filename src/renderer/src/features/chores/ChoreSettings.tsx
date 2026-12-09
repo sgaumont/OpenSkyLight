@@ -8,7 +8,7 @@ import { ZONE } from '../../stores/uiStore'
 import { textOn } from '../../lib/format'
 import { BigButton, Dialog, FieldLabel, SegmentedControl } from '../../components/ui'
 import { OskInput } from '../../components/Osk'
-import { StarIcon, PlusIcon } from '../../components/icons'
+import { BoneIcon, PlusIcon } from '../../components/icons'
 import { dayLabel } from '@shared/dayLabel'
 
 const WEEKDAY_SHORT = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
@@ -109,13 +109,13 @@ export function PendingUnlocks() {
         return (
         <div key={key} className="flex items-center gap-3 rounded-2xl bg-sun-soft p-3" data-pending-unlock>
           <span className="min-w-0 flex-1 truncate text-lg font-bold">
-            {people.find((p) => p.id === u.personId)?.name ?? 'Someone'} finished ⭐ {u.title}
+            {people.find((p) => p.id === u.personId)?.name ?? 'Someone'} finished 🦴 {u.title}
             {u.kind === 'videogames' && (u.round ?? 1) > 1 ? ` (set ${u.round})` : ''}
             {dayLabel(u.date, today) && <span className="ml-1.5 text-ink-faint">· {dayLabel(u.date, today)}</span>}
           </span>
           {u.kind === 'videogames' && (
             <span className="text-base font-extrabold text-ember-deep">
-              <StarIcon /> {u.stars}
+              <BoneIcon /> {u.stars}
             </span>
           )}
           <BigButton
@@ -192,7 +192,7 @@ export function ChecklistsSection() {
             className="pressable flex items-center gap-3 rounded-2xl bg-panel p-3 text-left"
           >
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-lg font-bold">⭐ {c.title}</span>
+              <span className="block truncate text-lg font-bold">🦴 {c.title}</span>
               <span className="block text-sm font-bold text-ink-faint">
                 {c.items.map((i) => i.title).join(' · ')}
               </span>

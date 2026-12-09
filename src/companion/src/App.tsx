@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTabSwipe } from './lib/useTabSwipe'
 import { startBackButton } from './lib/backButton'
-import { SettingsIcon, TrashIcon, TabChatIcon, TabListIcon, TabMealIcon, TabPhotoIcon, TabStarIcon, TabTodayIcon } from './components/icons'
+import { SettingsIcon, TrashIcon, TabChatIcon, TabListIcon, TabMealIcon, TabPhotoIcon, TabBoneIcon, TabTodayIcon } from './components/icons'
 import { getPhoneName } from './lib/phoneName'
 import { DateTime } from 'luxon'
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core'
@@ -28,7 +28,7 @@ type TabId = 'today' | 'lists' | 'meals' | 'chores' | 'photos' | 'notes'
 // line icons that fill in on the selected tab (components/icons.tsx)
 const TABS: { id: TabId; label: string; icon: (active: boolean) => ReactNode }[] = [
   { id: 'today', label: 'Today', icon: (a) => <TabTodayIcon active={a} /> },
-  { id: 'chores', label: 'Chores', icon: (a) => <TabStarIcon active={a} /> },
+  { id: 'chores', label: 'Chores', icon: (a) => <TabBoneIcon active={a} /> },
   { id: 'lists', label: 'Lists', icon: (a) => <TabListIcon active={a} /> },
   { id: 'meals', label: 'Meals', icon: (a) => <TabMealIcon active={a} /> },
   { id: 'photos', label: 'Photos', icon: (a) => <TabPhotoIcon active={a} /> },

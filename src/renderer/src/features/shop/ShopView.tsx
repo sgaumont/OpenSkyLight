@@ -4,7 +4,7 @@ import { amountLabel } from '@shared/currency'
 import { goalProgress, type GoalProgress } from '@shared/savingGoal'
 import { useAllowances, useBalances, useGoalMutations, useGoals, usePeople, useRedemptions, useRewardMutations, useRewards } from '../../api/hooks'
 import { formatDollars, weekdayName } from '@shared/money'
-import { ControllerIcon, CurrencyIcon, DollarIcon, StarIcon } from '../../components/icons'
+import { ControllerIcon, CurrencyIcon, DollarIcon, BoneIcon } from '../../components/icons'
 import { BigButton, Dialog } from '../../components/ui'
 import { useToasts } from '../../stores/toastStore'
 import { GameTimeBadge } from '../shell/Header'
@@ -64,7 +64,7 @@ export function ShopView() {
                   </span>
                 ) : (
                   <>
-                    <StarIcon /> 1 a minute{r.bonusMinutes > 0 ? ` · +${r.bonusMinutes} min bonus` : ''}
+                    <BoneIcon /> 1 a minute{r.bonusMinutes > 0 ? ` · +${r.bonusMinutes} min bonus` : ''}
                   </>
                 )}
               </span>
@@ -121,7 +121,7 @@ export function ShopView() {
 function RewardIcon({ reward }: { reward: RewardDto }) {
   if (reward.icon === '🎮') return <ControllerIcon className="shrink-0 text-4xl text-ember-deep" />
   if (reward.icon) return <span className="w-10 shrink-0 text-center text-4xl leading-none">{reward.icon}</span>
-  return <StarIcon className="shrink-0 text-4xl text-ember-deep" />
+  return <BoneIcon className="shrink-0 text-4xl text-ember-deep" />
 }
 
 /**

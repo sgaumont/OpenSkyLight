@@ -4,7 +4,7 @@ import type { PendingUnlockDto } from '@shared/types'
 import { dayLabel } from '@shared/dayLabel'
 import { useAuthMutations, useAuthStatus, useChecklistMutations, usePendingUnlocks, usePeople } from '../../api/hooks'
 import { PinDialog } from '../../components/PinDialog'
-import { StarIcon } from '../../components/icons'
+import { BoneIcon } from '../../components/icons'
 import { ZONE } from '../../stores/uiStore'
 import { useApprovals } from '../../stores/approvalStore'
 
@@ -73,11 +73,11 @@ export function ApprovalOverlay() {
           Waiting for a parent{waiting.length > 1 ? ` · 1 of ${waiting.length}` : ''}
         </div>
         <p className="font-display text-4xl leading-tight">
-          {name} finished ⭐ Video Games{(u.round ?? 1) > 1 ? ` (set ${u.round})` : ''}
+          {name} finished 🦴 Video Games{(u.round ?? 1) > 1 ? ` (set ${u.round})` : ''}
           {when ? ` ${when}` : ''}!
         </p>
         <p className="text-3xl font-extrabold text-ember-deep">
-          Approve <StarIcon /> {u.stars}?
+          Approve <BoneIcon /> {u.stars}?
         </p>
         <div className="flex w-full gap-3 [&>*]:flex-1">
           <button

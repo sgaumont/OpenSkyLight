@@ -226,7 +226,7 @@ export function GameTimeBadge({
   coins?: number
   onClick: () => void
 }) {
-  const label = `${person.name}: ${stars} ${currency === 'coins' ? 'gems' : 'stars'}${coins !== undefined ? `, ${coins} gems` : ''}`
+  const label = `${person.name}: ${stars} ${currency === 'coins' ? 'gems' : 'bones'}${coins !== undefined ? `, ${coins} gems` : ''}`
   return (
     <button
       type="button"

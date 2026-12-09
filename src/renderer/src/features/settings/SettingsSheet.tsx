@@ -67,7 +67,7 @@ import { ipcInvoke } from '../../api/client'
 import { useUi, ZONE } from '../../stores/uiStore'
 import { BigButton, Dialog, FieldLabel, SegmentedControl, Sheet, Toggle } from '../../components/ui'
 import { OskInput } from '../../components/Osk'
-import { GemIcon, CurrencyIcon, StarIcon, PlusIcon } from '../../components/icons'
+import { GemIcon, CurrencyIcon, BoneIcon, PlusIcon } from '../../components/icons'
 import { formatDollars } from '@shared/money'
 import {
   ChecklistsSection,
@@ -551,7 +551,7 @@ function VideoGamesStarsNote() {
     <div className="max-w-60">
       <FieldLabel>Game time</FieldLabel>
       <p className="text-sm font-bold text-ink-soft">
-        None alone — the whole day's set pays <StarIcon /> {data?.stars ?? '…'}, once a parent approves.
+        None alone — the whole day's set pays <BoneIcon /> {data?.stars ?? '…'}, once a parent approves.
       </p>
     </div>
   )
@@ -565,7 +565,7 @@ function VideoGamesReward() {
   if (!data) return null
   return (
     <div>
-      <FieldLabel>⭐ Video Games reward</FieldLabel>
+      <FieldLabel>🦴 Video Games reward</FieldLabel>
       <div className="flex items-center gap-4 rounded-2xl bg-panel p-4">
         <span className="flex-1 text-base font-semibold text-ink-soft">
           Game time for finishing all of a day's Video Games chores — again for each full set, if they can be done more
@@ -801,7 +801,7 @@ function ChoresTab() {
                 <span className="block truncate text-lg font-bold">{c.title}</span>
                 <span className="block text-sm font-bold text-ink-faint">
                   {c.mode !== 'anyone'
-                    ? `${c.mode === 'videogames' ? '⭐ Video Games' : 'Everyone'}: ${c.assignees
+                    ? `${c.mode === 'videogames' ? '🦴 Video Games' : 'Everyone'}: ${c.assignees
                         .map((id) => peopleById.get(id)?.name)
                         .filter(Boolean)
                         .join(', ')} · `
@@ -811,7 +811,7 @@ function ChoresTab() {
                   {c.routine ? ` · ${c.routine}` : ''}
                 </span>
               </span>
-              {c.starsValue > 0 && <span className="text-base font-extrabold text-ember-deep"><StarIcon /> {c.starsValue}</span>}
+              {c.starsValue > 0 && <span className="text-base font-extrabold text-ember-deep"><BoneIcon /> {c.starsValue}</span>}
               {c.coinsValue > 0 && <span className="text-base font-extrabold text-ink-soft"><GemIcon /> {c.coinsValue}</span>}
               {c.dollarsCents > 0 && <span className="text-base font-extrabold text-money">{formatDollars(c.dollarsCents)}</span>}
             </button>
@@ -851,7 +851,7 @@ function ChoresTab() {
                 <span className="block truncate text-lg font-bold">{r.title}</span>
                 <span className="block text-sm font-bold text-ink-faint">
                   {r.kind === 'dynamic'
-                    ? `Dynamic · kid picks the stars, 1 a minute${r.bonusMinutes > 0 ? ` · +${r.bonusMinutes} min bonus` : ''}`
+                    ? `Dynamic · kid picks the bones, 1 a minute${r.bonusMinutes > 0 ? ` · +${r.bonusMinutes} min bonus` : ''}`
                     : 'Static · a parent hands it over'}
                 </span>
               </span>
@@ -892,7 +892,7 @@ function ChoresTab() {
               options={[
                 { value: 'anyone', label: 'Whoever does it' },
                 ...(editingChore !== 'new' && editingChore?.mode === 'each' ? [{ value: 'each' as const, label: 'Everyone' }] : []),
-                { value: 'videogames', label: '⭐ Video Games' }
+                { value: 'videogames', label: '🦴 Video Games' }
               ]}
             />
             {mode !== 'anyone' && (
@@ -907,7 +907,7 @@ function ChoresTab() {
             ) : (
               <>
                 <div>
-                  <FieldLabel>Stars</FieldLabel>
+                  <FieldLabel>Bones</FieldLabel>
                   <Stepper value={choreStars} onChange={setChoreStars} max={20} />
                 </div>
                 <div data-chore-coins>
@@ -997,8 +997,8 @@ function ChoresTab() {
             />
             <p className="mt-1.5 text-sm font-bold text-ink-faint">
               {rewardKind === 'static'
-                ? 'A set price (a pack of gum for 5 stars). A parent hands it over from here.'
-                : 'The kid picks how many stars to spend, 1 a minute, and a timer runs (like Video Game Time).'}
+                ? 'A set price (a pack of gum for 5 bones). A parent hands it over from here.'
+                : 'The kid picks how many bones to spend, 1 a minute, and a timer runs (like Video Game Time).'}
             </p>
           </div>
           {rewardKind === 'static' ? (
@@ -1009,13 +1009,13 @@ function ChoresTab() {
                   value={rewardCurrency}
                   onChange={setRewardCurrency}
                   options={[
-                    { value: 'stars', label: '⭐ Stars' },
+                    { value: 'stars', label: '🦴 Bones' },
                     { value: 'coins', label: 'Gems' }
                   ]}
                 />
               </div>
               <div>
-                <FieldLabel>{rewardCurrency === 'coins' ? 'Cost in gems' : 'Cost in stars'}</FieldLabel>
+                <FieldLabel>{rewardCurrency === 'coins' ? 'Cost in gems' : 'Cost in bones'}</FieldLabel>
                 <Stepper value={rewardCost} onChange={setRewardCost} min={1} max={999} />
               </div>
             </>

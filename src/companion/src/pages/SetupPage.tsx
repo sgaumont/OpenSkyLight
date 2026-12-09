@@ -103,7 +103,7 @@ function SetupList({ people, onOpen }: { people: PersonDto[]; onOpen: (s: Sectio
       {row('chores', 'Add, change, pause or delete regular chores', chores.filter((c) => !c.untilDone).length)}
       {row('checklists', 'Sets of steps a parent signs off, like Clean room', lists.filter((c) => !c.slot).length)}
       {row('routines', "Each kid's AM / PM steps on the tablet", lists.filter((c) => c.slot).length)}
-      {row('rewards', 'What kids can spend stars and gems on', rewards.length)}
+      {row('rewards', 'What kids can spend bones and gems on', rewards.length)}
       {kids.length > 0 && row('allowances', allowanceSummary)}
       {row('bins', bins?.configured ? `City pickup calendar · ${bins.coins} gems for taking them out` : 'Not set up yet')}
     </Card>

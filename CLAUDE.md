@@ -1419,6 +1419,14 @@ Add unit tests where sensible.
   GemStepper, useNowTick). Gone: the Stars & Gems card, the Dollars owed card, the separate histories, the To do card,
   the nested Manage toggle. The phone has no Video Games reward editor (tablet Settings only). Check script
   verify-chores-b.cjs (23, 412×915) in session 555818109740's scratchpad.
+- v0.8.245: **stars are now bones** (user's ask), ON SCREEN ONLY like gems (v0.8.242): every stored name stays `stars`
+  (`Currency` 'stars', `starsValue`, `costStars`, `star_ledger`, `stars:*` channels, `data-*` test hooks), so no data moves.
+  `BoneIcon` (renderer icons.tsx + companion ui.tsx; was StarIcon, same currentColor fill) and `CurrencyIcon` 'stars' → bone;
+  phone Chores tab icon `TabBoneIcon`; `amountLabel` says "1 bone" / "5 bones"; labels, aria-labels, errors ("Not enough
+  bones yet"), toasts and pushes say bones. The ⭐ currency mark in text is 🦴 (Video Games, checklist titles, "finished",
+  push titles; Windows 10 has the glyph, checked); old ledger notes with ⭐ or 🎮 show as 🦴 (rewardsService.log). Routine
+  step icons and the reward-icon default keep ⭐ (pictures, not the currency). Check script verify-bones.cjs in session
+  555818109740's scratchpad.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",
