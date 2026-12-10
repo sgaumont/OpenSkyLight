@@ -1,5 +1,5 @@
 import { REWARD_ICONS } from '@shared/rewardIcons'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { DateTime } from 'luxon'
 import type {
   CalendarDto,
@@ -1294,6 +1294,10 @@ function CompanionSection() {
               app={status?.androidApp ?? null}
               urls={[...(status?.urls ?? []), ...(secureUrl ? [secureUrl] : [])]}
             />
+            <PhoneAppsCard
+              apps={status?.phoneApps ?? []}
+              urls={[...(status?.urls ?? []), ...(secureUrl ? [secureUrl] : [])]}
+            />
             <PhoneNotifications />
           </>
         )}
@@ -1361,10 +1365,8 @@ function AndroidAppCard({ app, urls }: { app: { version: string; sizeBytes: numb
   const [qr, setQr] = useState<{ url: string; dataUrl: string } | null>(null)
   const show = async (base: string): Promise<void> => {
     if (!app) return
-    const url = new URL(app.path, base).toString()
-    setQr({ url, dataUrl: await QRCode.toDataURL(url, { width: 480, margin: 1 }) })
+    setQr(await downloadQr(app.path, base))
   }
-  const others = qr ? urls.filter((u) => new URL(u).host !== new URL(qr.url).host) : []
   return (
     <div className="flex flex-col gap-2 border-t border-line pt-3" data-android-app={app?.version ?? 'none'}>
       <span className="text-base font-bold text-ink">📲 Android app (Family Skyview)</span>
@@ -1385,31 +1387,99 @@ function AndroidAppCard({ app, urls }: { app: { version: string; sizeBytes: numb
           This tablet build doesn't include the Android app. Phones can still use the web app (Pair a phone).
         </span>
       )}
-      <Dialog open={qr !== null} onClose={() => setQr(null)} title="Scan with the phone's camera">
-        {qr && (
-          <div className="flex flex-col items-center gap-3" data-android-app-qr>
-            <img src={qr.dataUrl} alt="Download QR code" className="h-64 w-64 rounded-xl bg-white p-2" />
-            <p className="max-w-sm text-center text-sm font-semibold break-all text-ink-faint">{qr.url}</p>
-            {others.length > 0 && (
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <span className="text-sm font-semibold text-ink-faint">Wrong network?</span>
-                {others.map((u) => (
-                  <BigButton key={u} variant="ghost" onClick={() => void show(u)}>
-                    Use {networkLabel(new URL(u).hostname)}
-                  </BigButton>
-                ))}
-              </div>
-            )}
-            <ol className="max-w-sm list-decimal pl-5 text-sm font-semibold text-ink-soft">
-              <li>Open the link and download Family Skyview.</li>
-              <li>Open the download. Android asks once to allow installing apps from the browser: allow it.</li>
-              <li>Install, open Family Skyview, then tap <b>Pair a phone</b> here and scan that code from the app.</li>
-            </ol>
-            <BigButton onClick={() => setQr(null)}>Done</BigButton>
-          </div>
-        )}
-      </Dialog>
+      <DownloadQrDialog qr={qr} urls={urls} onPick={(u) => void show(u)} onClose={() => setQr(null)}>
+        <li>Open the link and download Family Skyview.</li>
+        <li>Open the download. Android asks once to allow installing apps from the browser: allow it.</li>
+        <li>Install, open Family Skyview, then tap <b>Pair a phone</b> here and scan that code from the app.</li>
+      </DownloadQrDialog>
     </div>
+  )
+}
+
+/**
+ * v0.8.246: other Android apps this tablet hands out, from the phone-apps folder next to its exe
+ * (e.g. Oil Country). One "Get it on a phone" QR each; no pairing involved.
+ */
+function PhoneAppsCard({
+  apps,
+  urls
+}: {
+  apps: { name: string; version: string; sizeBytes: number; path: string }[]
+  urls: string[]
+}) {
+  const [qr, setQr] = useState<{ url: string; dataUrl: string; name: string; path: string } | null>(null)
+  if (apps.length === 0) return null
+  const show = async (app: { name: string; path: string }, base: string): Promise<void> => {
+    setQr({ ...(await downloadQr(app.path, base)), name: app.name, path: app.path })
+  }
+  return (
+    <div className="flex flex-col gap-2 border-t border-line pt-3" data-phone-apps={apps.length}>
+      <span className="text-base font-bold text-ink">📲 More apps for phones</span>
+      {apps.map((a) => (
+        <div key={a.path} className="flex items-center gap-3" data-phone-app={a.name}>
+          <span className="flex-1 text-sm font-semibold text-ink-soft">
+            <b className="text-ink">{a.name}</b> · version {a.version} · {Math.max(1, Math.round(a.sizeBytes / 1_000_000))} MB
+          </span>
+          <BigButton onClick={() => void show(a, urls[0])} disabled={urls.length === 0}>
+            Get it on a phone
+          </BigButton>
+        </div>
+      ))}
+      <DownloadQrDialog
+        qr={qr}
+        urls={urls}
+        onPick={(u) => qr && void show(qr, u)}
+        onClose={() => setQr(null)}
+      >
+        <li>Join this home's Wi-Fi, then scan with the phone's camera and open the link.</li>
+        <li>Open the download. Android asks once to allow installing apps from the browser: allow it.</li>
+        <li>Install, then open {qr?.name ?? 'the app'}.</li>
+      </DownloadQrDialog>
+    </div>
+  )
+}
+
+async function downloadQr(path: string, base: string): Promise<{ url: string; dataUrl: string }> {
+  const url = new URL(path, base).toString()
+  return { url, dataUrl: await QRCode.toDataURL(url, { width: 480, margin: 1 }) }
+}
+
+/** The download QR, the link under it, other-network buttons, and numbered steps (children). */
+function DownloadQrDialog({
+  qr,
+  urls,
+  onPick,
+  onClose,
+  children
+}: {
+  qr: { url: string; dataUrl: string } | null
+  urls: string[]
+  onPick: (base: string) => void
+  onClose: () => void
+  children: ReactNode
+}) {
+  const others = qr ? urls.filter((u) => new URL(u).host !== new URL(qr.url).host) : []
+  return (
+    <Dialog open={qr !== null} onClose={onClose} title="Scan with the phone's camera">
+      {qr && (
+        <div className="flex flex-col items-center gap-3" data-android-app-qr>
+          <img src={qr.dataUrl} alt="Download QR code" className="h-64 w-64 rounded-xl bg-white p-2" />
+          <p className="max-w-sm text-center text-sm font-semibold break-all text-ink-faint">{qr.url}</p>
+          {others.length > 0 && (
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <span className="text-sm font-semibold text-ink-faint">Wrong network?</span>
+              {others.map((u) => (
+                <BigButton key={u} variant="ghost" onClick={() => onPick(u)}>
+                  Use {networkLabel(new URL(u).hostname)}
+                </BigButton>
+              ))}
+            </div>
+          )}
+          <ol className="max-w-sm list-decimal pl-5 text-sm font-semibold text-ink-soft">{children}</ol>
+          <BigButton onClick={onClose}>Done</BigButton>
+        </div>
+      )}
+    </Dialog>
   )
 }
 

@@ -1427,6 +1427,15 @@ Add unit tests where sensible.
   push titles; Windows 10 has the glyph, checked); old ledger notes with ⭐ or 🎮 show as 🦴 (rewardsService.log). Routine
   step icons and the reward-icon default keep ⭐ (pictures, not the currency). Check script verify-bones.cjs in session
   555818109740's scratchpad.
+- v0.8.246: **more apps for phones** (user: get their own Oil Country app onto a relative's phone at Christmas via a
+  QR on the tablet). Any `<file>.apk` + `<file>.json` (`{"name": "Oil Country", "version": "0.2.0"}`) in a
+  `phone-apps` folder next to the portable exe (= the deploy share `\\<tablet>\dist\phone-apps`; dev run:
+  `build/phone-apps`) is listed in Settings → phones under "📲 More apps for phones", each with "Get it on a phone"
+  (QR of `http://<lan>:8420/app/more/<file>.apk`, same dialog as Family Skyview: `DownloadQrDialog`). Served without a
+  token (needed before any pairing); only listed bare names (`phoneApps.ts` `findPhoneApp`), re-read on every request,
+  so copying a new APK + JSON onto the share updates it with no kiosk deploy. `companion:status.phoneApps`.
+  Tests `tests/unit/phoneApps.test.ts`. Oil Country lives in `C:\Development\OilersApp` (`tools/share-to-tablet.mjs`
+  copies its release APK there).
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

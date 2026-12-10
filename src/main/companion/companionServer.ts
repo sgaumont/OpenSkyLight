@@ -1,10 +1,11 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import { createReadStream, promises as fs } from 'node:fs'
+import { createReadStream, promises as fs, statSync } from 'node:fs'
 import { extname, join, normalize, sep } from 'node:path'
 import type { IpcChannel, IpcResult } from '@shared/ipc/contract'
 import { COMPANION_CHANNELS } from '@shared/ipc/companionChannels'
 import type { SettingsService } from '../services/settingsService'
 import type { AndroidAppInfo } from './androidApp'
+import { PHONE_APPS_PATH, findPhoneApp, type PhoneApp } from './phoneApps'
 import type { CompanionGrant, CompanionTokens } from './companionTokens'
 import { pickLanAddresses } from './lanAddress'
 import { MAX_PHOTO_BYTES } from './photoUpload'
@@ -45,6 +46,8 @@ export interface CompanionServerDeps {
   }
   /** The Android app bundled with this build, offered for download and updates (absent = none). */
   androidApp?: () => AndroidAppInfo | null
+  /** v0.8.246: other APKs offered from the phone-apps folder (absent = none) */
+  phoneApps?: () => PhoneApp[]
   /** v0.8.217: the last few calls' quality reports, newest first (numbers only; absent in tests) */
   callQuality?: () => CallQualityReport[]
 }
@@ -356,6 +359,27 @@ export function createCompanionServer(deps: CompanionServerDeps) {
     stream.pipe(res)
   }
 
+  /** GET /app/more/<file>.apk (v0.8.246): another app from the phone-apps folder, no token. */
+  function servePhoneApp(res: ServerResponse, a: PhoneApp): void {
+    let size: number
+    try {
+      size = statSync(a.path).size
+    } catch {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Not here any more')
+      return
+    }
+    res.writeHead(200, {
+      'Content-Type': 'application/vnd.android.package-archive',
+      'Content-Length': String(size),
+      'Content-Disposition': `attachment; filename="${a.file.replace(/\.apk$/i, '')}-${a.version}.apk"`,
+      'Cache-Control': 'no-cache'
+    })
+    const stream = createReadStream(a.path)
+    stream.on('error', () => res.destroy())
+    res.on('close', () => stream.destroy())
+    stream.pipe(res)
+  }
+
   /** Tell every listening phone that a data domain changed (they refetch). Not calls-only phones. */
   function push(domain: string): void {
     const line = `data: ${JSON.stringify({ domain })}\n\n`
@@ -460,6 +484,12 @@ export function createCompanionServer(deps: CompanionServerDeps) {
       serveAndroidApp(res)
       return
     }
+    if (url.startsWith(PHONE_APPS_PATH) && req.method === 'GET') {
+      const a = findPhoneApp(deps.phoneApps?.() ?? [], url.split('?')[0])
+      if (a) servePhoneApp(res, a)
+      else res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('No such app on this tablet')
+      return
+    }
     const rpcMatch = url.match(/^\/api\/rpc\/([^/?]+)$/)
     if (rpcMatch) {
       if (req.method !== 'POST') {
@@ -536,6 +566,7 @@ export function createCompanionServer(deps: CompanionServerDeps) {
     pairedCount: number
     lastError: string | null
     androidApp: { version: string; sizeBytes: number; path: string } | null
+    phoneApps: { name: string; version: string; sizeBytes: number; path: string }[]
   } {
     const { port } = deps.settings.getAll().companion
     const running = server !== null && boundPort !== null
@@ -546,7 +577,13 @@ export function createCompanionServer(deps: CompanionServerDeps) {
       urls: running ? pickLanAddresses().map((ip) => `http://${ip}:${boundPort}/`) : [],
       pairedCount: deps.tokens.count(),
       lastError,
-      androidApp: a ? { version: a.version, sizeBytes: a.sizeBytes, path: ANDROID_APP_PATH } : null
+      androidApp: a ? { version: a.version, sizeBytes: a.sizeBytes, path: ANDROID_APP_PATH } : null,
+      phoneApps: (deps.phoneApps?.() ?? []).map((p) => ({
+        name: p.name,
+        version: p.version,
+        sizeBytes: p.sizeBytes,
+        path: PHONE_APPS_PATH + encodeURIComponent(p.file)
+      }))
     }
   }
 

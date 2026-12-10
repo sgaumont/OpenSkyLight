@@ -21,6 +21,7 @@ import {
 import { createCompanionTokens } from './companion/companionTokens'
 import { createCompanionServer } from './companion/companionServer'
 import { findAndroidApp } from './companion/androidApp'
+import { listPhoneApps } from './companion/phoneApps'
 import { createMainWindow } from './window'
 import { createBackupService } from './backup/backupService'
 import { createNotesService } from './services/notesService'
@@ -171,6 +172,13 @@ if (!gotLock) {
           app.isPackaged
             ? [join(process.resourcesPath, 'family-skyview')]
             : [join(__dirname, '../../build/family-skyview'), join(app.getAppPath(), 'build', 'family-skyview')]
+        ),
+      // v0.8.246: extra APKs dropped into phone-apps next to the portable exe (the deploy share); dev: build/phone-apps
+      phoneApps: () =>
+        listPhoneApps(
+          process.env.PORTABLE_EXECUTABLE_FILE
+            ? join(dirname(process.env.PORTABLE_EXECUTABLE_FILE), 'phone-apps')
+            : join(app.getAppPath(), 'build', 'phone-apps')
         )
     })
     app.on('will-quit', () => companion.shutdown())

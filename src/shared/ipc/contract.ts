@@ -341,6 +341,8 @@ export type IpcContract = {
       secure: { host: string | null; certs: boolean; serving: boolean }
       /** the Android app (Family Skyview) bundled with this build: phones download it from `path` */
       androidApp: { version: string; sizeBytes: number; path: string } | null
+      /** v0.8.246: other apps from the phone-apps folder next to the exe; phones download each from `path` */
+      phoneApps: { name: string; version: string; sizeBytes: number; path: string }[]
     }
   }
   /** Mints a fresh pairing token (parent-gated); the token only ever lives in the URL fragment. */
