@@ -19,3 +19,4 @@ android/app/google-services.json
 signing.properties
 # the APK `npm run dist` packs into the tablet build (scripts/build-android.mjs --bundle)
 build/family-skyview/
+build/phone-apps/

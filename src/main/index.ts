@@ -178,7 +178,7 @@ if (!gotLock) {
         listPhoneApps(
           process.env.PORTABLE_EXECUTABLE_FILE
             ? join(dirname(process.env.PORTABLE_EXECUTABLE_FILE), 'phone-apps')
-            : join(app.getAppPath(), 'build', 'phone-apps')
+            : join(__dirname, '../../build/phone-apps')
         )
     })
     app.on('will-quit', () => companion.shutdown())
