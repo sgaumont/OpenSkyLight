@@ -120,6 +120,22 @@ describe('companion server: phone-apps downloads', () => {
     ])
   })
 
+  it('lists them without a token at /api/phone-apps, for in-app update checks', async () => {
+    const d = folder({ 'oil-country.apk': 'apk-bytes', 'oil-country.json': JSON.stringify({ name: "Grandpa's Oilers", version: '0.2.1' }) })
+    const base = await boot(d)
+    const res = await fetch(`${base}/api/phone-apps`)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({
+      apps: [{ file: 'oil-country.apk', name: "Grandpa's Oilers", version: '0.2.1', sizeBytes: 9, path: `${PHONE_APPS_PATH}oil-country.apk` }]
+    })
+    expect(await (await fetch(`${base}/api/phone-apps?x=1`)).json()).toHaveProperty('apps')
+  })
+
+  it('lists none when the folder is empty', async () => {
+    const base = await boot(folder({}))
+    expect(await (await fetch(`${base}/api/phone-apps`)).json()).toEqual({ apps: [] })
+  })
+
   it('404s anything else under /app/more/', async () => {
     const base = await boot(folder({}))
     expect((await fetch(`${base}${PHONE_APPS_PATH}oil-country.apk`)).status).toBe(404)

@@ -484,6 +484,12 @@ export function createCompanionServer(deps: CompanionServerDeps) {
       serveAndroidApp(res)
       return
     }
+    // v0.8.247: the other phone apps on offer, so a sideloaded app can check for its own update (no token:
+    // those apps are never paired). Matched by `file`, the APK's name in phone-apps/.
+    if (url.split('?')[0] === '/api/phone-apps' && req.method === 'GET') {
+      sendJson(res, 200, { apps: phoneAppsInfo().map((p) => ({ file: p.file, ...p.info })) })
+      return
+    }
     if (url.startsWith(PHONE_APPS_PATH) && req.method === 'GET') {
       const a = findPhoneApp(deps.phoneApps?.() ?? [], url.split('?')[0])
       if (a) servePhoneApp(res, a)
@@ -578,13 +584,15 @@ export function createCompanionServer(deps: CompanionServerDeps) {
       pairedCount: deps.tokens.count(),
       lastError,
       androidApp: a ? { version: a.version, sizeBytes: a.sizeBytes, path: ANDROID_APP_PATH } : null,
-      phoneApps: (deps.phoneApps?.() ?? []).map((p) => ({
-        name: p.name,
-        version: p.version,
-        sizeBytes: p.sizeBytes,
-        path: PHONE_APPS_PATH + encodeURIComponent(p.file)
-      }))
+      phoneApps: phoneAppsInfo().map((p) => p.info)
     }
+  }
+
+  function phoneAppsInfo(): { file: string; info: { name: string; version: string; sizeBytes: number; path: string } }[] {
+    return (deps.phoneApps?.() ?? []).map((p) => ({
+      file: p.file,
+      info: { name: p.name, version: p.version, sizeBytes: p.sizeBytes, path: PHONE_APPS_PATH + encodeURIComponent(p.file) }
+    }))
   }
 
   /** The secure Tailscale address (needed for phone notifications), when Tailscale is here. */

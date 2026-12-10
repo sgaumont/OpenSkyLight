@@ -1436,6 +1436,11 @@ Add unit tests where sensible.
   so copying a new APK + JSON onto the share updates it with no kiosk deploy. `companion:status.phoneApps`.
   Tests `tests/unit/phoneApps.test.ts`. Oil Country lives in `C:\Development\OilersApp` (`tools/share-to-tablet.mjs`
   copies its release APK there).
+- v0.8.247: **those apps can update themselves** like Family Skyview: `GET /api/phone-apps` (no token: such apps are
+  never paired) → `{apps: [{file, name, version, sizeBytes, path}]}`; the app finds its own `file`, compares versions
+  and downloads `path`. Oil Country/"Grandpa's Oilers" (`update/Updater.kt`) checks it on every resume from the LAN
+  address baked in at build time and shows an orange "A new version is ready" banner. Older tablets 404 it (app says
+  it can't reach the tablet). Tests in `phoneApps.test.ts`.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",
