@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import Database from 'better-sqlite3'
+import { DateTime } from 'luxon'
 import { existsSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { Readable } from 'node:stream'
 import { tmpdir } from 'node:os'
@@ -21,13 +22,15 @@ const B = 'phone-20261215-093016-a1b2c4.jpg'
 describe('pictures in the family chat (v0.8.248)', () => {
   let handle: DbHandle
   let removed: string[]
+  // each message a second after the last: within one millisecond their order is random
+  let now = DateTime.fromISO('2026-12-15T18:00:00Z')
   beforeEach(() => {
     handle = openDatabase(':memory:')
     removed = []
   })
   afterEach(() => handle.sqlite.close())
   const svc = () =>
-    createNotesService(handle.db, () => 'America/Edmonton', undefined, {
+    createNotesService(handle.db, () => 'America/Edmonton', () => (now = now.plus({ seconds: 1 })), {
       ratio: (n) => (n === A ? 1.5 : null),
       remove: (names) => void removed.push(...names)
     })
