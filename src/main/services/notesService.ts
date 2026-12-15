@@ -1,4 +1,4 @@
-import { asc, eq, inArray, isNull } from 'drizzle-orm'
+import { asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import { DateTime } from 'luxon'
 import type { AppDb } from '../db/client'
 import { noteReplies, notes } from '../db/schema'
@@ -6,6 +6,13 @@ import { uuidv7 } from '@shared/uuid'
 import { isoUtc } from '@shared/dates'
 import type { ChatMessageDto, NoteDto, NoteInput, NoteReplyDto } from '@shared/types'
 import { invalid, notFound } from './errors'
+
+/** The chat's pictures, as much of chatPhotos.ts as messages need. */
+export interface NotePhotos {
+  /** width / height, or null when there's no such picture */
+  ratio(name: string): number | null
+  remove(names: string[]): void
+}
 
 const MAX_LENGTH = 280
 /** How far back the phone's list of conversations goes (by latest message). */
@@ -25,7 +32,12 @@ function cleanText(raw: string, what: string): string {
  * Family notes: posted from a phone, on the kiosk until marked done or (if asked) until midnight.
  * Each note carries a short conversation — replies from the tablet and from phones.
  */
-export function createNotesService(db: AppDb, deviceTz: () => string, now: () => DateTime = () => DateTime.utc()) {
+export function createNotesService(
+  db: AppDb,
+  deviceTz: () => string,
+  now: () => DateTime = () => DateTime.utc(),
+  photos: NotePhotos | null = null
+) {
   function withReplies(rows: (typeof notes.$inferSelect)[]): NoteDto[] {
     const ids = rows.map((n) => n.id)
     const byNote = new Map<string, NoteReplyDto[]>()
@@ -166,6 +178,8 @@ export function createNotesService(db: AppDb, deviceTz: () => string, now: () =>
         unseen: !n.fromKiosk && isShowing(n, nowIso),
         ring: n.ring,
         deviceName: n.deviceName,
+        photo: n.photo,
+        photoRatio: n.photoRatio,
         senderEndpoint: n.senderEndpoint
       }))
     const replies = db
@@ -181,6 +195,8 @@ export function createNotesService(db: AppDb, deviceTz: () => string, now: () =>
         unseen: false,
         ring: true,
         deviceName: null,
+        photo: null,
+        photoRatio: null,
         senderEndpoint: null
       }))
     return [...roots, ...replies].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)).slice(-limit)
@@ -188,10 +204,14 @@ export function createNotesService(db: AppDb, deviceTz: () => string, now: () =>
 
   /** A new message in the conversation. One from the tablet also counts as having seen the phones'. */
   function send(
-    input: { text: string; authorId?: string | null; ring?: boolean; deviceName?: string | null; endpoint?: string | null },
+    input: { text: string; photo?: string | null; authorId?: string | null; ring?: boolean; deviceName?: string | null; endpoint?: string | null },
     fromKiosk: boolean
   ): ChatMessageDto {
-    const text = cleanText(input.text, 'message')
+    const photo = input.photo ?? null
+    const photoRatio = photo === null ? null : (photos?.ratio(photo) ?? null)
+    if (photo !== null && photoRatio === null) throw invalid("That picture didn't arrive: send it again")
+    // a picture needs no words
+    const text = photo !== null && !input.text.trim() ? '' : cleanText(input.text, 'message')
     const at = isoUtc(now())
     const row = {
       id: uuidv7(),
@@ -204,13 +224,15 @@ export function createNotesService(db: AppDb, deviceTz: () => string, now: () =>
       // the tablet always rings; a phone message rings only when its 🔔 Ring was on
       ring: fromKiosk ? true : input.ring === true,
       deviceName: fromKiosk ? null : input.deviceName?.trim() || null,
-      senderEndpoint: fromKiosk ? null : (input.endpoint ?? null)
+      senderEndpoint: fromKiosk ? null : (input.endpoint ?? null),
+      photo,
+      photoRatio
     }
     db.transaction((tx) => {
       tx.insert(notes).values(row).run()
       if (fromKiosk) tx.update(notes).set({ doneAt: at }).where(isNull(notes.doneAt)).run()
     })
-    return { id: row.id, text, authorId: row.authorId, fromKiosk, createdAt: at, unseen: !fromKiosk, ring: row.ring, deviceName: row.deviceName }
+    return { id: row.id, text, authorId: row.authorId, fromKiosk, createdAt: at, unseen: !fromKiosk, ring: row.ring, deviceName: row.deviceName, photo, photoRatio }
   }
 
   /** The tablet has seen every phone message so far (the pop-up's ✓ Seen). */
@@ -224,18 +246,27 @@ export function createNotesService(db: AppDb, deviceTz: () => string, now: () =>
   }
 
   /**
-   * v0.8.234: clear the whole family conversation (from a parent's phone): every message and reply, for the tablet and
-   * every phone. Gone from the database; older nightly backups still hold them.
+   * v0.8.234: clear the whole family conversation (from a parent's phone): every message, reply and picture, for the
+   * tablet and every phone. Gone from the database; older nightly backups still hold the words (never the pictures).
    */
   function clearAll(): { deleted: number } {
-    return db.transaction((tx) => {
+    const pictures = [...usedPhotos()]
+    const result = db.transaction((tx) => {
       const replies = tx.delete(noteReplies).run().changes
       const roots = tx.delete(notes).run().changes
       return { deleted: replies + roots }
     })
+    photos?.remove(pictures)
+    return result
   }
 
-  return { list, recent, add, reply, done, timeline, pushFeed, send, seen, clearAll }
+  /** Every picture a message uses (the rest are uploads that were never sent). */
+  function usedPhotos(): Set<string> {
+    const rows = db.select({ photo: notes.photo }).from(notes).where(isNotNull(notes.photo)).all()
+    return new Set(rows.map((r) => r.photo!))
+  }
+
+  return { list, recent, add, reply, done, timeline, pushFeed, send, seen, clearAll, usedPhotos }
 }
 
 export type NotesService = ReturnType<typeof createNotesService>

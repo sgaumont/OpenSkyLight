@@ -140,7 +140,8 @@ export function useChat() {
 
 export function useChatSend() {
   return useInvalidatingMutation(
-    (input: { text: string; ring: boolean; deviceName: string | null; endpoint: string | null }) => rpc('chat:send', input),
+    (input: { text: string; photo?: string | null; ring: boolean; deviceName: string | null; endpoint: string | null }) =>
+      rpc('chat:send', input),
     [['notes']]
   )
 }

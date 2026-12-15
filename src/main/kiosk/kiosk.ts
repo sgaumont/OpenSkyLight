@@ -11,7 +11,12 @@ import { PHONE_FOLDER, PHOTO_EXTENSIONS } from '../companion/photoUpload'
 const IDLE_POLL_MS = 5_000
 const SLEEP_POLL_MS = 5_000
 
-export function createKiosk(deps: { settings: SettingsService; broadcast: (ch: string, p: unknown) => void }) {
+export function createKiosk(deps: {
+  settings: SettingsService
+  broadcast: (ch: string, p: unknown) => void
+  /** the file of a chat picture (osl-photo://chat/<name>), null for anything else */
+  chatPhoto: (name: string) => string | null
+}) {
   const { settings, broadcast } = deps
   let idleTimer: NodeJS.Timeout | null = null
   let sleepTimer: NodeJS.Timeout | null = null
@@ -26,10 +31,14 @@ export function createKiosk(deps: { settings: SettingsService; broadcast: (ch: s
   /** Photos are served through osl-photo:// so the sandboxed renderer never touches the filesystem. */
   function registerPhotoProtocol(): void {
     protocol.handle('osl-photo', (request) => {
+      const asked = new URL(request.url)
+      if (asked.host === 'chat') {
+        const file = deps.chatPhoto(decodeURIComponent(asked.pathname.replace(/^\//, '')))
+        return file ? net.fetch(pathToFileURL(file).toString()) : new Response('no such picture', { status: 404 })
+      }
       const folder = settings.getAll().screensaver.folder
       if (!folder) return new Response('no folder', { status: 404 })
-      const url = new URL(request.url)
-      const name = decodeURIComponent(url.pathname.replace(/^\//, ''))
+      const name = decodeURIComponent(asked.pathname.replace(/^\//, ''))
       const full = resolve(join(folder, name))
       // path-traversal guard: the resolved file must stay inside the folder
       if (!full.startsWith(resolve(folder))) return new Response('forbidden', { status: 403 })

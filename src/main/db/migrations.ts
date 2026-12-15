@@ -410,6 +410,12 @@ const MIGRATIONS: string[] = [
     weekday INTEGER NOT NULL,
     last_paid_on TEXT NOT NULL
   );
+  `,
+  // v21: pictures in the family chat: the file's name in userData/chat-photos, and its shape
+  // (width / height). The text may then be empty. Every message so far is words only.
+  `
+  ALTER TABLE notes ADD COLUMN photo TEXT;
+  ALTER TABLE notes ADD COLUMN photo_ratio REAL;
   `
 ]
 

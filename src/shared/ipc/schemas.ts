@@ -349,7 +349,9 @@ export const noteReplySchema = z.object({
 })
 export const noteKioskReplySchema = z.object({ noteId: z.string().min(1), text: z.string().trim().min(1).max(280) })
 export const chatSendSchema = z.object({
-  text: z.string().trim().min(1).max(280),
+  // empty only with a photo (notesService.send checks)
+  text: z.string().trim().max(280),
+  photo: z.string().max(80).nullable().optional(),
   authorId: z.string().min(1).nullable().optional(),
   ring: z.boolean().optional(),
   deviceName: z.string().trim().max(40).nullable().optional(),

@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, blob, index, primaryKey } from 'drizzle-orm/sqlite-core'
+import { sqliteTable, text, integer, real, blob, index, primaryKey } from 'drizzle-orm/sqlite-core'
 
 /** All timestamps are UTC ISO-8601 strings; calendar dates are YYYY-MM-DD; booleans are 0/1 ints. */
 
@@ -309,7 +309,11 @@ export const notes = sqliteTable(
     /** the sending phone's name ("Mom's phone"), set in its 🔔 screen */
     deviceName: text('device_name'),
     /** the sending phone's push endpoint, so it isn't notified of its own message */
-    senderEndpoint: text('sender_endpoint')
+    senderEndpoint: text('sender_endpoint'),
+    /** a picture sent with it: its file name in userData/chat-photos (the text may then be empty) */
+    photo: text('photo'),
+    /** the picture's width / height */
+    photoRatio: real('photo_ratio')
   },
   (t) => [index('idx_notes_open').on(t.doneAt)]
 )

@@ -1,3 +1,4 @@
+import { photoText } from './chatPhoto'
 import { timerTitle } from './gameTime'
 /**
  * Phone notifications: which alerts are due, and what they say. Pure, so the rules are testable;
@@ -63,6 +64,8 @@ export interface PushState {
   chat: {
     id: string
     text: string
+    /** sent with a picture (the text may then be empty) */
+    photo?: string | null
     authorId: string | null
     fromKiosk: boolean
     createdAt: string
@@ -103,7 +106,7 @@ export function dueAlerts(s: PushState): PushAlert[] {
       kind: 'chat',
       channel: !m.fromKiosk && m.ring === false ? 'chat_quiet' : 'chat_ring',
       title: `💬 ${from}`,
-      body: clip(m.text),
+      body: clip(photoText(m)),
       tab: 'notes',
       actions: [REPLY],
       skipPersonId: m.fromKiosk ? null : m.authorId,

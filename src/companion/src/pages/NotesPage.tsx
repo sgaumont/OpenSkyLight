@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { DateTime } from 'luxon'
 import type { ChatMessageDto, PersonDto } from '@shared/types'
 import { useChat, useChatClear, useChatSend, usePeople } from '../api/hooks'
+import { uploadChatPhoto } from '../api/chatPhotos'
+import { shrinkPhoto } from '../api/photos'
+import { ChatPhoto } from '../components/ChatPhoto'
+import { TabPhotoIcon } from '../components/icons'
 import { BottomSheet, EmptyNote, GhostButton, PrimaryButton } from '../components/ui'
 import { currentSubscription } from '../api/push'
 import { getPhoneName } from '../lib/phoneName'
@@ -28,6 +32,16 @@ function rememberSent(id: string): void {
   }
 }
 const MAX_LENGTH = 280
+/** pictures in one go; each is its own message */
+const MAX_PHOTOS = 10
+
+/** A picture picked but not sent yet, already shrunk. */
+interface Picked {
+  id: number
+  blob: Blob
+  url: string
+}
+let pickedId = 0
 
 function rememberedAuthor(): string | null {
   try {
@@ -63,6 +77,10 @@ export function NotesPage() {
   const [text, setText] = useState('')
   // this message only: back to Quiet after every send
   const [ring, setRing] = useState(false)
+  const [picked, setPicked] = useState<Picked[]>([])
+  /** what the pictures are doing: being read after picking, or on their way */
+  const [busy, setBusy] = useState<string | null>(null)
+  const [photoError, setPhotoError] = useState<string | null>(null)
   const [phoneName, setPhoneNameState] = useState(getPhoneName)
   const scroller = useRef<HTMLDivElement>(null)
   // newest message in view: on opening Chat, on every new message, and when the keyboard shrinks the view
@@ -86,21 +104,74 @@ export function NotesPage() {
     return () => window.removeEventListener('osl-phone-name', onName)
   }, [])
 
+  // previews still showing when Chat closes
+  const pickedRef = useRef(picked)
+  pickedRef.current = picked
+  useEffect(() => () => pickedRef.current.forEach((p) => URL.revokeObjectURL(p.url)), [])
+
+  function unpick(id: number): void {
+    setPicked((list) =>
+      list.filter((p) => {
+        if (p.id === id) URL.revokeObjectURL(p.url)
+        return p.id !== id
+      })
+    )
+  }
+
+  async function pick(files: File[]): Promise<void> {
+    const room = MAX_PHOTOS - picked.length
+    setPhotoError(files.length > room ? `${MAX_PHOTOS} pictures at a time: the first ones are here.` : null)
+    setBusy('Getting pictures ready…')
+    for (const f of files.slice(0, room)) {
+      try {
+        const blob = await shrinkPhoto(f)
+        const p = { id: ++pickedId, blob, url: URL.createObjectURL(blob) }
+        setPicked((list) => [...list, p])
+      } catch (e) {
+        setPhotoError(e instanceof Error ? e.message : "Couldn't read that picture")
+      }
+    }
+    setBusy(null)
+  }
+
   async function post(): Promise<void> {
     // this phone's notification address, so it isn't notified of its own message
     const endpoint = await currentSubscription()
       .then((s) => s?.endpoint ?? null)
       .catch(() => null)
-    send.mutate(
-      { text: text.trim(), ring, deviceName: phoneName || null, endpoint },
-      {
-        onSuccess: (m) => {
-          rememberSent(m.id)
-          setText('')
-          setRing(false)
+    const base = { ring, deviceName: phoneName || null, endpoint }
+    setPhotoError(null)
+    if (picked.length === 0) {
+      send.mutate(
+        { text: text.trim(), ...base },
+        {
+          onSuccess: (m) => {
+            rememberSent(m.id)
+            setText('')
+            setRing(false)
+          }
         }
+      )
+      return
+    }
+    // one message per picture, the words with the first; whatever didn't go stays in the box
+    let words = text.trim()
+    try {
+      for (let i = 0; i < picked.length; i++) {
+        setBusy(picked.length === 1 ? 'Sending picture…' : `Sending picture ${i + 1} of ${picked.length}…`)
+        const photo = await uploadChatPhoto(picked[i].blob)
+        const m = await send.mutateAsync({ text: words, photo, ...base })
+        rememberSent(m.id)
+        words = ''
+        setText('')
+        unpick(picked[i].id)
       }
-    )
+      setRing(false)
+    } catch (e) {
+      setPhotoError(e instanceof Error ? e.message : "The picture didn't send")
+    } finally {
+      setBusy(null)
+    }
   }
 
   const byId = new Map(people.map((p) => [p.id, p]))
@@ -144,7 +215,26 @@ export function NotesPage() {
 
       {/* the message box, pinned under the conversation */}
       <div className="shrink-0 rounded-2xl bg-card p-2 shadow-card" data-chat-composer>
-        {/* one row, like a messaging app: Quiet/Ring · the message · Send */}
+        {picked.length > 0 && (
+          <div className="mb-2 flex gap-2 overflow-x-auto" data-no-swipe data-chat-picked>
+            {picked.map((p) => (
+              <div key={p.id} className="relative h-20 w-20 shrink-0">
+                <img src={p.url} alt="Picture to send" className="h-full w-full rounded-xl object-cover" />
+                <button
+                  type="button"
+                  onClick={() => unpick(p.id)}
+                  disabled={busy !== null}
+                  aria-label="Remove picture"
+                  className="absolute top-0 right-0 flex h-9 w-9 items-start justify-end p-1 disabled:opacity-0"
+                >
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-black/65 text-xs font-extrabold text-white">✕</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        {busy && <p className="mb-1 px-1 text-xs font-bold text-ink-faint">{busy}</p>}
+        {/* one row, like a messaging app: Quiet/Ring · picture · the message · Send */}
         <div className="flex items-end gap-2">
           {/* per message: Quiet (default) shows silently everywhere; Ring makes it sound */}
           <button
@@ -157,17 +247,36 @@ export function NotesPage() {
           >
             {ring ? '🔔' : '🔕'}
           </button>
+          <label
+            className={`pressable flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-paper-deep text-ink-soft ${busy ? 'pointer-events-none opacity-40' : ''}`}
+            aria-label="Add a picture"
+          >
+            <TabPhotoIcon />
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              disabled={busy !== null}
+              onChange={(e) => {
+                const files = [...(e.target.files ?? [])]
+                e.target.value = ''
+                if (files.length > 0) void pick(files)
+              }}
+              data-chat-photo-input
+            />
+          </label>
           <textarea
             value={text}
             maxLength={MAX_LENGTH}
             onChange={(e) => setText(e.target.value)}
-            rows={text.includes('\n') || text.length > 26 ? 3 : 1}
-            placeholder={ring ? 'Message (will ring)…' : 'Message the family…'}
+            rows={text.includes('\n') || text.length > 18 ? 3 : 1}
+            placeholder={ring ? 'Will ring…' : 'Message…'}
             aria-label="Message"
             className="min-h-11 min-w-0 flex-1 resize-none rounded-xl border-2 border-line bg-paper px-3 py-2 text-base font-semibold text-ink outline-none focus:border-ember"
           />
-          <PrimaryButton onClick={() => void post()} disabled={text.trim() === '' || send.isPending}>
-            {send.isPending ? '…' : 'Send'}
+          <PrimaryButton onClick={() => void post()} disabled={(text.trim() === '' && picked.length === 0) || send.isPending || busy !== null}>
+            {send.isPending || busy !== null ? '…' : 'Send'}
           </PrimaryButton>
         </div>
         {text.length > MAX_LENGTH - 40 && (
@@ -178,7 +287,12 @@ export function NotesPage() {
             Name this phone in 📱 (top right) so others see who's writing.
           </p>
         )}
-        {send.error && <p className="mt-1 text-xs font-bold text-ember-deep">{send.error.message}</p>}
+        {photoError && (
+          <p className="mt-1 text-xs font-bold text-ember-deep" role="alert">
+            {photoError}
+          </p>
+        )}
+        {send.error && !photoError && <p className="mt-1 text-xs font-bold text-ember-deep">{send.error.message}</p>}
       </div>
     </div>
   )
@@ -197,13 +311,14 @@ function Message({ m, byId, mine }: { m: ChatMessageDto; byId: Map<string, Perso
       data-chat-message
       data-side={mine ? 'out' : 'in'}
     >
-      <p
-        className={`rounded-2xl px-3 py-2 text-base font-bold break-words whitespace-pre-line ${
+      {m.photo && <ChatPhoto name={m.photo} ratio={m.photoRatio} />}
+      {m.text && <p
+        className={`rounded-2xl px-3 py-2 text-base ${m.photo ? 'mt-1' : ''} font-bold break-words whitespace-pre-line ${
           mine ? 'bg-ember text-right text-white' : m.fromKiosk ? 'bg-ink text-left text-paper' : 'bg-card text-left text-ink'
         }`}
       >
         {m.text}
-      </p>
+      </p>}
       <span className="mt-0.5 px-1 text-[11px] font-bold text-ink-faint">
         {mine ? '' : `${who} · `}
         {when(m.createdAt)}

@@ -560,6 +560,10 @@ export interface ChatMessageDto {
   ring: boolean
   /** the sending phone's name, if it has one ("Mom's phone") */
   deviceName: string | null
+  /** a picture sent with it (v0.8.248): its name in the tablet's chat photos; the text may then be empty */
+  photo: string | null
+  /** the picture's width / height */
+  photoRatio: number | null
 }
 
 export interface NoteInput {

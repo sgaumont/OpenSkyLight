@@ -1441,6 +1441,15 @@ Add unit tests where sensible.
   and downloads `path`. Oil Country/"Grandpa's Oilers" (`update/Updater.kt`) checks it on every resume from the LAN
   address baked in at build time and shows an orange "A new version is ready" banner. Older tablets 404 it (app says
   it can't reach the tablet). Tests in `phoneApps.test.ts`.
+- v0.8.248: **pictures in the family chat** (phone → tablet; the other phones see them too). Phone Chat: picture button
+  beside Quiet/Ring → up to 10 from the gallery, shrunk by `shrinkPhoto` on picking, previewed with ✕; each goes as its
+  own message (words with the first), and whatever didn't send stays in the box. `POST /api/chat-photos` (full pairing
+  only) → `chat:send {text, photo}`; `text` may be empty only with a photo. Files: `userData/chat-photos`
+  (`src/main/companion/chatPhotos.ts`), never the slideshow's folder. DB v21 `notes.photo` + `photo_ratio` (keeps the
+  space while it loads). Tablet: `features/notes/ChatPhoto.tsx` via `osl-photo://chat/<name>`, tap = full screen. The
+  pop-up now scrolls only its messages, so the answers and ✓ Seen stay on screen. Notifications say "📷 Photo" (no
+  picture in them). Clear chat deletes the files; uploads never sent are swept after 24 h. **Backups hold the words, not
+  the pictures.** Tests `chatPhotos.test.ts`, `scripts/e2e-chat-photos.mjs` (after `npm run build`). The tablet can't send any.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

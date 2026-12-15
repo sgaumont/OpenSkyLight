@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { createReadStream, promises as fs, statSync } from 'node:fs'
+import type { Readable } from 'node:stream'
 import { extname, join, normalize, sep } from 'node:path'
 import type { IpcChannel, IpcResult } from '@shared/ipc/contract'
 import { COMPANION_CHANNELS } from '@shared/ipc/companionChannels'
@@ -43,6 +44,12 @@ export interface CompanionServerDeps {
     list(): Promise<{ name: string; addedAt: string }[]>
     thumb(name: string): Buffer | null
     remove(name: string): Promise<boolean>
+  }
+  /** Pictures sent in the family chat (v0.8.248; absent in tests that don't need them). */
+  chatPhotos?: {
+    add(buf: Buffer): Promise<{ name: string }>
+    thumb(name: string): Buffer | null
+    open(name: string): { stream: Readable; mime: string } | null
   }
   /** The Android app bundled with this build, offered for download and updates (absent = none). */
   androidApp?: () => AndroidAppInfo | null
@@ -231,6 +238,50 @@ export function createCompanionServer(deps: CompanionServerDeps) {
     } catch (err) {
       sendJson(res, 400, { ok: false, error: { code: 'INVALID', message: err instanceof Error ? err.message : 'Photo rejected' } })
     }
+  }
+
+  /** POST /api/chat-photos (then chat:send with the name), GET /api/chat-photos/:name[/thumb] */
+  async function handleChatPhotos(req: IncomingMessage, res: ServerResponse, name: string | null, thumb: boolean): Promise<void> {
+    if (!authorize(req, res)) return
+    const photos = deps.chatPhotos
+    if (!photos) {
+      sendJson(res, 404, { ok: false, error: { code: 'NOT_FOUND', message: 'Pictures are not available' } })
+      return
+    }
+    if (name === null && req.method === 'POST') {
+      const buf = await readRaw(req, MAX_PHOTO_BYTES)
+      if (buf === null) {
+        sendJson(res, 413, { ok: false, error: { code: 'TOO_LARGE', message: 'Picture too large' } })
+        return
+      }
+      try {
+        sendJson(res, 200, { ok: true, data: await photos.add(buf) })
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: { code: 'INVALID', message: err instanceof Error ? err.message : 'Picture rejected' } })
+      }
+      return
+    }
+    if (name === null || req.method !== 'GET') {
+      sendJson(res, 405, { ok: false, error: { code: 'METHOD', message: 'Method not allowed' } })
+      return
+    }
+    // a picture never changes under its name
+    const headers = { 'Cache-Control': 'private, max-age=604800, immutable' }
+    if (thumb) {
+      const jpeg = photos.thumb(name)
+      if (jpeg) res.writeHead(200, { ...headers, 'Content-Type': 'image/jpeg' }).end(jpeg)
+      else res.writeHead(404).end()
+      return
+    }
+    const file = photos.open(name)
+    if (!file) {
+      res.writeHead(404).end()
+      return
+    }
+    res.writeHead(200, { ...headers, 'Content-Type': file.mime })
+    file.stream.on('error', () => res.destroy())
+    res.on('close', () => file.stream.destroy())
+    file.stream.pipe(res)
   }
 
   async function handleRpc(req: IncomingMessage, res: ServerResponse, channelRaw: string): Promise<void> {
@@ -508,6 +559,11 @@ export function createCompanionServer(deps: CompanionServerDeps) {
     const photoMatch = url.match(/^\/api\/photos(?:\/([^/?]+)(\/thumb)?)?(?:\?.*)?$/)
     if (photoMatch) {
       void handlePhotos(req, res, photoMatch[1] ? decodeURIComponent(photoMatch[1]) : null, !!photoMatch[2])
+      return
+    }
+    const chatPhotoMatch = url.match(/^\/api\/chat-photos(?:\/([\w.-]+)(\/thumb)?)?$/)
+    if (chatPhotoMatch) {
+      void handleChatPhotos(req, res, chatPhotoMatch[1] ?? null, !!chatPhotoMatch[2])
       return
     }
     if (url.startsWith('/api/')) {

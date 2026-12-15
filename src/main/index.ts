@@ -37,6 +37,7 @@ import { createSpotifyService } from './services/spotifyService'
 import { createNotifyService } from './services/notifyService'
 import { createFcm } from './services/fcmSender'
 import { createPhonePhotos } from './companion/phonePhotos'
+import { createChatPhotos } from './companion/chatPhotos'
 import { applyPendingRestore } from './backup/backupFiles'
 import { createWeatherService } from './services/weatherService'
 import { createAuthService } from './services/authService'
@@ -116,7 +117,9 @@ if (!gotLock) {
 
     const settings = createSettingsService(db)
     migrateHomeGrid(settings)
-    const kiosk = createKiosk({ settings, broadcast })
+    // pictures sent in the family chat (v0.8.248)
+    const chatPhotos = createChatPhotos(join(app.getPath('userData'), 'chat-photos'))
+    const kiosk = createKiosk({ settings, broadcast, chatPhoto: chatPhotos.path })
     const portableExe = process.env.PORTABLE_EXECUTABLE_FILE
     const backup = createBackupService({
       sqlite,
@@ -166,6 +169,7 @@ if (!gotLock) {
       staticRoot: join(__dirname, '../companion'),
       callQuality: () => callQuality.list(),
       photos: createPhonePhotos({ settings, onChange: (domain) => broadcast('push:dataChanged', { domain }) }),
+      chatPhotos,
       // packed by `npm run dist` into resources/family-skyview; a dev run uses build/family-skyview
       androidApp: () =>
         findAndroidApp(
@@ -279,7 +283,7 @@ if (!gotLock) {
       money: createMoneyService(db, choresService, deviceTz),
       lists: createListsService(db),
       meals: createMealsService(db),
-      notes: createNotesService(db, deviceTz),
+      notes: createNotesService(db, deviceTz, undefined, chatPhotos),
       countdowns: createCountdownsService(db, deviceTz),
       kiosk,
       backup,
@@ -351,6 +355,10 @@ if (!gotLock) {
       choresService.purgeCompletionsBefore(choreHistoryCutoff(DateTime.now().setZone(deviceTz()).toISODate()!, deviceTz()))
     }
     purgeChoreHistory()
+    // chat pictures that were uploaded but never sent
+    const sweepChatPhotos = (): void => void chatPhotos.sweep(services.notes.usedPhotos())
+    sweepChatPhotos()
+    setInterval(sweepChatPhotos, 12 * 60 * 60_000).unref()
     setInterval(purgeChoreHistory, 60 * 60_000).unref()
     // weekly allowances (OPE-29): added on their day, and caught up after the tablet was off
     const payAllowances = (): void => {

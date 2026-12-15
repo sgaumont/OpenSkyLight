@@ -227,9 +227,9 @@ export type IpcContract = {
   'notes:kioskReply': { req: { noteId: string; text: string }; res: NoteReplyDto }
   /** the one family conversation, oldest first */
   'chat:timeline': { req: void; res: ChatMessageDto[] }
-  /** a message from a phone */
+  /** a message from a phone; photo = a name from POST /api/chat-photos (the text may then be empty) */
   'chat:send': {
-    req: { text: string; authorId?: string | null; ring?: boolean; deviceName?: string | null; endpoint?: string | null }
+    req: { text: string; photo?: string | null; authorId?: string | null; ring?: boolean; deviceName?: string | null; endpoint?: string | null }
     res: ChatMessageDto
   }
   /** a message from the tablet (also marks the phones' messages seen) */
