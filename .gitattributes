@@ -1,0 +1,3 @@
+# Capacitor rewrites these with LF on every sync (npm run dist); keep them LF so they stop showing as modified
+android/capacitor.settings.gradle text eol=lf
+android/app/capacitor.build.gradle text eol=lf
