@@ -31,6 +31,7 @@ import type { BirdNetService } from '../services/birdnetService'
 import type { CompanionServer } from '../companion/companionServer'
 import type { TravelService } from '../services/travelService'
 import type { SpotifyService } from '../services/spotifyService'
+import type { OilersService } from '../services/oilersService'
 import type { NotifyService } from '../services/notifyService'
 import type { BinService } from '../services/binService'
 import type { CallPhoneEntry, CallQualityReport, CallSignal, CallsOnlyPhoneDto } from '@shared/calls'
@@ -63,6 +64,7 @@ export interface Services {
   companion: CompanionServer
   travel: TravelService
   spotify: SpotifyService
+  oilers: OilersService
   notify: NotifyService
   bins: BinService
   /** voice calls (v0.8.214) */
@@ -447,6 +449,8 @@ export function buildChannelTable(services: Services): ChannelTable {
   handle('spotify:setShow', s.spotifyShowSchema, (req) => services.spotify.setShow(req.show))
   handle('spotify:setLyrics', s.spotifyLyricsSchema, (req) => services.spotify.setLyrics(req.on))
   handle('spotify:nowPlaying', null, () => services.spotify.nowPlaying())
+  // v0.8.249: today's Oilers game for the screensaver card
+  handle('oilers:today', null, () => services.oilers.today())
   // a tap on the screensaver card: keep the screensaver up (kiosk.controlTap), then tell Spotify
   handle('spotify:control', s.spotifyControlSchema, (req) => {
     services.kiosk.controlTap()

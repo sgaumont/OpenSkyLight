@@ -34,6 +34,7 @@ import { createCallRecording } from './calls/callRecording'
 import { callsOnlyPhoneId, homeNameFor, type CallPhone, type CallPhoneEntry } from '@shared/calls'
 import { createTravelService } from './services/travelService'
 import { createSpotifyService } from './services/spotifyService'
+import { createOilersService } from './services/oilersService'
 import { createNotifyService } from './services/notifyService'
 import { createFcm } from './services/fcmSender'
 import { createPhonePhotos } from './companion/phonePhotos'
@@ -294,6 +295,7 @@ if (!gotLock) {
       companion,
       travel,
       spotify: createSpotifyService({ settings, onChange: () => broadcast('push:dataChanged', { domain: 'spotify' }) }),
+      oilers: createOilersService({ deviceTz, onChange: () => broadcast('push:dataChanged', { domain: 'oilers' }) }),
       notify,
       bins: createBinService({ db, settings, onChange: () => broadcast('push:dataChanged', { domain: 'bins' }) }),
       calls: {

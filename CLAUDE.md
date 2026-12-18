@@ -1450,6 +1450,20 @@ Add unit tests where sensible.
   pop-up now scrolls only its messages, so the answers and ✓ Seen stay on screen. Notifications say "📷 Photo" (no
   picture in them). Clear chat deletes the files; uploads never sent are swept after 24 h. **Backups hold the words, not
   the pictures.** Tests `chatPhotos.test.ts`, `scripts/e2e-chat-photos.mjs` (after `npm run build`). The tablet can't send any.
+- v0.8.249: **Oilers game day on the screensaver** (user: just the Oilers, not the Seahawks/Elks). A card under
+  Countdowns, top-right (both now in one `absolute top-2.5 right-6` flex column in the Screensaver; Countdowns lost its
+  own wrapper), only on game days: before = "Oilers game tonight/today", EDM logo vs/@ opponent logo + name, start time,
+  Canadian TV; live = red dot "Oilers · Live", score (Oilers always left), "2nd · 8:21" / "1st intermission"; final =
+  "Oilers · Final", score, Win / Loss / "Win in OT" / "SO loss" (a win in amber with 🎉). Stays up until 4 am
+  (`hockeyDay` = the date 4 h ago). Data: keyless NHL `api-web.nhle.com/v1/score/<date>` (same API family as the Oil
+  Country app), parsed by `parseOilersGame` in NEW `src/shared/oilers.ts` (postponed/cancelled/unknown states = no card).
+  NEW `main/services/oilersService.ts`: answer reused 20 s around/during a game, 15 min otherwise (`reuseFor`); NHL
+  failure keeps that day's last answer and retries in a minute; team logos = `<ABBR>_dark.svg` (3:2 frame) fetched once
+  and sent as data: URLs (CSP), `push:dataChanged` {domain:'oilers'} when one lands. Channel `oilers:today` (preload
+  prefix 'oilers:'; not a companion channel); renderer `useOilersToday(enabled)` asks every 20 s, only while the
+  screensaver is up (`ScreensaverOilers`, `data-oilers-card` + `data-oilers-state`). No setting to turn it off yet.
+  Tests oilers.test.ts (13); check script verify-oilers.mjs (14, 1440×960, fake games via a replaced ipcMain handler)
+  in session 638144322154's scratchpad.
 - v0.8.90: header — kids' controller badges moved left (after the weather); the free space to their right is an
   issue line (`features/shell/IssueLine.tsx`, rules in `src/shared/kioskIssues.ts`): Google sign-in expired → calendar
   sync errors → calendars not updated for 30 min (Wi-Fi?) → backup failed/folder/no backup; first issue + "+N more",

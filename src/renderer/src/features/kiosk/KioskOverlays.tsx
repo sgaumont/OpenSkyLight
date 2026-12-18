@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { DateTime } from 'luxon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ipcInvoke } from '../../api/client'
-import { useChecklistsDay, useCountdowns, useGameTimers, useLeaveTimes, useMeals, useNowPlaying, useSettings, useWeather } from '../../api/hooks'
+import { useChecklistsDay, useCountdowns, useGameTimers, useLeaveTimes, useMeals, useNowPlaying, useOilersToday, useSettings, useWeather } from '../../api/hooks'
 import {
   formatTrackTime,
   progressNow,
@@ -12,6 +12,7 @@ import {
   type SpotifyDeviceDto
 } from '@shared/spotify'
 import { cardLines, screenLines } from '@shared/lyrics'
+import { resultLabel, type OilersGameDto, type OilersTeamLine } from '@shared/oilers'
 import { SLOT_META } from '../meals/Meals'
 import { mealsAhead } from '@shared/mealsAhead'
 import { ClothingEmoji } from '../weather/Clothing'
@@ -182,7 +183,11 @@ function ScreensaverOverlay({ onDismiss }: { onDismiss: () => void }) {
       ) : (
         <>
           <ScreensaverBottomCards now={now} />
-          <ScreensaverCountdowns today={today} />
+          {/* top-right: Countdowns, with the Oilers' game under it on game days (v0.8.249) */}
+          <div className="absolute top-2.5 right-6 flex flex-col items-end gap-2.5">
+            <ScreensaverCountdowns today={today} />
+            <ScreensaverOilers />
+          </div>
         </>
       )}
     </div>
@@ -946,8 +951,8 @@ function ScreensaverCountdowns({ today }: { today: string }) {
     .slice(0, 3)
   if (shown.length === 0) return null
   return (
-    // the wrapper holds the 10px / 24px corner margins; the card inside is drawn at 75%, like the bottom cards
-    <div className="absolute top-2.5 right-6">
+    // the top-right wrapper (Screensaver) holds the 10px / 24px corner margins; the card is zoomed like the bottom cards
+    <div>
       <div className={GLANCE_CARD} style={STACK_CARD} data-countdowns-card>
         <div className="text-sm font-extrabold tracking-wider text-white/60 uppercase">Countdowns</div>
         {/* all one size, like Next up's lines — the soonest isn't singled out. One grid (emoji | title | days)
@@ -967,6 +972,90 @@ function ScreensaverCountdowns({ today }: { today: string }) {
           ))}
         </div>
       </div>
+    </div>
+  )
+}
+
+/**
+ * v0.8.249: the Oilers' game on game days, under Countdowns (top-right). Before: who, where (vs = home,
+ * @ = away), the start time and Canadian TV. During: the score, period and clock. After: the final score and
+ * Win / Loss, until 4 am. Asked only while the screensaver is up; nothing on other days or if the NHL can't be reached.
+ */
+function ScreensaverOilers() {
+  const { data: game } = useOilersToday(true)
+  if (!game) return null
+  return (
+    <div className={`${GLANCE_CARD} min-w-[22rem]`} style={STACK_CARD} data-oilers-card data-oilers-state={game.state}>
+      <OilersHeader game={game} />
+      {game.state === 'pre' ? <OilersPreGame game={game} /> : <OilersScore game={game} />}
+    </div>
+  )
+}
+
+function OilersHeader({ game }: { game: OilersGameDto }) {
+  if (game.state === 'live') {
+    return (
+      <div className={`flex items-center gap-2 ${SMALL_HEADER}`}>
+        <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-500" aria-hidden />
+        Oilers · Live
+      </div>
+    )
+  }
+  if (game.state === 'final') return <div className={SMALL_HEADER}>Oilers · Final</div>
+  const evening = DateTime.fromISO(game.start).setZone(ZONE).hour >= 17
+  return <div className={SMALL_HEADER}>Oilers game {evening ? 'tonight' : 'today'}</div>
+}
+
+/** NHL logos sit in a 3:2 frame with room around them, so the box is 3:2 too (and pulled into the row's height). */
+function TeamLogo({ team }: { team: OilersTeamLine }) {
+  return team.logo ? (
+    <img src={team.logo} alt={team.abbrev} className="-my-2 h-16 w-24 shrink-0 object-contain" data-oilers-logo={team.abbrev} />
+  ) : (
+    <span className="flex h-12 w-16 shrink-0 items-center justify-center text-xl font-extrabold">{team.abbrev}</span>
+  )
+}
+
+function OilersPreGame({ game }: { game: OilersGameDto }) {
+  const time = DateTime.fromISO(game.start).setZone(ZONE).toFormat('h:mm a').toLowerCase()
+  return (
+    <div className="mt-1 flex items-center gap-3">
+      <TeamLogo team={game.oilers} />
+      <span className="text-xl font-bold text-white/70">{game.home ? 'vs' : '@'}</span>
+      <TeamLogo team={game.opponent} />
+      <span className="min-w-0 flex-1 truncate text-2xl font-bold">{game.opponent.name}</span>
+      <span className="flex flex-col items-end pl-3">
+        <span className="text-2xl font-bold tabular-nums" data-oilers-time>
+          {time}
+        </span>
+        {game.tv && <span className="text-base font-bold text-white/70">{game.tv}</span>}
+      </span>
+    </div>
+  )
+}
+
+function OilersScore({ game }: { game: OilersGameDto }) {
+  // the Oilers on the left, home or away; @ / vs says where it's played
+  const status =
+    game.state === 'final'
+      ? (resultLabel(game) ?? 'Final')
+      : game.intermission
+        ? `${game.period ?? ''} intermission`.trim()
+        : [game.period, game.clock].filter(Boolean).join(' · ')
+  const won = game.state === 'final' && (game.oilers.score ?? 0) > (game.opponent.score ?? 0)
+  return (
+    <div className="mt-1 flex items-center gap-3">
+      <TeamLogo team={game.oilers} />
+      <span className="text-4xl font-extrabold tabular-nums" data-oilers-score="EDM">
+        {game.oilers.score ?? 0}
+      </span>
+      <span className="text-2xl font-bold text-white/60">{game.home ? 'vs' : '@'}</span>
+      <span className="text-4xl font-extrabold tabular-nums" data-oilers-score="opp">
+        {game.opponent.score ?? 0}
+      </span>
+      <TeamLogo team={game.opponent} />
+      <span className={`ml-auto pl-3 text-2xl font-bold ${won ? 'text-amber-300' : 'text-white/80'}`} data-oilers-status>
+        {won ? `🎉 ${status}` : status}
+      </span>
     </div>
   )
 }

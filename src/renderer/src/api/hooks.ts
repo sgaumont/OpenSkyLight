@@ -465,6 +465,21 @@ export function useNowPlaying(enabled: boolean) {
   })
 }
 
+/**
+ * v0.8.249: the Oilers' game today, for the screensaver card — asked only while `enabled` (the screensaver is up):
+ * every 20 s (main reuses its answer for 15 min on a quiet day, so the NHL is only asked during a game).
+ */
+export function useOilersToday(enabled: boolean) {
+  return useQuery({
+    queryKey: ['oilers', 'today'],
+    queryFn: () => ipcInvoke('oilers:today', undefined),
+    enabled,
+    refetchInterval: enabled ? 20_000 : false,
+    refetchIntervalInBackground: true,
+    staleTime: 0
+  })
+}
+
 /** The one family conversation (tablet and phones), oldest first; re-read every minute as a backstop. */
 export function useChat() {
   return useQuery({ queryKey: ['notes', 'timeline'], queryFn: () => ipcInvoke('chat:timeline', undefined), refetchInterval: 60_000 })

@@ -1,6 +1,7 @@
 import type { WeatherAlert } from '../weatherAlerts'
 import type { PushPrefs } from '../pushAlerts'
 import type { NowPlayingDto, SpotifyControl, SpotifyDeviceDto, SpotifyStatus } from '../spotify'
+import type { OilersGameDto } from '../oilers'
 import type {
   NotifyStatusDto,
   AppSettings,
@@ -194,6 +195,8 @@ export type IpcContract = {
   'spotify:devices': { req: void; res: SpotifyDeviceDto[] }
   /** v0.8.228: move the music to that speaker (keeps playing) */
   'spotify:transfer': { req: { deviceId: string }; res: NowPlayingDto | null }
+  /** v0.8.249: the Oilers' game today (before, live or final), or null on a day without one */
+  'oilers:today': { req: void; res: OilersGameDto | null }
 
   /** phone notifications (Web Push): the kiosk's public key, for the phone to subscribe with */
   'notify:publicKey': { req: void; res: { publicKey: string } }
@@ -411,6 +414,7 @@ export const ALLOWED_CHANNEL_PREFIXES = [
   'call:',
   'travel:',
   'spotify:',
+  'oilers:',
   'screensaver:',
   'backup:',
   'kiosk:',
